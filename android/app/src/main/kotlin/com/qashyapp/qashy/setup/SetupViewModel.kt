@@ -13,7 +13,7 @@ import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.db.Budget
 import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.lock.Locker
-import com.qashyapp.qashy.ui.toMinor
+import com.qashyapp.qashy.money.toMinor
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -26,7 +26,11 @@ enum class BudgetPeriod(val step: Int, val presets: List<Int>, val start: Int) {
 }
 
 /** The answers given during first setup, applied together at the end. */
-class SetupViewModel(private val store: SettingsStore, private val locker: Locker) : ViewModel() {
+class SetupViewModel(
+    private val store: SettingsStore,
+    private val locker: Locker,
+    private val onFinishing: () -> Unit = {},
+) : ViewModel() {
     var currency by mutableStateOf(Settings().currency)
 
     var lock by mutableStateOf(LockChoice.Standard)
@@ -87,6 +91,7 @@ class SetupViewModel(private val store: SettingsStore, private val locker: Locke
         }
         password.clearText()
         repeated.clearText()
+        onFinishing()
         store.finishSetup(
             currency,
             biometricLock = lock == LockChoice.Standard && biometricLock && biometrics.hasScreenLock,

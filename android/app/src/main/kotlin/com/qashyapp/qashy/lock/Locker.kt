@@ -32,7 +32,16 @@ class Locker(
     private val shortcutFile = AtomicFile(File(context.noBackupFilesDir, "biometric"))
 
     private val queue = Mutex()
-    private var database: QashyDatabase? = null
+    private val _opened = MutableStateFlow<QashyDatabase?>(null)
+
+    /** The database while it is open. Screens watch this, as locking closes it. */
+    val opened: StateFlow<QashyDatabase?> = _opened.asStateFlow()
+
+    private var database: QashyDatabase?
+        get() = _opened.value
+        set(value) {
+            _opened.value = value
+        }
 
     /** Held only while open, to rewrite the file or to set up the biometric shortcut. */
     private var key: ByteArray? = null
@@ -149,8 +158,10 @@ class Locker(
     }
 
     private fun close() {
-        database?.close()
+        val closing = database
+        // Told first, so screens stop reading before the file shuts.
         database = null
+        closing?.close()
         key?.fill(0)
         key = null
     }

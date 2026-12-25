@@ -17,6 +17,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,6 +31,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.lock.UnlockScreen
+import com.qashyapp.qashy.logo.LocalArt
 import com.qashyapp.qashy.settings.SecurityViewModel
 import com.qashyapp.qashy.setup.SetupScreen
 import com.qashyapp.qashy.setup.SetupViewModel
@@ -51,6 +53,7 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
         hideRecents = settings.hideRecents ?: (passwordOn || settings.biometricLock),
         blockScreenshots = settings.blockScreenshots,
     )
+    CompositionLocalProvider(LocalArt provides container.art) {
     QashyTheme(settings.theme, settings.accent) {
         Surface(Modifier.fillMaxSize()) {
             val scope = rememberCoroutineScope()
@@ -94,7 +97,9 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                         },
                     )
                     Screen.Setup -> SetupScreen(
-                        viewModel(key = "setup$round") { SetupViewModel(container.settings, container.locker) },
+                        viewModel(key = "setup$round") {
+                            SetupViewModel(container.settings, container.locker) { container.addFirstExpense = true }
+                        },
                         biometrics,
                     )
                     Screen.Main -> kept.SaveableStateProvider(Screen.Main) {
@@ -104,11 +109,13 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                             app::setAccent,
                             viewModel { SecurityViewModel(container.locker, container.settings) },
                             biometrics,
+                            container,
                         )
                     }
                 }
             }
         }
+    }
     }
 }
 

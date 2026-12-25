@@ -49,14 +49,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.lock.Biometrics
+import com.qashyapp.qashy.money.currencySymbol
+import com.qashyapp.qashy.money.formatWhole
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.QuietButton
 import com.qashyapp.qashy.ui.Segmented
-import com.qashyapp.qashy.ui.currencySymbol
-import com.qashyapp.qashy.ui.formatWhole
 
 @Composable
 internal fun BudgetStep(setup: SetupViewModel, onNext: () -> Unit) {
@@ -201,7 +201,7 @@ internal fun DoneStep(setup: SetupViewModel, biometrics: Biometrics) {
             Text(stringResource(R.string.failed), color = Qashy.colors.over, fontWeight = FontWeight.SemiBold)
         }
         PrimaryButton(
-            stringResource(if (setup.saving) R.string.setting_up else R.string.open_app),
+            stringResource(if (setup.saving) R.string.setting_up else R.string.first_expense),
             onClick = { setup.finish(biometrics, promptTitle, usePassword) },
             enabled = !setup.saving,
         )
