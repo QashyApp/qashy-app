@@ -1,11 +1,14 @@
 package com.qashyapp.qashy
 
 import android.graphics.Color
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.LocalActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,36 +19,109 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qashyapp.qashy.data.ThemeMode
+import com.qashyapp.qashy.lock.Biometrics
+import com.qashyapp.qashy.lock.UnlockScreen
+import com.qashyapp.qashy.settings.SecurityViewModel
 import com.qashyapp.qashy.setup.SetupScreen
 import com.qashyapp.qashy.setup.SetupViewModel
 import com.qashyapp.qashy.shell.MainShell
 import com.qashyapp.qashy.theme.QashyTheme
+import kotlinx.coroutines.launch
+
+private enum class Screen { Locked, Setup, Main }
 
 @Composable
-fun QashyRoot(container: AppContainer, app: AppViewModel) {
+fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics) {
     val state by app.settings.collectAsStateWithLifecycle()
     val settings = state ?: return
+    val locked = container.gate.locked ?: return
+    val passwordOn by container.locker.passwordOn.collectAsStateWithLifecycle()
 
     SystemBars(settings.theme)
+    Privacy(
+        hideRecents = settings.hideRecents ?: (passwordOn || settings.biometricLock),
+        blockScreenshots = settings.blockScreenshots,
+    )
     QashyTheme(settings.theme, settings.accent) {
         Surface(Modifier.fillMaxSize()) {
+            val scope = rememberCoroutineScope()
+            // Keeps the chosen tab through a lock.
+            val kept = rememberSaveableStateHolder()
+            // Counts fresh starts, so setup after erasing begins empty.
+            var round by remember { mutableIntStateOf(0) }
+            val screen = when {
+                locked -> Screen.Locked
+                !settings.setupDone -> Screen.Setup
+                else -> Screen.Main
+            }
             AnimatedContent(
-                targetState = settings.setupDone,
+                targetState = screen,
                 transitionSpec = {
-                    (fadeIn(tween(350)) + scaleIn(tween(350), initialScale = 0.96f)) togetherWith fadeOut(tween(150))
+                    if (targetState == Screen.Locked) {
+                        // At once: nothing may be seen on its way out.
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        (fadeIn(tween(350)) + scaleIn(tween(350), initialScale = 0.96f)) togetherWith fadeOut(tween(150))
+                    }
                 },
-                label = "setup",
-            ) { done ->
-                if (done) {
-                    MainShell(settings, app::setTheme, app::setAccent)
-                } else {
-                    SetupScreen(viewModel { SetupViewModel(container.settings) })
+                label = "screen",
+            ) { shown ->
+                when (shown) {
+                    Screen.Locked -> UnlockScreen(
+                        locker = container.locker,
+                        biometrics = biometrics,
+                        onOpen = {
+                            if (!settings.setupDone) app.markSetupDone()
+                            container.gate.open()
+                        },
+                        onErase = {
+                            scope.launch {
+                                container.locker.erase()
+                                container.settings.clear()
+                                kept.removeState(Screen.Main)
+                                round++
+                                container.gate.open()
+                            }
+                        },
+                    )
+                    Screen.Setup -> SetupScreen(
+                        viewModel(key = "setup$round") { SetupViewModel(container.settings, container.locker) },
+                        biometrics,
+                    )
+                    Screen.Main -> kept.SaveableStateProvider(Screen.Main) {
+                        MainShell(
+                            settings,
+                            app::setTheme,
+                            app::setAccent,
+                            viewModel { SecurityViewModel(container.locker, container.settings) },
+                            biometrics,
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+/** What others may see of the app: its picture among recent apps, and screenshots. */
+@Composable
+private fun Privacy(hideRecents: Boolean, blockScreenshots: Boolean) {
+    val activity = LocalActivity.current ?: return
+    LaunchedEffect(hideRecents, blockScreenshots) {
+        activity.setRecentsScreenshotEnabled(!hideRecents)
+        if (blockScreenshots) {
+            activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
 }

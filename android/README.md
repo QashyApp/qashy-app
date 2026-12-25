@@ -2,9 +2,9 @@
 
 ## Where it stands
 
-The app shell and first setup. Still to come, in this order: database and lock, expenses and Home, budgets, subscriptions, widgets, then sync and export.
+The app shell, first setup, the database and the lock. Still to come, in this order: expenses and Home, budgets, subscriptions, widgets, then sync and export.
 
-First setup saves only the home currency so far. The lock choice applies once the database exists, and the first budget once budgets do.
+First setup saves the home currency, the lock and the first budget. The budget is not shown anywhere yet.
 
 ## Build
 
@@ -16,14 +16,35 @@ Needs JDK 17 or newer and the Android SDK (`ANDROID_HOME`).
 
 The version name comes from [`../VERSION`](../VERSION). To sign with the release key, set `QASHY_KEYSTORE` to the key file and `QASHY_KEYSTORE_PASSWORD` to its password (key alias `qashy`). Without them the build uses a debug key.
 
+## Test
+
+```bash
+./gradlew :app:testDebugUnitTest   # on the computer
+./gradlew :app:phoneDebugAndroidTest   # encryption, on a virtual phone that Gradle sets up
+```
+
+GitHub runs only the first. Run the second before opening a pull request that touches the database, the lock or their libraries. It works best with hardware virtualization (KVM).
+
+## Signing
+
+The key file holds three keys, all under the same password:
+
+| Alias | Key | Used for |
+|---|---|---|
+| `qashy` | RSA 4096 | The signature Android 16 checks |
+| `qashy2` | RSA 4096 | The classical half of the newer signature |
+| `qashy-pqc` | ML-DSA-87 | The post-quantum half |
+
+[`sign-hybrid.sh`](../.github/scripts/sign-hybrid.sh) signs the APK a second time for Android 17 with APK Signature Scheme v3.2, so an installed app updates as usual. It needs JDK 25. The production bundle is signed with `qashy` alone.
+
 ## GitHub
 
 - **Pull requests** ([`check.yml`](../.github/workflows/check.yml)): no build. It checks the dependencies, compiles and runs the lint checks that can block a release.
-- **Pushes to `main`** ([`build.yml`](../.github/workflows/build.yml)): a signed APK to install and a signed bundle for production. It needs the repository secrets `QASHY_KEYSTORE_BASE64` and `QASHY_KEYSTORE_PASSWORD`.
+- **Pushes to `main`** ([`build.yml`](../.github/workflows/build.yml)): the quick tests, then a signed APK to install and a signed bundle for production. It needs the repository secrets `QASHY_KEYSTORE_BASE64` and `QASHY_KEYSTORE_PASSWORD`.
 
 ## Code
 
-In `app/src/main/kotlin/com/qashyapp/qashy/`: `data` (settings), `theme`, `ui` (shared pieces), `shell` (tabs), and a folder per feature (`setup`, `home`, `budget`, `subs`, `settings`).
+In `app/src/main/kotlin/com/qashyapp/qashy/`: `data` (settings), `db` (the database), `lock` (keys and the lock screen), `theme`, `ui` (shared pieces), `shell` (tabs), and a folder per feature (`setup`, `home`, `budget`, `subs`, `settings`).
 
 ## Decided
 
@@ -32,11 +53,12 @@ In `app/src/main/kotlin/com/qashyapp/qashy/`: `data` (settings), `theme`, `ui` (
 - One Gradle module, with a folder per feature.
 - Parts are created and passed in by hand. No dependency injection library.
 - Settings are kept in DataStore, outside the database, so they can be read while it is locked.
-- Database: Room 3 (SQLite).
+- Database: Room 3 on the SQLCipher engine, which runs both the plain and the encrypted file. Each layout version is written to [`app/schemas`](app/schemas).
 - The database code uses no Android-only types where it can, so it can move to a shared Kotlin Multiplatform module when a second platform starts.
 - Encryption is a setting:
   - **Standard** (default): Android's own file encryption, with an optional biometric lock on the app.
-  - **Password lock**: SQLCipher with a key derived from a password using Argon2id, and an optional biometric unlock.
+  - **Password lock**: SQLCipher with a random key. The key is stored locked with AES-256-GCM under a key derived from the password using Argon2id (64 MiB, 3 passes, 4 lanes, via argon2kt), so changing the password rewrites nothing else. Optional biometric unlock keeps a second locked copy of the key that stays on the phone.
 - The encryption choice is part of the first-run setup and can be changed later in Settings. It applies to one device only.
+- The fingerprint, face and PIN prompts are the platform's own, with no extra library.
 - Android's Google backup includes the app's data, and only when the backup is end-to-end encrypted by the screen lock.
 - Fonts are bundled with the app. Their licences are in `app/src/main/assets/licenses/`.

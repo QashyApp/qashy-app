@@ -10,6 +10,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.SettingsStore
+import com.qashyapp.qashy.db.Budget
+import com.qashyapp.qashy.lock.Biometrics
+import com.qashyapp.qashy.lock.Locker
+import com.qashyapp.qashy.ui.toMinor
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 enum class LockChoice { Standard, Password }
@@ -19,29 +25,8 @@ enum class BudgetPeriod(val step: Int, val presets: List<Int>, val start: Int) {
     Month(step = 250, presets = listOf(2000, 3500, 5000), start = 3500),
 }
 
-const val MIN_PASSWORD = 8
-
-/** 0 too short, 1 weak, 2 good, 3 strong. */
-fun passwordStrength(password: CharSequence): Int {
-    if (password.length < MIN_PASSWORD) return 0
-    val kinds = listOf(
-        password.any { it.isLowerCase() },
-        password.any { it.isUpperCase() },
-        password.any { it.isDigit() },
-        password.any { !it.isLetterOrDigit() },
-    ).count { it }
-    return when {
-        password.length >= 14 || (password.length >= 12 && kinds >= 3) -> 3
-        password.length >= 10 || kinds >= 3 -> 2
-        else -> 1
-    }
-}
-
-/**
- * The answers given during first setup. So far only the currency is saved: the lock is applied once
- * the database exists, and the budget once budgets do.
- */
-class SetupViewModel(private val store: SettingsStore) : ViewModel() {
+/** The answers given during first setup, applied together at the end. */
+class SetupViewModel(private val store: SettingsStore, private val locker: Locker) : ViewModel() {
     var currency by mutableStateOf(Settings().currency)
 
     var lock by mutableStateOf(LockChoice.Standard)
@@ -65,9 +50,46 @@ class SetupViewModel(private val store: SettingsStore) : ViewModel() {
         amount = (amount + direction * period.step).coerceAtLeast(period.step)
     }
 
-    fun finish() {
+    var saving by mutableStateOf(false)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+
+    fun finish(biometrics: Biometrics, promptTitle: String, dismiss: String) {
+        if (saving) return
+        saving = true
+        failed = false
+        viewModelScope.launch {
+            try {
+                apply(biometrics, promptTitle, dismiss)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                failed = true
+                saving = false
+            }
+        }
+    }
+
+    private suspend fun apply(biometrics: Biometrics, promptTitle: String, dismiss: String) {
+        if (lock == LockChoice.Password && !locker.passwordOn.value) {
+            locker.setPassword(password.text)
+            // Dismissing the prompt just leaves the shortcut off.
+            if (biometricUnlock && biometrics.hasBiometrics) {
+                biometrics.unlock(promptTitle, dismiss, locker.newShortcutCipher())?.let { locker.saveShortcut(it) }
+            }
+        }
+        if (hasBudget) {
+            val now = System.currentTimeMillis()
+            locker.database().budgets().insert(
+                Budget(UUID.randomUUID().toString(), toMinor(amount, currency), period.name.lowercase(), now, now),
+            )
+        }
         password.clearText()
         repeated.clearText()
-        viewModelScope.launch { store.finishSetup(currency) }
+        store.finishSetup(
+            currency,
+            biometricLock = lock == LockChoice.Standard && biometricLock && biometrics.hasScreenLock,
+        )
     }
 }

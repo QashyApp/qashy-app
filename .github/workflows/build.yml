@@ -1,10 +1,10 @@
-# Every change on main: an APK to install on a phone and a signed bundle for production.
+# Every change on main: tests, then an APK to install on a phone and a signed bundle for production.
 name: Build
 
 on:
   push:
     branches: [main]
-    paths: ["android/**", "VERSION", ".github/workflows/build.yml"]
+    paths: ["android/**", "VERSION", ".github/workflows/build.yml", ".github/scripts/**"]
 
 permissions:
   contents: read
@@ -26,6 +26,12 @@ jobs:
           java-version: 21
           cache: gradle
 
+      # Quick tests only. The ones that need a virtual phone are run before a pull request is opened.
+      # They run before the signing key is loaded, so test code never sees it.
+      - name: Test
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest
+
       - name: Load the signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.QASHY_KEYSTORE_BASE64 }}
@@ -44,6 +50,18 @@ jobs:
           QASHY_KEYSTORE_PASSWORD: ${{ secrets.QASHY_KEYSTORE_PASSWORD }}
           QASHY_VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew :app:assembleRelease :app:bundleRelease
+
+      # Signing with ML-DSA needs a newer Java than the build does.
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      # A second, post-quantum signature for Android 17. Older phones keep checking the first key.
+      - name: Add the post-quantum signature
+        env:
+          QASHY_KEYSTORE_PASSWORD: ${{ secrets.QASHY_KEYSTORE_PASSWORD }}
+        run: bash .github/scripts/sign-hybrid.sh android/app/build/outputs/apk/release/app-release.apk
 
       - name: Name the files
         id: files

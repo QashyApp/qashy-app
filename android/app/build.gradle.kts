@@ -2,6 +2,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
 val appVersion = providers.fileContents(layout.settingsDirectory.file("../VERSION")).asText.get().trim()
@@ -18,6 +20,7 @@ android {
         targetSdk = 37
         versionCode = providers.environmentVariable("QASHY_VERSION_CODE").orNull?.toInt() ?: 1
         versionName = appVersion
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -43,11 +46,37 @@ android {
 
     buildFeatures { compose = true }
 
+    // A virtual phone for the encryption tests, at the oldest Android the app supports.
+    testOptions {
+        managedDevices {
+            localDevices {
+                create("phone") {
+                    device = "Pixel 6"
+                    apiLevel = 36
+                    systemImageSource = "aosp-atd"
+                    testedAbi = "x86_64"
+                }
+            }
+        }
+    }
+
     // English only for now. Hebrew adds "iw" here.
     androidResources { localeFilters += "en" }
 }
 
+// Each version of the database layout is written here, so an upgrade can be checked against it.
+room3 { schemaDirectory("$projectDir/schemas") }
+
 dependencies {
+    implementation(libs.room.runtime)
+    ksp(libs.room.compiler)
+    implementation(libs.sqlite)
+    implementation(libs.sqlcipher)
+    implementation(libs.argon2kt)
+    testImplementation(libs.junit)
+    androidTestImplementation(libs.test.runner)
+    androidTestImplementation(libs.test.junit)
+
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)

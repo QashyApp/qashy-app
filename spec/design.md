@@ -62,6 +62,20 @@ The choice belongs to one device. It is made in first setup and can be changed i
 - **Standard** (default): the device's own encryption, with an optional biometric lock in front of the app.
 - **Password lock**: a second encryption that only the password opens. The password is at least 8 characters, typed twice, with a strength meter. Biometric unlock is optional. There is no reset, and widgets hide amounts while the app is locked.
 
+With either lock on:
+
+- Qashy locks after it has been left for one minute. Right away and five minutes are the other choices.
+- The Standard lock also accepts the phone's PIN.
+- A forgotten password: the lock screen offers to erase everything and start over, after typing a confirmation.
+
+Two switches work with or without a lock: hide Qashy's preview among recent apps (on whenever a lock is on) and block screenshots (off).
+
+## Data
+
+- Anything deleted in the app is really deleted.
+- Money is stored as a whole number of the currency's smallest unit.
+- Records have random IDs. A delete erases the record. Only while a paired device still has it, a marker with just its ID stays.
+
 ## Home
 
 - The chosen budget: what is left, a per-day figure, and a ring with an even-pace mark. A tank and day bars are other looks, picked in Settings.
