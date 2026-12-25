@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Qashy</string>
+
+    <string name="tab_home">Home</string>
+    <string name="tab_budget">Budget</string>
+    <string name="tab_subs">Subs</string>
+    <string name="tab_settings">Settings</string>
+    <string name="home_coming">Your budget and expenses will show here in a later build.</string>
+    <string name="budget_coming">Budgets arrive in a later build.</string>
+    <string name="subs_coming">Subscriptions arrive in a later build.</string>
+
+    <string name="theme">Theme</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="accent">Accent</string>
+    <string name="accent_blue">Soft blue</string>
+    <string name="accent_marigold">Marigold</string>
+    <string name="accent_jade">Jade</string>
+    <string name="accent_orchid">Orchid</string>
+
+    <string name="back">Back</string>
+    <string name="next">Continue</string>
+    <string name="setup_progress">Step %1$d of 3</string>
+
+    <string name="logo">Qashy logo</string>
+    <string name="tagline">Your spending, kept on your phone.</string>
+    <string name="get_started">Get started</string>
+    <string name="copy_device">Copy from another device</string>
+    <string name="copy_device_note">Copying from another device comes with sync.</string>
+
+    <string name="currency_title">What do you spend in?</string>
+    <string name="currency_detail">You can log other currencies too. Totals show in this one.</string>
+    <string name="currency_ils">Israeli shekel</string>
+    <string name="currency_usd">US dollar</string>
+    <string name="currency_eur">Euro</string>
+    <string name="currency_gbp">British pound</string>
+    <string name="currency_more">More currencies</string>
+
+    <string name="lock_title">Lock your data</string>
+    <string name="lock_detail">You can change this later in Settings.</string>
+    <string name="lock_group">How to lock your data</string>
+    <string name="lock_standard">Standard</string>
+    <string name="lock_standard_detail">Your phone\'s own encryption. Widgets show amounts.</string>
+    <string name="lock_password">Password lock</string>
+    <string name="lock_password_detail">A second lock that only your password opens. Widgets hide amounts while locked.</string>
+    <string name="biometric_lock">Biometric lock</string>
+    <string name="biometric_lock_detail">Ask before showing the app</string>
+
+    <string name="password_title">Choose a password</string>
+    <string name="password_detail">At least 8 characters.</string>
+    <string name="password_hint">Password</string>
+    <string name="password_repeat_hint">Type it again</string>
+    <string name="password_show">Show</string>
+    <string name="password_hide">Hide</string>
+    <string name="password_mismatch">The two don\'t match.</string>
+    <string name="strength_short">Too short</string>
+    <string name="strength_weak">Weak</string>
+    <string name="strength_good">Good</string>
+    <string name="strength_strong">Strong</string>
+    <string name="biometric_unlock">Unlock with biometrics</string>
+    <string name="biometric_unlock_detail">A shortcut for your password</string>
+    <string name="no_reset_title">There is no reset.</string>
+    <string name="no_reset_detail">If you forget this password, what is on this phone can\'t be opened.</string>
+
+    <string name="budget_title">Set a first budget</string>
+    <string name="budget_detail">How much do you want to spend?</string>
+    <string name="period_week">Week</string>
+    <string name="period_month">Month</string>
+    <string name="less">Less</string>
+    <string name="more">More</string>
+    <string name="create_budget">Create budget</string>
+    <string name="skip">Skip for now</string>
+
+    <string name="done_title">You\'re set</string>
+    <string name="summary_currency">Totals in</string>
+    <string name="summary_lock">Lock</string>
+    <string name="summary_budget">Budget</string>
+    <string name="summary_standard">Standard</string>
+    <string name="summary_standard_biometrics">Standard, with biometrics</string>
+    <string name="summary_password">Password</string>
+    <string name="summary_password_biometrics">Password, with biometrics</string>
+    <string name="summary_week">%1$s a week</string>
+    <string name="summary_month">%1$s a month</string>
+    <string name="summary_none">None yet</string>
+    <string name="open_app">Open Qashy</string>
+</resources>
