@@ -23,6 +23,8 @@ The version name comes from [`../VERSION`](../VERSION). To sign with the release
 ./gradlew :app:phoneDebugAndroidTest   # encryption, on a virtual phone that Gradle sets up
 ```
 
+GitHub runs only the first. Run the second before opening a pull request that touches the database, the lock or their libraries. It works best with hardware virtualization (KVM).
+
 ## Signing
 
 The key file holds three keys, all under the same password:
@@ -38,7 +40,7 @@ The key file holds three keys, all under the same password:
 ## GitHub
 
 - **Pull requests** ([`check.yml`](../.github/workflows/check.yml)): no build. It checks the dependencies, compiles and runs the lint checks that can block a release.
-- **Pushes to `main`** ([`build.yml`](../.github/workflows/build.yml)): tests, then a signed APK to install and a signed bundle for production. It needs the repository secrets `QASHY_KEYSTORE_BASE64` and `QASHY_KEYSTORE_PASSWORD`.
+- **Pushes to `main`** ([`build.yml`](../.github/workflows/build.yml)): the quick tests, then a signed APK to install and a signed bundle for production. It needs the repository secrets `QASHY_KEYSTORE_BASE64` and `QASHY_KEYSTORE_PASSWORD`.
 
 ## Code
 

@@ -46,7 +46,7 @@ android {
 
     buildFeatures { compose = true }
 
-    // The virtual phone that GitHub tests encryption on, at the oldest Android the app supports.
+    // A virtual phone for the encryption tests, at the oldest Android the app supports.
     testOptions {
         managedDevices {
             localDevices {
