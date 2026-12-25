@@ -47,6 +47,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.ui.NavDisplay
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.ui.Icons
@@ -64,7 +65,7 @@ private fun slide(direction: Int): ContentTransform =
         fadeOut(tween(120))
 
 @Composable
-fun SetupScreen(setup: SetupViewModel) {
+fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics) {
     val backStack = rememberSerializable(serializer = NavBackStackSerializer(Step.serializer())) {
         NavBackStack(Step.Welcome)
     }
@@ -94,7 +95,7 @@ fun SetupScreen(setup: SetupViewModel) {
                         })
                         Step.Password -> PasswordStep(setup, onNext = { go(Step.Budget) })
                         Step.Budget -> BudgetStep(setup, onNext = { go(Step.Done) })
-                        Step.Done -> DoneStep(setup, onOpen = setup::finish)
+                        Step.Done -> DoneStep(setup, biometrics)
                     }
                 }
             },

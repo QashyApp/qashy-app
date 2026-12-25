@@ -30,13 +30,20 @@ import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.ThemeMode
+import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.color
 import com.qashyapp.qashy.ui.Segmented
 import com.qashyapp.qashy.ui.TabScreen
 
 @Composable
-fun SettingsScreen(settings: Settings, onTheme: (ThemeMode) -> Unit, onAccent: (Accent) -> Unit) {
+fun SettingsScreen(
+    settings: Settings,
+    onTheme: (ThemeMode) -> Unit,
+    onAccent: (Accent) -> Unit,
+    security: SecurityViewModel,
+    biometrics: Biometrics,
+) {
     TabScreen(stringResource(R.string.tab_settings)) {
         Column(
             Modifier
@@ -59,6 +66,7 @@ fun SettingsScreen(settings: Settings, onTheme: (ThemeMode) -> Unit, onAccent: (
                 AccentPicker(settings.accent, onAccent)
             }
         }
+        SecuritySection(settings, security, biometrics)
     }
 }
 

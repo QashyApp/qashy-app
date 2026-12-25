@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.ui.Icons
@@ -148,7 +149,9 @@ private fun RoundButton(symbol: String, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun DoneStep(setup: SetupViewModel, onOpen: () -> Unit) {
+internal fun DoneStep(setup: SetupViewModel, biometrics: Biometrics) {
+    val promptTitle = stringResource(R.string.unlock_prompt)
+    val usePassword = stringResource(R.string.use_password)
     val pop = remember { Animatable(0f) }
     LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 300f)) }
 
@@ -194,7 +197,14 @@ internal fun DoneStep(setup: SetupViewModel, onOpen: () -> Unit) {
                 SummaryRow(R.string.summary_budget, budgetSummary(setup))
             }
         }
-        PrimaryButton(stringResource(R.string.open_app), onOpen)
+        if (setup.failed) {
+            Text(stringResource(R.string.failed), color = Qashy.colors.over, fontWeight = FontWeight.SemiBold)
+        }
+        PrimaryButton(
+            stringResource(if (setup.saving) R.string.setting_up else R.string.open_app),
+            onClick = { setup.finish(biometrics, promptTitle, usePassword) },
+            enabled = !setup.saving,
+        )
     }
 }
 

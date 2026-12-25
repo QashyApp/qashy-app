@@ -50,7 +50,9 @@ import com.qashyapp.qashy.budget.BudgetScreen
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.ThemeMode
+import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.home.HomeScreen
+import com.qashyapp.qashy.settings.SecurityViewModel
 import com.qashyapp.qashy.settings.SettingsScreen
 import com.qashyapp.qashy.subs.SubsScreen
 import com.qashyapp.qashy.theme.Qashy
@@ -67,7 +69,13 @@ private enum class Tab(val label: Int, val icon: ImageVector) : NavKey {
 
 /** The four tabs. Back from any of them returns to Home. */
 @Composable
-fun MainShell(settings: Settings, onTheme: (ThemeMode) -> Unit, onAccent: (Accent) -> Unit) {
+fun MainShell(
+    settings: Settings,
+    onTheme: (ThemeMode) -> Unit,
+    onAccent: (Accent) -> Unit,
+    security: SecurityViewModel,
+    biometrics: Biometrics,
+) {
     val backStack = rememberSerializable(serializer = NavBackStackSerializer(Tab.serializer())) {
         NavBackStack(Tab.Home)
     }
@@ -97,7 +105,7 @@ fun MainShell(settings: Settings, onTheme: (ThemeMode) -> Unit, onAccent: (Accen
                         Tab.Home -> HomeScreen()
                         Tab.Budget -> BudgetScreen()
                         Tab.Subs -> SubsScreen()
-                        Tab.Settings -> SettingsScreen(settings, onTheme, onAccent)
+                        Tab.Settings -> SettingsScreen(settings, onTheme, onAccent, security, biometrics)
                     }
                 }
             },
