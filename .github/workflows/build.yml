@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6
@@ -26,17 +26,11 @@ jobs:
           java-version: 21
           cache: gradle
 
-      # The virtual phone needs the runner's hardware acceleration.
-      - name: Allow the virtual phone to start
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      # Runs before the signing key is loaded, so test code never sees it.
+      # Quick tests only. The ones that need a virtual phone are run before a pull request is opened.
+      # They run before the signing key is loaded, so test code never sees it.
       - name: Test
         working-directory: android
-        run: ./gradlew :app:testDebugUnitTest :app:phoneDebugAndroidTest -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+        run: ./gradlew :app:testDebugUnitTest
 
       - name: Load the signing key
         env:
