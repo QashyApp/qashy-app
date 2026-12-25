@@ -1,0 +1,170 @@
+package com.qashyapp.qashy.setup
+
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSerializable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.serialization.NavBackStackSerializer
+import androidx.navigation3.ui.NavDisplay
+import com.qashyapp.qashy.R
+import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.ui.Icons
+import kotlinx.serialization.Serializable
+
+@Serializable
+private enum class Step(val progress: Int) : NavKey {
+    Welcome(0), Currency(1), Lock(2), Password(2), Budget(3), Done(0)
+}
+
+private val springy = CubicBezierEasing(0.2f, 1.2f, 0.4f, 1f)
+
+private fun slide(direction: Int): ContentTransform =
+    (slideInHorizontally(tween(450, easing = springy)) { direction * it / 10 } + fadeIn(tween(300))) togetherWith
+        fadeOut(tween(120))
+
+@Composable
+fun SetupScreen(setup: SetupViewModel) {
+    val backStack = rememberSerializable(serializer = NavBackStackSerializer(Step.serializer())) {
+        NavBackStack(Step.Welcome)
+    }
+    val current = backStack.last()
+
+    fun go(next: Step) {
+        // A second tap while the screen is still sliding must not add the step twice.
+        if (next != backStack.last()) backStack.add(next)
+    }
+
+    val back: AnimatedContentTransitionScope<*>.() -> ContentTransform = { slide(-1) }
+
+    Box(Modifier.fillMaxSize()) {
+        NavDisplay(
+            backStack = backStack,
+            onBack = { backStack.removeLastOrNull() },
+            transitionSpec = { slide(1) },
+            popTransitionSpec = back,
+            predictivePopTransitionSpec = { back() },
+            entryProvider = entryProvider {
+                entry<Step> { step ->
+                    when (step) {
+                        Step.Welcome -> WelcomeStep(onStart = { go(Step.Currency) })
+                        Step.Currency -> CurrencyStep(setup, onNext = { go(Step.Lock) })
+                        Step.Lock -> LockStep(setup, onNext = {
+                            go(if (setup.lock == LockChoice.Password) Step.Password else Step.Budget)
+                        })
+                        Step.Password -> PasswordStep(setup, onNext = { go(Step.Budget) })
+                        Step.Budget -> BudgetStep(setup, onNext = { go(Step.Done) })
+                        Step.Done -> DoneStep(setup, onOpen = setup::finish)
+                    }
+                }
+            },
+        )
+        if (current.progress > 0) {
+            Header(current.progress, onBack = { backStack.removeLastOrNull() })
+        }
+    }
+}
+
+/** Back button and three progress segments, staying put while the steps slide. */
+@Composable
+private fun Header(progress: Int, onBack: () -> Unit) {
+    val backLabel = stringResource(R.string.back)
+    val progressLabel = stringResource(R.string.setup_progress, progress)
+    Row(
+        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            Modifier
+                .size(48.dp)
+                .clickable(role = Role.Button, onClick = onBack)
+                .semantics { contentDescription = backLabel },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.back, contentDescription = null)
+        }
+        Row(
+            Modifier.weight(1f).semantics { contentDescription = progressLabel },
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            for (segment in 1..3) {
+                val color by animateColorAsState(
+                    if (segment <= progress) Qashy.colors.accent else Qashy.colors.line,
+                    label = "progress",
+                )
+                Box(Modifier.weight(1f).height(6.dp).background(color, RoundedCornerShape(3.dp)))
+            }
+        }
+        Box(Modifier.size(48.dp))
+    }
+}
+
+/** A title and subtitle, the step's controls, and its buttons pinned to the bottom. */
+@Composable
+internal fun SetupPage(
+    title: String,
+    detail: String,
+    actions: @Composable ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
+            .padding(start = 24.dp, end = 24.dp, top = 68.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(title, style = QashyText.title, modifier = Modifier.semantics { heading() })
+            Text(detail, color = Qashy.colors.muted, fontSize = 16.sp)
+            content()
+        }
+        actions()
+    }
+}

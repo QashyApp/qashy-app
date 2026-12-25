@@ -1,0 +1,162 @@
+package com.qashyapp.qashy.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.QashyText
+
+@Composable
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .alpha(if (enabled) 1f else 0.4f)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .background(Qashy.colors.accent, RoundedCornerShape(28.dp))
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = Qashy.colors.onAccent, fontWeight = FontWeight.Bold, fontSize = 17.sp, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = Qashy.colors.muted, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    }
+}
+
+/** A row of choices in one well, one of them selected. */
+@Composable
+fun <T> Segmented(
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(Qashy.colors.well, RoundedCornerShape(24.dp))
+            .padding(4.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        options.forEach { option ->
+            val on = option == selected
+            val fill by animateColorAsState(if (on) Qashy.colors.accent else Color.Transparent, label = "segment")
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .selectable(on, role = Role.RadioButton) { onSelect(option) }
+                    .background(fill, RoundedCornerShape(20.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label(option), color = if (on) Qashy.colors.onAccent else Qashy.colors.ink, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** A setting with a title, a line of explanation and a switch. The whole row toggles it. */
+@Composable
+fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(detail, color = Qashy.colors.muted, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Qashy.colors.onAccent,
+                checkedTrackColor = Qashy.colors.accent,
+                uncheckedThumbColor = Qashy.colors.ink,
+                uncheckedTrackColor = Qashy.colors.line,
+                uncheckedBorderColor = Color.Transparent,
+            ),
+        )
+    }
+}
+
+/** The frame shared by the four tabs: a large title above scrolling content. */
+@Composable
+fun TabScreen(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 32.dp),
+    ) {
+        Text(title, style = QashyText.title, modifier = Modifier.padding(bottom = 18.dp).semantics { heading() })
+        content()
+    }
+}
+
+/** Stands where a tab's content will be. */
+@Composable
+fun ComingSoon(text: String) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(Qashy.colors.well, RoundedCornerShape(32.dp))
+            .padding(22.dp),
+    ) {
+        Text(text, fontWeight = FontWeight.SemiBold)
+    }
+}
