@@ -61,7 +61,11 @@ android {
     }
 
     // English only for now. Hebrew adds "iw" here.
-    androidResources { localeFilters += "en" }
+    androidResources {
+        localeFilters += "en"
+        // The logo library is read a block at a time, and its blocks are compressed already.
+        noCompress += "bin"
+    }
 }
 
 // Each version of the database layout is written here, so an upgrade can be checked against it.
@@ -74,6 +78,8 @@ dependencies {
     implementation(libs.sqlcipher)
     implementation(libs.argon2kt)
     testImplementation(libs.junit)
+    // Android's own JSON reader is only a stub on the computer running the tests.
+    testImplementation(libs.json)
     androidTestImplementation(libs.test.runner)
     androidTestImplementation(libs.test.junit)
 

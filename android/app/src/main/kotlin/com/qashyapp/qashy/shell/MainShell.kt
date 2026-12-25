@@ -1,12 +1,15 @@
 package com.qashyapp.qashy.shell
 
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -30,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.ui.Alignment
@@ -40,31 +44,47 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.ui.NavDisplay
+import com.qashyapp.qashy.AppContainer
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.budget.BudgetScreen
+import com.qashyapp.qashy.category.CategoriesScreen
+import com.qashyapp.qashy.category.CategoriesViewModel
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.ThemeMode
-import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.home.HomeScreen
+import com.qashyapp.qashy.home.HomeViewModel
+import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.settings.SecurityViewModel
 import com.qashyapp.qashy.settings.SettingsScreen
 import com.qashyapp.qashy.subs.SubsScreen
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.Icons
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 
 @Serializable
-private enum class Tab(val label: Int, val icon: ImageVector) : NavKey {
+private enum class Tab(val label: Int, val icon: ImageVector) {
     Home(R.string.tab_home, Icons.home),
     Budget(R.string.tab_budget, Icons.budget),
     Subs(R.string.tab_subs, Icons.subs),
     Settings(R.string.tab_settings, Icons.settings),
+}
+
+/** A tab, or a screen opened from one. */
+@Serializable
+private sealed interface Route : NavKey {
+    @Serializable
+    data class Of(val tab: Tab) : Route
+
+    @Serializable
+    data object Categories : Route
 }
 
 /** The four tabs. Back from any of them returns to Home. */
@@ -75,16 +95,37 @@ fun MainShell(
     onAccent: (Accent) -> Unit,
     security: SecurityViewModel,
     biometrics: Biometrics,
+    container: AppContainer,
 ) {
-    val backStack = rememberSerializable(serializer = NavBackStackSerializer(Tab.serializer())) {
-        NavBackStack(Tab.Home)
+    val backStack = rememberSerializable(serializer = NavBackStackSerializer(Route.serializer())) {
+        NavBackStack<Route>(Route.Of(Tab.Home))
+    }
+    // A new one when the home currency changes, as after erasing and setting up again.
+    val home = viewModel(key = "home${settings.currency}") {
+        HomeViewModel(container.ledger, container.rates, container.locker.opened.map { it != null }, settings.currency)
+    }
+    val categories = viewModel { CategoriesViewModel(container.ledger) }
+
+    val starters = listOf(
+        stringResource(R.string.category_food) to "icon:restaurant",
+        stringResource(R.string.category_transport) to "icon:directions_bus",
+        stringResource(R.string.category_home) to "icon:home",
+        stringResource(R.string.category_fun) to "icon:confirmation_number",
+        stringResource(R.string.category_health) to "icon:favorite",
+        stringResource(R.string.category_other) to "icon:more_horiz",
+    )
+    LaunchedEffect(home) {
+        container.ledger.open(starters)
+        // Finishes any delete that the app was closed in the middle of.
+        container.ledger.clean()
+        home.refreshRates()
     }
 
     fun select(tab: Tab) {
         // Read the stack here, not a value from composition: the bar may keep an earlier copy of this function.
-        if (tab == backStack.last()) return
+        if (Route.Of(tab) == backStack.last()) return
         if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
-        if (tab != Tab.Home) backStack.add(tab)
+        if (tab != Tab.Home) backStack.add(Route.Of(tab))
     }
 
     val rise: AnimatedContentTransitionScope<*>.() -> ContentTransform = {
@@ -100,17 +141,36 @@ fun MainShell(
             popTransitionSpec = rise,
             predictivePopTransitionSpec = { rise() },
             entryProvider = entryProvider {
-                entry<Tab> { tab ->
-                    when (tab) {
-                        Tab.Home -> HomeScreen()
+                entry<Route.Of> { route ->
+                    when (route.tab) {
+                        Tab.Home -> HomeScreen(home, categories, container.rates) {
+                            container.addFirstExpense.also { container.addFirstExpense = false }
+                        }
                         Tab.Budget -> BudgetScreen()
                         Tab.Subs -> SubsScreen()
-                        Tab.Settings -> SettingsScreen(settings, onTheme, onAccent, security, biometrics)
+                        Tab.Settings -> SettingsScreen(
+                            settings,
+                            onTheme,
+                            onAccent,
+                            security,
+                            biometrics,
+                            categories,
+                            onCategories = { backStack.add(Route.Categories) },
+                        )
                     }
                 }
+                entry<Route.Categories> { CategoriesScreen(categories) { backStack.removeLastOrNull() } }
             },
         )
-        NavBar(backStack.last(), ::select)
+        // The last tab stays lit while the bar slides away from a screen above it.
+        val top = backStack.lastOrNull()
+        AnimatedVisibility(
+            visible = top is Route.Of,
+            enter = expandVertically(),
+            exit = shrinkVertically(),
+        ) {
+            NavBar(backStack.filterIsInstance<Route.Of>().last().tab, ::select)
+        }
     }
 }
 

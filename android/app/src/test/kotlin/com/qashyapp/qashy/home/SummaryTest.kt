@@ -1,0 +1,100 @@
+package com.qashyapp.qashy.home
+
+import com.qashyapp.qashy.db.Budget
+import com.qashyapp.qashy.db.Expense
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneOffset
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class SummaryTest {
+    private val today = LocalDate.of(2026, 12, 18)
+    private val december = YearMonth.of(2026, 12)
+
+    private fun budget(amount: Long, period: String, since: LocalDate = LocalDate.of(2026, 10, 5)): Budget {
+        val at = since.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
+        return Budget("b", amount, period, at, at)
+    }
+
+    private fun expense(amount: Long, day: LocalDate) =
+        Expense("e$amount$day", "c", "", null, amount, "ILS", amount, null, false, day.toEpochDay(), 0, 0)
+
+    private fun summarize(month: YearMonth, budget: Budget?, vararg expenses: Expense) =
+        summarize(month, today, DayOfWeek.SUNDAY, budget, expenses.toList(), ZoneOffset.UTC)
+
+    @Test
+    fun aMonthlyBudgetShowsWhatIsLeftAndThePace() {
+        val summary = summarize(december, budget(600_000, "month"), expense(324_400, today))
+        val standing = summary.standing!!
+        assertEquals(275_600, standing.left)
+        assertEquals(13, standing.daysLeft)
+        assertEquals(21_200, standing.perDay)
+        // 18 of 31 days gone: an even pace would have left 251,613.
+        assertEquals(23_987, standing.ahead)
+    }
+
+    @Test
+    fun aWeeklyBudgetCountsItsWeekOnly() {
+        val summary = summarize(
+            december,
+            budget(150_000, "week"),
+            expense(1_000, LocalDate.of(2026, 12, 12)),
+            expense(2_000, LocalDate.of(2026, 12, 13)),
+            expense(3_000, today),
+        )
+        // The week began on Sunday the 13th.
+        val standing = summary.standing!!
+        assertEquals(5_000, standing.spent)
+        assertEquals(6_000, summary.spent)
+        assertEquals(1, standing.daysLeft)
+    }
+
+    @Test
+    fun aWeekCanBeginInTheMonthBefore() {
+        val first = LocalDate.of(2026, 10, 1)
+        val needed = daysNeeded(YearMonth.from(first), first, DayOfWeek.SUNDAY)
+        assertEquals(LocalDate.of(2026, 9, 27), needed.first)
+        val summary = summarize(
+            YearMonth.from(first),
+            first,
+            DayOfWeek.SUNDAY,
+            budget(150_000, "week"),
+            listOf(expense(700, LocalDate.of(2026, 9, 28)), expense(300, first)),
+            ZoneOffset.UTC,
+        )
+        assertEquals(1_000, summary.standing!!.spent)
+        assertEquals(300, summary.spent)
+    }
+
+    @Test
+    fun aPastMonthShowsHowItsMonthlyBudgetEnded() {
+        val summary = summarize(
+            YearMonth.of(2026, 11),
+            budget(600_000, "month"),
+            expense(540_500, LocalDate.of(2026, 11, 3)),
+        )
+        val standing = summary.standing!!
+        assertEquals(59_500, standing.left)
+        assertNull(standing.daysLeft)
+        assertNull(standing.elapsed)
+    }
+
+    @Test
+    fun aPastMonthIsNotJudgedByAWeeklyOrALaterBudget() {
+        val spent = expense(100, LocalDate.of(2026, 11, 3))
+        assertNull(summarize(YearMonth.of(2026, 11), budget(600_000, "week"), spent).standing)
+        assertNull(summarize(YearMonth.of(2026, 11), budget(600_000, "month", since = today), spent).standing)
+        assertNull(summarize(YearMonth.of(2026, 11), null, spent).standing)
+        assertEquals(100, summarize(YearMonth.of(2026, 11), null, spent).spent)
+    }
+
+    @Test
+    fun overBudgetHasNothingLeftPerDay() {
+        val standing = summarize(december, budget(1_000, "month"), expense(1_500, today)).standing!!
+        assertEquals(-500, standing.left)
+        assertEquals(0, standing.perDay)
+    }
+}
