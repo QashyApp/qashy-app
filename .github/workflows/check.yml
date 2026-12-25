@@ -1,0 +1,31 @@
+# Pull requests don't build the app. These are the cheap steps of a build that show it would fail.
+name: Check
+
+on:
+  pull_request:
+    paths: ["android/**", "VERSION", ".github/workflows/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Dependencies, code and release lint
+        run: ./gradlew :app:checkReleaseAarMetadata :app:checkReleaseDuplicateClasses :app:compileReleaseKotlin :app:lintVitalRelease
