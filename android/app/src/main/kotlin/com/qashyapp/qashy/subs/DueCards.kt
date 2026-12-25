@@ -1,0 +1,150 @@
+package com.qashyapp.qashy.subs
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.qashyapp.qashy.R
+import com.qashyapp.qashy.db.Category
+import com.qashyapp.qashy.logo.LogoTile
+import com.qashyapp.qashy.money.formatMoney
+import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.ui.shortDate
+import java.time.LocalDate
+import kotlin.math.abs
+import kotlinx.coroutines.launch
+
+private val CARD = RoundedCornerShape(22.dp)
+
+/** What a charge comes to: in the home currency once there is a rate, in its own until then. */
+fun SubItem.amount(home: String): String =
+    this.home?.let { formatMoney(it, home) } ?: formatMoney(sub.priceMinor, sub.currency)
+
+fun SubItem.title(category: Category?): String = sub.name.ifEmpty { category?.name.orEmpty() }
+
+/** A charge waiting on Home, to be marked paid or skipped. */
+@Composable
+fun DueCard(
+    item: SubItem,
+    category: Category?,
+    today: LocalDate,
+    home: String,
+    onPaid: () -> Unit,
+    onSkip: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val due = item.sub.due
+    val day = when (due) {
+        today -> stringResource(R.string.today)
+        today.minusDays(1) -> stringResource(R.string.yesterday)
+        else -> shortDate(due, today)
+    }
+    SlideAway(modifier.padding(bottom = 8.dp)) { leave ->
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(Qashy.colors.card, CARD)
+                .border(1.5.dp, Qashy.colors.accent, CARD)
+                .heightIn(min = 72.dp)
+                .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            val title = item.title(category)
+            LogoTile(item.sub.logo ?: category?.logo, title, 42.dp, radius = 15.dp)
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("$day, ${item.amount(home)}", color = Qashy.colors.muted, fontSize = 13.sp, maxLines = 1)
+            }
+            PaidButton(40.dp) { leave(1) { onPaid() } }
+            TextAction(stringResource(R.string.skip_charge), Color.Transparent, Qashy.colors.muted, 40.dp, 8.dp) {
+                leave(-1) { onSkip() }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PaidButton(height: Dp, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    TextAction(stringResource(R.string.mark_paid), Qashy.colors.accent, Qashy.colors.onAccent, height, 16.dp, modifier, onClick)
+}
+
+@Composable
+internal fun TextAction(
+    text: String,
+    fill: Color,
+    ink: Color,
+    height: Dp,
+    padding: Dp,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier
+            .heightIn(min = height)
+            .clip(RoundedCornerShape(height / 2))
+            .clickable(role = Role.Button, onClick = onClick)
+            .background(fill)
+            .padding(horizontal = padding),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = ink, fontWeight = FontWeight.ExtraBold, style = QashyText.number, fontSize = 14.sp)
+    }
+}
+
+/** A card that slides off the way it was answered, and only then does what was asked. */
+@Composable
+internal fun SlideAway(
+    modifier: Modifier = Modifier,
+    content: @Composable (leave: (direction: Int, then: () -> Unit) -> Unit) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val gone = remember { Animatable(0f) }
+    var leaving by remember { mutableStateOf(false) }
+    Box(
+        modifier.graphicsLayer {
+            translationX = gone.value * size.width
+            alpha = 1 - abs(gone.value)
+        },
+    ) {
+        content { direction, then ->
+            // One answer only, however fast the taps.
+            if (!leaving) {
+                leaving = true
+                scope.launch {
+                    gone.animateTo(direction.toFloat(), tween(260))
+                    then()
+                }
+            }
+        }
+    }
+}

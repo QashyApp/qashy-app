@@ -37,6 +37,7 @@ import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.Segmented
 import com.qashyapp.qashy.ui.SwitchRow
+import com.qashyapp.qashy.ui.Warning
 
 @Composable
 fun SecuritySection(settings: Settings, security: SecurityViewModel, biometrics: Biometrics) {
@@ -85,6 +86,17 @@ fun SecuritySection(settings: Settings, security: SecurityViewModel, biometrics:
                 checked = shortcutOn,
                 onChange = { security.setShortcut(it, biometrics, unlockTitle, cancel) },
             )
+            SwitchRow(
+                title = stringResource(R.string.locked_reminders),
+                detail = stringResource(R.string.locked_reminders_detail),
+                checked = settings.lockedReminders,
+                onChange = security::setLockedReminders,
+            )
+            Warning(
+                stringResource(if (settings.lockedReminders) R.string.kept_outside else R.string.no_locked_reminders),
+                Modifier.padding(bottom = 12.dp),
+                if (settings.lockedReminders) Icons.warning else Icons.bellOff,
+            )
         } else {
             SwitchRow(
                 title = stringResource(R.string.biometric_lock),
@@ -92,6 +104,7 @@ fun SecuritySection(settings: Settings, security: SecurityViewModel, biometrics:
                 checked = settings.biometricLock,
                 onChange = { security.setBiometricLock(it, biometrics, confirmTitle) },
             )
+            Warning(stringResource(R.string.kept_outside_offer), Modifier.padding(bottom = 12.dp))
         }
         // A sheet shows its own problems; these are the ones the switches can run into.
         val problem = when (security.problem) {

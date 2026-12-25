@@ -127,6 +127,8 @@ class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
             day = day.toEpochDay(),
             createdAt = editing?.createdAt ?: now,
             updatedAt = now,
+            // An edit doesn't change what it paid.
+            subscriptionId = editing?.subscriptionId,
         )
     }
 }

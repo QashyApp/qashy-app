@@ -2,6 +2,7 @@ package com.qashyapp.qashy.lock
 
 import android.content.Context
 import android.util.AtomicFile
+import com.qashyapp.qashy.data.write
 import com.qashyapp.qashy.db.DatabaseFile
 import com.qashyapp.qashy.db.QashyDatabase
 import java.io.File
@@ -202,17 +203,6 @@ class Locker(
         } finally {
             bytes.fill(0)
             buffer.array().fill(0)
-        }
-    }
-
-    private inline fun AtomicFile.write(block: (java.io.OutputStream) -> Unit) {
-        val stream = startWrite()
-        try {
-            block(stream)
-            finishWrite(stream)
-        } catch (error: Throwable) {
-            failWrite(stream)
-            throw error
         }
     }
 }

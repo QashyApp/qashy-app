@@ -25,6 +25,9 @@ object Icons {
     val calendar = line("M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4", width = 2f)
     val image = line("M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 16l5-5 4 4 3-3 6 6M15.5 9h.01", width = 2f)
 
+    val warning = line("M10.3 4.2 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0zM12 9.5v4M12 17h.01", width = 2.2f)
+    val bellOff = line("M9 4.6A6 6 0 0 1 18 10c0 2.6.5 4.4 1.2 5.6M6.3 8.2C6.1 8.8 6 9.4 6 10c0 4-1.6 6-2 6.5h12.5M10 20a2.2 2.2 0 0 0 4 0M3 3l18 18", width = 2.2f)
+
     private fun line(path: String, width: Float = 1.9f): ImageVector =
         ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
             .addPath(

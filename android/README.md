@@ -2,7 +2,7 @@
 
 ## Where it stands
 
-The app shell, first setup, the database and the lock, expenses, categories, Home and budgets. Still to come, in this order: subscriptions, widgets, then sync and export.
+The app shell, first setup, the database and the lock, expenses, categories, Home, budgets, and subscriptions with reminders. Still to come, in this order: widgets, then export, then sync.
 
 ## Build
 
@@ -66,4 +66,6 @@ The logo library is one file, `app/src/main/assets/logos.bin`, committed to the 
 - Home reads one month at a time, with no paging library.
 - How a budget stands is worked out from the expenses when it is shown. Only the budget, what it counts and the amounts it used to have are stored.
 - Pictures the user adds are stored in the database, so they are encrypted and deleted with it.
+- Reminders use Android's `AlarmManager`: one alarm at a time, for about 9:00, booked again after a restart, an update or a clock change. No library and nothing running in between.
+- While a password keeps the database closed, reminders are made from a separate copy, encrypted with AES-256-GCM under an Android Keystore key and kept where backups don't look. Each write makes a new key.
 - Fonts are bundled with the app. Their licences are in `app/src/main/assets/licenses/`.

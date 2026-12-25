@@ -51,6 +51,7 @@ import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.QuietButton
 import com.qashyapp.qashy.ui.SwitchRow
+import com.qashyapp.qashy.ui.Warning
 
 @Composable
 internal fun LockStep(setup: SetupViewModel, onNext: () -> Unit) {
@@ -93,7 +94,29 @@ internal fun LockStep(setup: SetupViewModel, onNext: () -> Unit) {
                 detail = stringResource(R.string.lock_password_detail),
                 selected = setup.lock == LockChoice.Password,
                 onClick = { setup.lock = LockChoice.Password },
-            )
+            ) {
+                AnimatedVisibility(
+                    visible = setup.lock == LockChoice.Password,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut(),
+                ) {
+                    Column {
+                        HorizontalDivider()
+                        SwitchRow(
+                            title = stringResource(R.string.locked_reminders),
+                            detail = stringResource(R.string.locked_reminders_short),
+                            checked = setup.lockedReminders,
+                            onChange = { setup.lockedReminders = it },
+                        )
+                    }
+                }
+                // Said before the choice is made: it is the price of the reminders, or of going without.
+                Warning(
+                    stringResource(if (setup.lockedReminders) R.string.kept_outside else R.string.no_reminders_password),
+                    Modifier.padding(bottom = 14.dp),
+                    if (setup.lockedReminders) Icons.warning else Icons.bellOff,
+                )
+            }
         }
     }
 }

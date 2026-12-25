@@ -1,20 +1,15 @@
 package com.qashyapp.qashy.expense
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -29,18 +24,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -49,21 +39,19 @@ import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.category.CategoryChips
 import com.qashyapp.qashy.db.Category
+import com.qashyapp.qashy.logo.LogoAndName
 import com.qashyapp.qashy.logo.LogoPicker
-import com.qashyapp.qashy.logo.LogoTile
-import com.qashyapp.qashy.money.currencySymbol
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.money.fractionDigits
 import com.qashyapp.qashy.money.fromMinor
 import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.theme.Qashy
-import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.ui.CurrencyPills
 import com.qashyapp.qashy.ui.CurrencySheet
 import com.qashyapp.qashy.ui.DayPicker
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetField
-import com.qashyapp.qashy.ui.bleed
 import com.qashyapp.qashy.ui.rememberSheetCloser
 import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
@@ -109,34 +97,15 @@ fun ExpenseSheet(
                 .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            CurrencyPills(draft, onMore = { currencies = true })
+            CurrencyPills(draft.home, draft.currency, draft::chooseCurrency, onMore = { currencies = true })
             Amount(draft, today, onDate = { dating = true }, onCorrect = { correcting = true })
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                val logo = draft.logo ?: category?.logo
-                val choose = stringResource(R.string.choose_logo)
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(role = Role.Button) { picking = true }
-                        // Named even when a logo fills it.
-                        .semantics { contentDescription = choose },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (logo == null) {
-                        Box(
-                            Modifier.size(48.dp).background(Qashy.colors.well),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.image, contentDescription = null, Modifier.size(22.dp))
-                        }
-                    } else {
-                        LogoTile(logo, draft.name.text.toString(), 48.dp, radius = 16.dp)
-                    }
-                }
-                SheetField(draft.name, category?.name ?: stringResource(R.string.name_optional), Modifier.weight(1f))
-            }
+            LogoAndName(
+                draft.logo ?: category?.logo,
+                draft.name,
+                category?.name ?: stringResource(R.string.name_optional),
+                onPickLogo = { picking = true },
+            )
 
             CategoryChips(categories, setOfNotNull(draft.category), onPick = { draft.category = it }, onNew = onNewCategory)
             Keypad(fractionDigits(draft.currency), onKey = draft::press)
@@ -211,48 +180,6 @@ fun ExpenseSheet(
             },
             onDismiss = { picking = false },
         )
-    }
-}
-
-@Composable
-private fun CurrencyPills(draft: ExpenseDraft, onMore: () -> Unit) {
-    val codes = remember(draft.home, draft.currency) {
-        listOf(draft.home, "USD", "EUR", draft.currency).distinct()
-    }
-    Row(
-        Modifier.fillMaxWidth().selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-    ) {
-        codes.forEach { code ->
-            val on = code == draft.currency
-            val fill by animateColorAsState(if (on) Qashy.colors.accent else Qashy.colors.well, label = "pill")
-            Pill(
-                currencySymbol(code),
-                fill,
-                if (on) Qashy.colors.onAccent else Qashy.colors.ink,
-                Modifier.selectable(on, role = Role.RadioButton) { draft.chooseCurrency(code) },
-            )
-        }
-        Pill(
-            stringResource(R.string.more_currencies),
-            Qashy.colors.well,
-            Qashy.colors.ink,
-            Modifier.clickable(role = Role.Button, onClick = onMore),
-        )
-    }
-}
-
-@Composable
-private fun Pill(text: String, fill: Color, ink: Color, modifier: Modifier) {
-    Box(
-        modifier
-            .widthIn(min = 56.dp)
-            .heightIn(min = 40.dp)
-            .background(fill, RoundedCornerShape(20.dp))
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, color = ink, fontWeight = FontWeight.Bold)
     }
 }
 

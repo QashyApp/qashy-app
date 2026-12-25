@@ -60,7 +60,7 @@ Shown on first launch (screens `12` to `18` in [`design/`](design/)).
 The choice belongs to one device. It is made in first setup and can be changed in Settings.
 
 - **Standard** (default): the device's own encryption, with an optional biometric lock in front of the app.
-- **Password lock**: a second encryption that only the password opens. The password is at least 8 characters, typed twice, with a strength meter. Biometric unlock is optional. There is no reset, and widgets hide amounts while the app is locked.
+- **Password lock**: a second encryption that only the password opens. The password is at least 8 characters, typed twice, with a strength meter. Biometric unlock is optional. There is no reset, and widgets hide amounts while the app is locked. Reminders are the one thing that can reach past it (see Reminders).
 
 With either lock on:
 
@@ -114,10 +114,20 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 
 ## Subscriptions
 
-- Cycles: weekly, monthly, yearly, or custom.
-- A charge becomes an expense only when marked paid. Mark paid also works before the due date. Skip drops that one charge.
+- A subscription has a price, a currency, a category, an optional name and logo, a next charge, and a cycle: weekly, monthly, yearly, or every so many weeks or months. A charge on the 31st falls on the last day of shorter months.
+- A charge becomes an expense only when marked paid. Mark paid also works before the due date. Skip drops that one charge. Missed charges come up one at a time, oldest first.
+- The expense is dated the due date, or today when paid early, and remembers which subscription it came from. Deleting a subscription keeps its expenses and forgets the link.
+- Tapping one edits it, swiping left deletes it and swiping right pauses or resumes it.
 - The tab is a timeline: the monthly or yearly total, a bar of paid against still to pay, a six-month comparison, then charges by date (due now, next 7 days, later this month, next month, paused).
 - The comparison covers subscription spending only. Tapping a month compares this month with it.
+
+### Reminders
+
+- A notification, chosen per subscription and off to start with. It goes out a set number of days before the charge (1 to 30), and again on the due day if still unpaid. It shows the name and amount.
+- "Repeat Alert" sends it again in between: daily, every 2 or 3 days, or weekly, offering only what is shorter than the number of days. Repeats stop on the due day.
+- Sent at about 9:00.
+- With Password lock, "Reminders while locked" (on to start with) keeps a copy of what reminders need outside the password: the name, price and dates of each subscription that has one. The copy is encrypted with a key that stays in the phone's security hardware and is left out of backups. Switched off, the copy is deleted and there are no reminders while Password lock is on. Each subscription keeps its reminder setting.
+- First setup and Settings say this where the lock is chosen.
 
 ## Categories
 
