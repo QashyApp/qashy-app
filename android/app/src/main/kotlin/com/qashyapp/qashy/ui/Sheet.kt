@@ -24,10 +24,16 @@ import com.qashyapp.qashy.theme.QashyText
 /** A titled sheet from the bottom, fully open, that stays above the keyboard. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(
+    title: String,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit,
+) {
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val close = rememberSheetCloser(state)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = state,
         containerColor = Qashy.colors.sheet,
     ) {
         Column(
@@ -39,7 +45,7 @@ fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(title, style = QashyText.title.copy(fontSize = 24.sp, lineHeight = 30.sp), modifier = Modifier.semantics { heading() })
-            content()
+            content(close)
         }
     }
 }

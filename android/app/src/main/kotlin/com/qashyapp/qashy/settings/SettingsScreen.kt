@@ -4,19 +4,26 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -30,13 +37,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.category.CategoriesViewModel
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.color
+import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.Segmented
 import com.qashyapp.qashy.ui.TabScreen
 
@@ -47,7 +57,11 @@ fun SettingsScreen(
     onAccent: (Accent) -> Unit,
     security: SecurityViewModel,
     biometrics: Biometrics,
+    categories: CategoriesViewModel,
+    onCategories: () -> Unit,
 ) {
+    val all by categories.categories.collectAsStateWithLifecycle(null)
+    var credits by rememberSaveable { mutableStateOf(false) }
     TabScreen(stringResource(R.string.tab_settings)) {
         Column(
             Modifier
@@ -70,7 +84,31 @@ fun SettingsScreen(
                 AccentPicker(settings.accent, onAccent)
             }
         }
+        LinkRow(stringResource(R.string.categories), all?.size?.toString().orEmpty(), onCategories)
         SecuritySection(settings, security, biometrics)
+        LinkRow(stringResource(R.string.credits), "", { credits = true })
+    }
+    if (credits) CreditsSheet(onDismiss = { credits = false })
+}
+
+/** A card that opens something. */
+@Composable
+private fun LinkRow(title: String, value: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .padding(top = 12.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .background(Qashy.colors.card)
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(title, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+        Text(value, color = Qashy.colors.muted)
+        Icon(Icons.forward, contentDescription = null, Modifier.size(18.dp), tint = Qashy.colors.muted)
     }
 }
 

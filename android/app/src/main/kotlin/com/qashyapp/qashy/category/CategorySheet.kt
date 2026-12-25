@@ -1,0 +1,123 @@
+package com.qashyapp.qashy.category
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.qashyapp.qashy.R
+import com.qashyapp.qashy.db.Category
+import com.qashyapp.qashy.logo.LogoPicker
+import com.qashyapp.qashy.logo.LogoTile
+import com.qashyapp.qashy.logo.PickedImage
+import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.ui.Sheet
+import com.qashyapp.qashy.ui.SheetButton
+import com.qashyapp.qashy.ui.SheetField
+
+private const val NEW_LOGO = "icon:more_horiz"
+
+/**
+ * Makes a category, or changes [category]. Deleting asks where its expenses should go, and needs
+ * another category to exist.
+ */
+@Composable
+fun CategorySheet(
+    category: Category?,
+    others: List<Category>,
+    expenses: Int,
+    onSave: (name: String, logo: String, picture: PickedImage?) -> Unit,
+    onDelete: (moveTo: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val field = rememberTextFieldState(category?.name.orEmpty())
+    val name = field.text.toString()
+    var logo by rememberSaveable { mutableStateOf(category?.logo ?: NEW_LOGO) }
+    var picture by remember { mutableStateOf<PickedImage?>(null) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+
+    Sheet(stringResource(if (category == null) R.string.category_new else R.string.category_edit), onDismiss) { close ->
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            val change = stringResource(R.string.choose_logo)
+            LogoTile(
+                logo,
+                name,
+                96.dp,
+                Modifier
+                    .clip(RoundedCornerShape(32.dp))
+                    .clickable(role = Role.Button, onClickLabel = change) { picking = true },
+                radius = 32.dp,
+            )
+            Text(stringResource(R.string.category_logo_hint), color = Qashy.colors.muted, fontSize = 13.sp)
+        }
+        SheetField(field, stringResource(R.string.category_name), maxLength = 40)
+        SheetButton(
+            stringResource(if (category == null) R.string.category_add else R.string.save),
+            onClick = { close { onSave(name, logo, picture) } },
+            Modifier.fillMaxWidth(),
+            filled = true,
+            enabled = name.isNotBlank(),
+        )
+        if (category != null && others.isNotEmpty()) {
+            if (!deleting) {
+                SheetButton(
+                    stringResource(R.string.category_delete),
+                    onClick = { deleting = true },
+                    Modifier.fillMaxWidth(),
+                    color = Qashy.colors.over,
+                )
+            } else if (expenses == 0) {
+                SheetButton(
+                    stringResource(R.string.category_delete_confirm, category.name),
+                    onClick = { close { onDelete(others.first().id) } },
+                    Modifier.fillMaxWidth(),
+                    color = Qashy.colors.over,
+                )
+            } else {
+                Text(stringResource(R.string.category_move), fontWeight = FontWeight.SemiBold)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    others.forEach { other ->
+                        SheetButton(other.name, onClick = { close { onDelete(other.id) } })
+                    }
+                }
+            }
+        }
+    }
+
+    if (picking) {
+        LogoPicker(
+            onPick = {
+                logo = it
+                picking = false
+            },
+            onPicture = {
+                picture = it
+                logo = it.id
+                picking = false
+            },
+            onNone = null,
+            onDismiss = { picking = false },
+        )
+    }
+}

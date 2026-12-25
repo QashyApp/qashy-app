@@ -73,22 +73,34 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 ## Data
 
 - Anything deleted in the app is really deleted.
-- Money is stored as a whole number of the currency's smallest unit.
+- Money is stored as a whole number of the currency's smallest unit. Half of one rounds up.
 - Records have random IDs. A delete erases the record. Only while a paired device still has it, a marker with just its ID stays.
 
 ## Home
 
+- One month at a time, starting at this one. Arrows or a sideways swipe move between months, back to the first month with an expense. A swipe that starts on an expense works on the expense.
+- A past month shows what was spent and how a monthly budget ended. A weekly or custom budget shows in the current month only.
 - The chosen budget: what is left, a per-day figure, and a ring with an even-pace mark. A tank and day bars are other looks, picked in Settings.
 - With no budget: what was spent this month and a prompt to create one.
 - "Due now": subscription charges waiting, each with Mark paid and Skip.
-- Expenses grouped by day.
+- The month's expenses grouped by day.
 
 ## Adding an expense
 
 - A sheet that drags down to close.
 - The keypad is a calculator with `+`, `−` and `%`, evaluated left to right. A percentage applies to the total so far, so `50 + 3%` is `51.50`.
 - A category is required. It is picked from a sideways-scrolling row of cards, icon above name, with a card for a new one.
-- A name and a logo are optional. The currency can be changed.
+- A name and a logo are optional.
+- It is dated today unless another day, today or earlier, is picked.
+- The currency is shekel, dollar, euro or, under More, any other.
+- Editing an expense opens the same sheet filled in. Everything in it can be changed.
+
+## Exchange rates
+
+- From [Frankfurter](https://frankfurter.dev), free and with no account. It is asked only for currencies and a date, never amounts or names.
+- An expense in another currency keeps the home amount of its own day.
+- Offline, the last rate the app got is used, and the day's own replaces it once there is a connection.
+- The home amount can be corrected, for example to match a bank statement.
 
 ## Budgets
 
@@ -105,27 +117,28 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 
 ## Categories
 
+- Six to start with: Food, Transport, Home, Fun, Health, Other.
 - Add, rename and delete, each with its own icon, brand logo or image.
 - Deleting a category moves its expenses to one you pick.
 
 ## Gestures
 
-- Swipe left to delete, with undo.
-- Swipe right on an expense to log it again, or on a subscription to pause or resume it.
-- Tapping a row edits it. The preview does not show editing.
+- Swipe left to delete. It is deleted at once, and Undo adds it back.
+- Swipe right on an expense to edit it, or on a subscription to pause or resume it.
+- Tapping a row edits it.
 
 ## Logos
 
 - Bundled in the app. No logo service is contacted.
 - Soft tint: a light wash of the brand color behind the mark. Brands without a known color get a plain tile.
 - About 4,300 with a color, from [Simple Icons](https://simpleicons.org) (CC0) and SVG Logos by gilbarbara (CC0).
-- About 14,500 plain ones, mostly Arcticons line icons (CC BY-SA 4.0), with gaps filled from Font Awesome Brands (CC BY 4.0), CoreUI Brands (CC0) and Boxicons (MIT). Many of these are ordinary apps.
-- Counts are by name and approximate. The bundle adds about 6 MB.
-- The app needs a credits screen for these licences. The logos remain their owners' trademarks.
-- Anything missing can use your own image.
+- About 14,600 plain ones, mostly Arcticons line icons (CC BY-SA 4.0), with gaps filled from Font Awesome Brands (CC BY 4.0), CoreUI Brands (CC0) and Boxicons (MIT). Many of these are ordinary apps.
+- Counts are by name and approximate. The bundle adds about 7.4 MB.
+- A credits screen in Settings names these licences. The logos remain their owners' trademarks.
+- Anything missing can use your own image, kept as a small copy inside the database.
 
 ## Not decided
 
-- Sync protocol, exchange rate source, export format and widgets. The code decisions made so far are in [`../android/README.md`](../android/README.md).
+- Sync protocol, export format and widgets. The code decisions made so far are in [`../android/README.md`](../android/README.md).
 - Settings beyond theme, accent, budget look, categories and the lock are placeholders in the preview (haptics, month start, sync, export).
 - Multiply and divide on the keypad are not part of this design.

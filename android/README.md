@@ -2,9 +2,9 @@
 
 ## Where it stands
 
-The app shell, first setup, the database and the lock. Still to come, in this order: expenses and Home, budgets, subscriptions, widgets, then sync and export.
+The app shell, first setup, the database and the lock, expenses, categories and Home. Still to come, in this order: budgets, subscriptions, widgets, then sync and export.
 
-First setup saves the home currency, the lock and the first budget. The budget is not shown anywhere yet.
+The budget made in first setup shows on Home. It can't be changed or added later until budgets are built.
 
 ## Build
 
@@ -20,7 +20,7 @@ The version name comes from [`../VERSION`](../VERSION). To sign with the release
 
 ```bash
 ./gradlew :app:testDebugUnitTest   # on the computer
-./gradlew :app:phoneDebugAndroidTest   # encryption, on a virtual phone that Gradle sets up
+./gradlew :app:phoneDebugAndroidTest   # encryption and database upgrades, on a virtual phone that Gradle sets up
 ```
 
 GitHub runs only the first. Run the second before opening a pull request that touches the database, the lock or their libraries. It works best with hardware virtualization (KVM).
@@ -44,7 +44,9 @@ The key file holds three keys, all under the same password:
 
 ## Code
 
-In `app/src/main/kotlin/com/qashyapp/qashy/`: `data` (settings), `db` (the database), `lock` (keys and the lock screen), `theme`, `ui` (shared pieces), `shell` (tabs), and a folder per feature (`setup`, `home`, `budget`, `subs`, `settings`).
+In `app/src/main/kotlin/com/qashyapp/qashy/`: `data` (settings and what the user logged), `db` (the database), `lock` (keys and the lock screen), `money`, `rates`, `logo`, `theme`, `ui` (shared pieces), `shell` (tabs), and a folder per feature (`setup`, `home`, `expense`, `category`, `budget`, `subs`, `settings`).
+
+The logo library is one file, `app/src/main/assets/logos.bin`, committed to the repository. `node android/tools/pack-logos.mjs`, run from the repository root, rebuilds it from pinned packages.
 
 ## Decided
 
@@ -61,4 +63,8 @@ In `app/src/main/kotlin/com/qashyapp/qashy/`: `data` (settings), `db` (the datab
 - The encryption choice is part of the first-run setup and can be changed later in Settings. It applies to one device only.
 - The fingerprint, face and PIN prompts are the platform's own, with no extra library.
 - Android's Google backup includes the app's data, and only when the backup is end-to-end encrypted by the screen lock.
+- Exchange rates come from [Frankfurter](https://frankfurter.dev), asked with Android's own HTTP client.
+- A day is stored as a count of days, so no time zone can move an expense. Weeks start on the phone region's first day.
+- Home reads one month at a time, with no paging library.
+- Pictures the user adds are stored in the database, so they are encrypted and deleted with it.
 - Fonts are bundled with the app. Their licences are in `app/src/main/assets/licenses/`.
