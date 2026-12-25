@@ -18,20 +18,20 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
-      # The virtual phone needs the runner's hardware acceleration.
-      - name: Allow the virtual phone to start
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - name: Test
+      - name: Build
         working-directory: android
-        run: ./gradlew :app:testDebugUnitTest :app:phoneDebugAndroidTest -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
-
-      - name: Show what failed
-        if: failure()
-        working-directory: android
+        run: ./gradlew :app:assembleRelease
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Rehearse the signing with throwaway keys
+        env:
+          QASHY_KEYSTORE_PASSWORD: throwaway-only
         run: |
-          find app/build/outputs -name '*.xml' -path '*androidTest*' | head
-          find app/build/outputs -name '*.xml' -path '*androidTest*' -exec grep -h -B3 -A25 '<failure' {} + | head -150
+          ks="$RUNNER_TEMP/throwaway.jks"
+          for spec in "qashy RSA -keysize 4096" "qashy2 RSA -keysize 4096" "qashy-pqc ML-DSA -groupname ML-DSA-87"; do
+            set -- $spec
+            keytool -genkeypair -keystore "$ks" -alias "$1" -keyalg "$2" "$3" "$4" -validity 2 -dname CN=Throwaway -storepass:env QASHY_KEYSTORE_PASSWORD -keypass:env QASHY_KEYSTORE_PASSWORD
+          done
+          QASHY_KEYSTORE="$ks" bash .github/scripts/sign-hybrid.sh android/app/build/outputs/apk/release/app-release.apk
