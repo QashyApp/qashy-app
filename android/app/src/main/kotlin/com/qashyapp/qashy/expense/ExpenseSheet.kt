@@ -1,26 +1,17 @@
 package com.qashyapp.qashy.expense
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -28,16 +19,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,10 +44,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.category.CategoryChips
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.logo.LogoPicker
 import com.qashyapp.qashy.logo.LogoTile
@@ -73,6 +59,7 @@ import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.ui.CurrencySheet
+import com.qashyapp.qashy.ui.DayPicker
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetField
@@ -80,9 +67,6 @@ import com.qashyapp.qashy.ui.bleed
 import com.qashyapp.qashy.ui.rememberSheetCloser
 import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
-import java.time.ZoneOffset
-
-private const val MILLIS_PER_DAY = 86_400_000L
 
 /**
  * Adds or edits an expense: the amount from the calculator, a category, and optionally a name, a
@@ -154,7 +138,7 @@ fun ExpenseSheet(
                 SheetField(draft.name, category?.name ?: stringResource(R.string.name_optional), Modifier.weight(1f))
             }
 
-            CategoryChips(categories, draft.category, onPick = { draft.category = it }, onNew = onNewCategory)
+            CategoryChips(categories, setOfNotNull(draft.category), onPick = { draft.category = it }, onNew = onNewCategory)
             Keypad(fractionDigits(draft.currency), onKey = draft::press)
 
             val conversion = draft.conversion()
@@ -199,12 +183,12 @@ fun ExpenseSheet(
     if (dating) {
         DayPicker(
             draft.day,
-            today,
             onPick = {
                 draft.chooseDay(it)
                 dating = false
             },
             onDismiss = { dating = false },
+            last = today,
         )
     }
     if (correcting) {
@@ -275,30 +259,7 @@ private fun Pill(text: String, fill: Color, ink: Color, modifier: Modifier) {
 @Composable
 private fun Amount(draft: ExpenseDraft, today: LocalDate, onDate: () -> Unit, onCorrect: () -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        val typed = draft.expression
-            .replace("+", " + ")
-            .replace("-", " \u2212 ")
-            .ifEmpty { "0" }
-        val size = when {
-            typed.length > 16 -> 30.sp
-            typed.length > 9 -> 40.sp
-            else -> 56.sp
-        }
-        Text(
-            currencySymbol(draft.currency) + typed,
-            Modifier.alpha(if (draft.expression.isEmpty()) 0.4f else 1f),
-            style = QashyText.number,
-            fontSize = size,
-            lineHeight = size * 1.15f,
-            textAlign = TextAlign.Center,
-        )
-        if (Calculator.isSum(draft.expression)) {
-            Text(
-                "= " + formatMoney(draft.originalMinor.coerceAtLeast(0), draft.currency),
-                style = QashyText.number,
-                fontSize = 20.sp,
-            )
-        }
+        TypedAmount(draft.expression, draft.currency, draft.originalMinor)
         if (draft.currency != draft.home) {
             val conversion = draft.conversion()
             val figure = formatMoney(conversion.amount.coerceAtLeast(0), draft.home)
@@ -338,100 +299,6 @@ private fun Amount(draft: ExpenseDraft, today: LocalDate, onDate: () -> Unit, on
             }
             Text(date, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
-    }
-}
-
-/** The categories in one row that scrolls sideways, each an icon above its name. */
-@Composable
-private fun CategoryChips(categories: List<Category>, selected: String?, onPick: (String) -> Unit, onNew: () -> Unit) {
-    // An edited expense starts with its category in view.
-    val state = rememberLazyListState(
-        remember { categories.indexOfFirst { it.id == selected }.coerceAtLeast(0) },
-    )
-    var count by remember { mutableStateOf(categories.size) }
-    LaunchedEffect(categories.size) {
-        // A category made from here lands at the far end. The first ones to load are not new.
-        if (count > 0 && categories.size > count) state.animateScrollToItem(categories.size - 1)
-        count = categories.size
-    }
-    LazyRow(
-        state = state,
-        modifier = Modifier.bleed(20.dp).selectableGroup(),
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        itemsIndexed(categories, key = { _, category -> category.id }) { _, category ->
-            val on = category.id == selected
-            val corner by animateDpAsState(if (on) 18.dp else 26.dp, spring(dampingRatio = 0.4f), label = "corner")
-            val fill by animateColorAsState(if (on) Qashy.colors.accent else Qashy.colors.well, label = "chip")
-            val ink = if (on) Qashy.colors.onAccent else Qashy.colors.ink
-            Column(
-                Modifier
-                    .width(82.dp)
-                    .height(88.dp)
-                    .selectable(on, role = Role.RadioButton) { onPick(category.id) }
-                    .background(fill, RoundedCornerShape(corner.coerceAtLeast(0.dp))),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-            ) {
-                LogoTile(category.logo, category.name, 40.dp, radius = 14.dp, plain = Qashy.colors.card)
-                Text(
-                    category.name,
-                    Modifier.padding(horizontal = 6.dp),
-                    color = ink,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        item {
-            val line = Qashy.colors.line
-            Column(
-                Modifier
-                    .width(82.dp)
-                    .height(88.dp)
-                    .clip(RoundedCornerShape(26.dp))
-                    .clickable(role = Role.Button, onClick = onNew)
-                    .border(1.5.dp, line, RoundedCornerShape(26.dp)),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-            ) {
-                Icon(Icons.plus, contentDescription = null, Modifier.size(24.dp))
-                Text(stringResource(R.string.new_category_short), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DayPicker(day: LocalDate, today: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
-    // The picker counts in UTC milliseconds, which keeps a calendar day a calendar day.
-    val state = rememberDatePickerState(
-        initialSelectedDateMillis = day.toEpochDay() * MILLIS_PER_DAY,
-        selectableDates = remember(today) {
-            object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long) =
-                    utcTimeMillis <= today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-
-                override fun isSelectableYear(year: Int) = year <= today.year
-            }
-        },
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = {
-                state.selectedDateMillis?.let { onPick(LocalDate.ofEpochDay(Math.floorDiv(it, MILLIS_PER_DAY))) }
-                    ?: onDismiss()
-            }) { Text(stringResource(R.string.ok)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-        colors = DatePickerDefaults.colors(containerColor = Qashy.colors.sheet),
-    ) {
-        DatePicker(state, colors = DatePickerDefaults.colors(containerColor = Qashy.colors.sheet))
     }
 }
 

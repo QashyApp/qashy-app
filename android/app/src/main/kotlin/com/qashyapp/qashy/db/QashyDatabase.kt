@@ -1,6 +1,7 @@
 package com.qashyapp.qashy.db
 
 import androidx.room3.AutoMigration
+import androidx.room3.ColumnInfo
 import androidx.room3.Dao
 import androidx.room3.Database
 import androidx.room3.Entity
@@ -19,10 +20,28 @@ import kotlinx.coroutines.flow.Flow
 data class Budget(
     @PrimaryKey val id: String,
     val amountMinor: Long,
+    /** "week", "month" or "custom". */
     val period: String,
     val createdAt: Long,
     val updatedAt: Long,
+    /** Empty when unnamed: what it counts, or its period, names it. */
+    @ColumnInfo(defaultValue = "") val name: String = "",
+    /** A custom period's first and last day, counted as [Expense.day] is. */
+    val firstDay: Long? = null,
+    val lastDay: Long? = null,
+    /** A custom period that starts again, the same length, when it ends. */
+    @ColumnInfo(defaultValue = "0") val repeats: Boolean = false,
+    /** The day carry-over was switched on, or null while it is off. */
+    val carryFrom: Long? = null,
 )
+
+/** A category a budget counts. A budget with none of these counts all spending. */
+@Entity(tableName = "budget_category", primaryKeys = ["budgetId", "categoryId"])
+data class BudgetCategory(val budgetId: String, val categoryId: String)
+
+/** What a budget's amount was until the day it changed. Kept only while history is preserved. */
+@Entity(tableName = "budget_limit", primaryKeys = ["budgetId", "until"])
+data class BudgetLimit(val budgetId: String, val until: Long, val amountMinor: Long)
 
 @Entity(tableName = "category")
 data class Category(
@@ -86,6 +105,57 @@ interface BudgetDao {
 
     @Query("SELECT * FROM budget ORDER BY createdAt")
     fun watch(): Flow<List<Budget>>
+
+    @Query("SELECT * FROM budget_category")
+    fun watchCategories(): Flow<List<BudgetCategory>>
+
+    @Query("SELECT * FROM budget_limit")
+    fun watchLimits(): Flow<List<BudgetLimit>>
+
+    @Query("SELECT * FROM budget_category WHERE budgetId = :id")
+    suspend fun categoriesOf(id: String): List<BudgetCategory>
+
+    @Query("SELECT * FROM budget_limit WHERE budgetId = :id")
+    suspend fun limitsOf(id: String): List<BudgetLimit>
+
+    @Upsert
+    suspend fun save(budget: Budget)
+
+    @Insert
+    suspend fun insertCategories(categories: List<BudgetCategory>)
+
+    /** The first amount noted for a day stands: it is the one that was in force before it. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertLimits(limits: List<BudgetLimit>)
+
+    @Query("DELETE FROM budget_category WHERE budgetId = :id")
+    suspend fun deleteCategories(id: String)
+
+    @Query("DELETE FROM budget_limit WHERE budgetId = :id")
+    suspend fun deleteLimits(id: String)
+
+    @Query("DELETE FROM budget_limit")
+    suspend fun deleteAllLimits()
+
+    @Query("DELETE FROM budget WHERE id = :id")
+    suspend fun deleteBudget(id: String)
+
+    /** A budget with all that belongs to it, replacing what was there. */
+    @Transaction
+    suspend fun put(budget: Budget, categories: List<BudgetCategory>, limits: List<BudgetLimit>) {
+        save(budget)
+        deleteCategories(budget.id)
+        insertCategories(categories)
+        deleteLimits(budget.id)
+        insertLimits(limits)
+    }
+
+    @Transaction
+    suspend fun delete(id: String) {
+        deleteBudget(id)
+        deleteCategories(id)
+        deleteLimits(id)
+    }
 }
 
 @Dao
@@ -108,6 +178,9 @@ interface CategoryDao {
     @Query("UPDATE expense SET categoryId = :to, updatedAt = :now WHERE categoryId = :from")
     suspend fun moveExpenses(from: String, to: String, now: Long)
 
+    @Query("DELETE FROM budget_category WHERE categoryId = :id")
+    suspend fun dropFromBudgets(id: String)
+
     @Query("DELETE FROM category WHERE id = :id")
     suspend fun delete(id: String)
 
@@ -115,6 +188,7 @@ interface CategoryDao {
     @Transaction
     suspend fun deleteAndMove(id: String, to: String, now: Long) {
         moveExpenses(id, to, now)
+        dropFromBudgets(id)
         delete(id)
     }
 }
@@ -127,6 +201,10 @@ interface ExpenseDao {
     /** The earliest day with an expense: as far back as Home can go. */
     @Query("SELECT MIN(day) FROM expense")
     fun watchFirstDay(): Flow<Long?>
+
+    /** What every budget is worked out from. */
+    @Query("SELECT day, categoryId, SUM(amountMinor) AS total FROM expense GROUP BY day, categoryId")
+    fun watchTotals(): Flow<List<DayTotal>>
 
     @Query("SELECT categoryId, COUNT(*) AS count FROM expense GROUP BY categoryId")
     fun watchCounts(): Flow<List<CategoryCount>>
@@ -145,6 +223,8 @@ interface ExpenseDao {
 }
 
 data class CategoryCount(val categoryId: String, val count: Int)
+
+data class DayTotal(val day: Long, val categoryId: String, val total: Long)
 
 @Dao
 interface ImageDao {
@@ -188,9 +268,17 @@ interface RateDao {
 }
 
 @Database(
-    entities = [Budget::class, Category::class, Expense::class, Image::class, Rate::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    entities = [
+        Budget::class,
+        BudgetCategory::class,
+        BudgetLimit::class,
+        Category::class,
+        Expense::class,
+        Image::class,
+        Rate::class,
+    ],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class QashyDatabase : RoomDatabase() {
     abstract fun budgets(): BudgetDao

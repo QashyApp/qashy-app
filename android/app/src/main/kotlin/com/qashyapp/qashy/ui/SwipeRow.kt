@@ -1,4 +1,4 @@
-package com.qashyapp.qashy.home
+package com.qashyapp.qashy.ui
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.animate
@@ -18,71 +18,81 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.qashyapp.qashy.R
 import com.qashyapp.qashy.theme.Qashy
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-private val SHAPE = RoundedCornerShape(22.dp)
+/** What a swipe one way does. A [destructive] one takes the row away with it. */
+class SwipeAction(val label: String, val destructive: Boolean = false, val run: () -> Unit)
 
-/** A row that swipes left to delete and right to edit, showing which as it goes. */
+/**
+ * A row that swipes each way to do something, showing what as it goes. A side without an action
+ * does not move.
+ */
 @Composable
-fun SwipeRow(onDelete: () -> Unit, onEdit: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun SwipeRow(
+    toLeft: SwipeAction?,
+    toRight: SwipeAction?,
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(22.dp),
+    content: @Composable () -> Unit,
+) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val far = with(LocalDensity.current) { 96.dp.toPx() }
     var drag by remember { mutableFloatStateOf(0f) }
     var width by remember { mutableFloatStateOf(0f) }
     val armed = abs(drag) >= far
-    val delete = stringResource(R.string.delete)
-    val edit = stringResource(R.string.edit)
+    // The drag outlives the composition it began in.
+    val left by rememberUpdatedState(toLeft)
+    val right by rememberUpdatedState(toRight)
 
     Box(
         modifier
             .fillMaxWidth()
             .onSizeChanged { width = it.width.toFloat() }
             .semantics {
-                customActions = listOf(
-                    CustomAccessibilityAction(edit) { onEdit(); true },
-                    CustomAccessibilityAction(delete) { onDelete(); true },
-                )
+                customActions = listOfNotNull(toRight, toLeft).map { action ->
+                    CustomAccessibilityAction(action.label) { action.run(); true }
+                }
             },
     ) {
-        if (drag != 0f) {
-            val deleting = drag < 0
+        val shown = if (drag < 0) toLeft else toRight
+        if (drag != 0f && shown != null) {
             Box(
                 Modifier
                     .matchParentSize()
-                    .clip(SHAPE)
-                    .background(if (deleting) Qashy.colors.over else Qashy.colors.accent)
+                    .clip(shape)
+                    .background(if (shown.destructive) Qashy.colors.over else Qashy.colors.accent)
                     .padding(horizontal = 24.dp),
-                contentAlignment = if (deleting) Alignment.CenterEnd else Alignment.CenterStart,
+                contentAlignment = if (drag < 0) Alignment.CenterEnd else Alignment.CenterStart,
             ) {
                 Text(
-                    if (deleting) delete else edit,
+                    shown.label,
                     Modifier.graphicsLayer {
                         val scale = if (armed) 1.15f else 0.9f
                         scaleX = scale
                         scaleY = scale
                     },
-                    color = if (deleting) Qashy.colors.background else Qashy.colors.onAccent,
+                    color = if (shown.destructive) Qashy.colors.background else Qashy.colors.onAccent,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -94,7 +104,10 @@ fun SwipeRow(onDelete: () -> Unit, onEdit: () -> Unit, modifier: Modifier = Modi
                 .draggable(
                     rememberDraggableState { delta ->
                         val was = abs(drag) >= far
-                        drag += delta
+                        var next = drag + delta
+                        if (left == null) next = next.coerceAtLeast(0f)
+                        if (right == null) next = next.coerceAtMost(0f)
+                        drag = next
                         // A tick as the swipe becomes one that will count, and as it stops being one.
                         if (was != abs(drag) >= far) {
                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -104,12 +117,15 @@ fun SwipeRow(onDelete: () -> Unit, onEdit: () -> Unit, modifier: Modifier = Modi
                     reverseDirection = false,
                     onDragStopped = {
                         val at = drag
+                        val action = if (at <= -far) left else if (at >= far) right else null
                         scope.launch {
-                            if (at <= -far) {
-                                animate(drag, -width, animationSpec = tween(160)) { value, _ -> drag = value }
-                                onDelete()
+                            if (action?.destructive == true) {
+                                animate(drag, if (at < 0) -width else width, animationSpec = tween(160)) { value, _ ->
+                                    drag = value
+                                }
+                                action.run()
                             } else {
-                                if (at >= far) onEdit()
+                                action?.run?.invoke()
                                 animate(drag, 0f, animationSpec = spring(dampingRatio = 0.7f)) { value, _ ->
                                     drag = value
                                 }

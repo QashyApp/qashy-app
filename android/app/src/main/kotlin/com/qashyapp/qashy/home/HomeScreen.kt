@@ -1,11 +1,5 @@
 package com.qashyapp.qashy.home
 
-import android.icu.util.Calendar
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,22 +39,25 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.budget.BudgetEditor
+import com.qashyapp.qashy.budget.BudgetKind
+import com.qashyapp.qashy.budget.BudgetViewModel
+import com.qashyapp.qashy.budget.Standing
+import com.qashyapp.qashy.budget.budgetTitle
 import com.qashyapp.qashy.category.CategoriesViewModel
 import com.qashyapp.qashy.category.CategorySheet
+import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.expense.ExpenseSheet
@@ -71,6 +68,12 @@ import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.ui.Icons
+import com.qashyapp.qashy.ui.NoticeBar
+import com.qashyapp.qashy.ui.PrimaryButton
+import com.qashyapp.qashy.ui.SwipeAction
+import com.qashyapp.qashy.ui.SwipeRow
+import com.qashyapp.qashy.ui.regionWeekStart
+import com.qashyapp.qashy.ui.shortDate
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -84,16 +87,16 @@ private val monthName = DateTimeFormatter.ofPattern("LLLL", Locale.ENGLISH)
 private val monthAndYear = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.ENGLISH)
 private val weekday = DateTimeFormatter.ofPattern("EEEE d", Locale.ENGLISH)
 
-/** The first day of the week where the phone is. */
-private fun regionWeekStart(): DayOfWeek {
-    // Calendar counts from Sunday as 1.
-    val first = Calendar.getInstance(Locale.getDefault()).firstDayOfWeek
-    return DayOfWeek.SUNDAY.plus((first - 1).toLong())
-}
-
 /** One month at a time: what is left, then the expenses by day. */
 @Composable
-fun HomeScreen(model: HomeViewModel, categories: CategoriesViewModel, rates: Rates, addFirst: () -> Boolean) {
+fun HomeScreen(
+    model: HomeViewModel,
+    categories: CategoriesViewModel,
+    rates: Rates,
+    budgets: BudgetViewModel,
+    look: BudgetLook,
+    addFirst: () -> Boolean,
+) {
     LifecycleResumeEffect(Unit) {
         model.resume()
         onPauseOrDispose {}
@@ -139,24 +142,18 @@ fun HomeScreen(model: HomeViewModel, categories: CategoriesViewModel, rates: Rat
                 current,
                 today,
                 weekStart,
+                look,
+                onNewBudget = budgets::add,
                 older = if (page < back) ({ go(page + 1) }) else null,
                 newer = if (page > 0) ({ go(page - 1) }) else null,
                 thisMonth = if (page > 0) ({ go(0) }) else null,
             )
         }
 
-        val notice = model.notice
-        AnimatedVisibility(
-            visible = notice != null,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 100.dp, bottom = 24.dp),
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut(),
-        ) {
-            // The last one stays while it slides away.
-            var last by remember { mutableStateOf(notice) }
-            if (notice != null) last = notice
-            last?.let { Toast(it, model.home, onUndo = model::undo) }
-        }
+        NoticeBar(
+            model.notices,
+            Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 100.dp, bottom = 24.dp),
+        )
 
         val add = stringResource(R.string.add_expense)
         Box(
@@ -172,6 +169,8 @@ fun HomeScreen(model: HomeViewModel, categories: CategoriesViewModel, rates: Rat
             Icon(Icons.plus, contentDescription = add, Modifier.size(30.dp), tint = Qashy.colors.onAccent)
         }
     }
+
+    BudgetEditor(budgets, categories)
 
     model.draft?.let { draft ->
         var making by rememberSaveable { mutableStateOf(false) }
@@ -207,6 +206,8 @@ private fun MonthPage(
     current: YearMonth,
     today: LocalDate,
     weekStart: DayOfWeek,
+    look: BudgetLook,
+    onNewBudget: () -> Unit,
     older: (() -> Unit)?,
     newer: (() -> Unit)?,
     thisMonth: (() -> Unit)?,
@@ -249,7 +250,10 @@ private fun MonthPage(
             }
         }
         val shown = state ?: return@LazyColumn
-        item(key = "summary") { Summary(shown.summary, model.home, name, past) }
+        item(key = "summary") {
+            val title = shown.plan?.let { budgetTitle(it, shown.categories) }.orEmpty()
+            Summary(shown.summary, title, model.home, name, today, past, look, onNewBudget)
+        }
 
         if (shown.days.isEmpty()) {
             item(key = "empty") {
@@ -279,7 +283,8 @@ private fun MonthPage(
                 )
             }
             items(expenses, key = { it.id }) { expense ->
-                ExpenseRow(model, expense, shown.categories[expense.categoryId], Modifier.animateItem())
+                val category = shown.categories.firstOrNull { it.id == expense.categoryId }
+                ExpenseRow(model, expense, category, Modifier.animateItem())
             }
         }
     }
@@ -300,9 +305,18 @@ private fun RoundButton(icon: ImageVector, label: String, onClick: (() -> Unit)?
     }
 }
 
-/** The big figure, the line that explains it, and the budget's ring. */
+/** The big figure, the line that explains it, and the budget drawn the chosen way. */
 @Composable
-private fun Summary(summary: MonthSummary, home: String, month: String, past: Boolean) {
+private fun Summary(
+    summary: MonthSummary,
+    title: String,
+    home: String,
+    month: String,
+    today: LocalDate,
+    past: Boolean,
+    look: BudgetLook,
+    onNewBudget: () -> Unit,
+) {
     val standing = summary.standing
     val left = standing?.takeIf { !past }?.left
     val figure = formatRounded(abs(left ?: summary.spent), home)
@@ -324,52 +338,77 @@ private fun Summary(summary: MonthSummary, home: String, month: String, past: Bo
                 color = Qashy.colors.muted,
             )
         }
-        Text(explain(standing, home, month, past), Modifier.padding(top = 4.dp), color = Qashy.colors.muted)
+        Text(explain(standing, title, home, month, today, past), Modifier.padding(top = 4.dp), color = Qashy.colors.muted)
 
         Spacer(Modifier.height(20.dp))
         if (standing != null) {
-            val title = stringResource(if (standing.weekly) R.string.budget_weekly else R.string.budget_monthly)
-            val (note, spoken) = verdict(standing, home, past)
-            RingCard(standing, title, note, spoken)
+            val name = stringResource(R.string.budget_named, title)
+            val words = verdict(standing, home, today, past)
+            val spoken = "$name. ${words.spoken}"
+            when (look) {
+                BudgetLook.Ring -> RingCard(standing, name, words.note, spoken)
+                BudgetLook.Tank -> TankCard(standing, past, words.line, spoken)
+                BudgetLook.Days -> DaysCard(standing, today, past, words.line, spoken)
+            }
         } else if (!past) {
             Column(
                 Modifier
                     .fillMaxWidth()
                     .background(Qashy.colors.well, RoundedCornerShape(32.dp))
                     .padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(stringResource(R.string.no_budget), fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.no_budget_detail), color = Qashy.colors.muted, fontSize = 13.sp)
+                PrimaryButton(stringResource(R.string.new_budget), onClick = onNewBudget)
             }
         }
     }
 }
 
 @Composable
-private fun explain(standing: Standing?, home: String, month: String, past: Boolean): String {
+private fun explain(standing: Standing?, title: String, home: String, month: String, today: LocalDate, past: Boolean): String {
     if (standing == null) return stringResource(R.string.spent_in, month)
     val limit = formatRounded(standing.limit, home)
     if (past) {
         val margin = formatRounded(abs(standing.left), home)
-        return stringResource(if (standing.left >= 0) R.string.ended_under else R.string.ended_over, margin, limit)
+        val ended = if (standing.left >= 0) R.string.ended_under else R.string.ended_over
+        return stringResource(ended, margin, limit, title)
     }
-    val of = stringResource(if (standing.weekly) R.string.of_weekly else R.string.of_monthly, limit)
+    val of = when {
+        standing.limit <= 0 -> stringResource(R.string.used_up, title)
+        standing.kind == BudgetKind.Week -> stringResource(R.string.of_weekly, limit, title)
+        standing.kind == BudgetKind.Month -> stringResource(R.string.of_monthly, limit, title)
+        else -> stringResource(
+            R.string.of_custom,
+            limit,
+            title,
+            shortDate(standing.period.first, today),
+            shortDate(standing.period.last, today),
+        )
+    }
+    val carried = when {
+        standing.limit <= 0 || standing.carried == 0L -> null
+        standing.carried > 0 -> stringResource(R.string.with_carried, formatRounded(standing.carried, home))
+        else -> stringResource(R.string.without_overspent, formatRounded(-standing.carried, home))
+    }
     val days = standing.daysLeft ?: 0
     val perDay = formatRounded(standing.perDay, home)
     val tail = when {
         standing.left < 0 && days == 0 -> stringResource(R.string.over_today)
         standing.left < 0 -> pluralStringResource(R.plurals.over_with_days, days, days)
+        standing.gone == 0 -> stringResource(R.string.not_started)
         days > 1 -> stringResource(R.string.a_day, perDay, days)
         days == 1 -> stringResource(R.string.last_day, perDay)
         else -> stringResource(R.string.this_is_last_day)
     }
-    return "$of $tail"
+    return listOfNotNull(of, carried, tail).joinToString(" ")
 }
 
-/** The words beside the ring, and the same as a screen reader should hear it. */
+/** What is written on the budget's card, and the same as a screen reader should hear it. */
+private class Words(val line: String, val note: String, val spoken: String)
+
 @Composable
-private fun verdict(standing: Standing, home: String, past: Boolean): Pair<String, String> {
+private fun verdict(standing: Standing, home: String, today: LocalDate, past: Boolean): Words {
     val spent = stringResource(
         R.string.spent_of,
         formatRounded(standing.spent, home),
@@ -377,14 +416,18 @@ private fun verdict(standing: Standing, home: String, past: Boolean): Pair<Strin
     )
     if (past) {
         val margin = formatRounded(abs(standing.left), home)
-        val text = stringResource(if (standing.left >= 0) R.string.finished_under else R.string.finished_over, margin)
-        return text to "$spent $text"
+        val line = stringResource(if (standing.left >= 0) R.string.finished_under else R.string.finished_over, margin)
+        return Words(line, "$line.", "$spent $line.")
     }
-    val pace = stringResource(
-        if (standing.ahead >= 0) R.string.under_pace else R.string.over_pace,
-        formatRounded(abs(standing.ahead), home),
-    )
-    return stringResource(R.string.pace_note, pace) to "$spent $pace."
+    val line = if (standing.gone == 0) {
+        stringResource(R.string.starts, shortDate(standing.period.first, today))
+    } else {
+        stringResource(
+            if (standing.ahead >= 0) R.string.under_pace else R.string.over_pace,
+            formatRounded(abs(standing.ahead), home),
+        )
+    }
+    return Words(line, stringResource(R.string.pace_note, line), "$spent $line.")
 }
 
 @Composable
@@ -402,8 +445,8 @@ private fun ExpenseRow(model: HomeViewModel, expense: Expense, category: Categor
     ).joinToString(", ")
 
     SwipeRow(
-        onDelete = { model.delete(expense, title) },
-        onEdit = { model.edit(expense) },
+        toLeft = SwipeAction(stringResource(R.string.delete), destructive = true) { model.delete(expense, title) },
+        toRight = SwipeAction(stringResource(R.string.edit)) { model.edit(expense) },
         modifier = modifier.padding(bottom = 8.dp),
     ) {
         Row(
@@ -429,48 +472,6 @@ private fun ExpenseRow(model: HomeViewModel, expense: Expense, category: Categor
                 style = QashyText.number,
                 fontSize = 18.sp,
                 maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
-private fun Toast(notice: Notice, home: String, onUndo: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(Qashy.colors.ink, RoundedCornerShape(18.dp))
-            .heightIn(min = 52.dp)
-            .padding(start = 16.dp, end = 4.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            when (notice) {
-                is Notice.Added -> stringResource(R.string.added_to, formatMoney(notice.amount, home), notice.category)
-                is Notice.Deleted -> stringResource(R.string.deleted, notice.name)
-            },
-            Modifier.weight(1f),
-            color = Qashy.colors.background,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Box(
-            Modifier
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .clickable(role = Role.Button, onClick = onUndo)
-                .padding(horizontal = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                stringResource(R.string.undo),
-                color = Qashy.colors.background,
-                fontWeight = FontWeight.ExtraBold,
-                textDecoration = TextDecoration.Underline,
             )
         }
     }

@@ -10,6 +10,7 @@ import com.qashyapp.qashy.logo.PickedImage
 import com.qashyapp.qashy.money.convert
 import com.qashyapp.qashy.money.fractionDigits
 import com.qashyapp.qashy.money.fromMinor
+import com.qashyapp.qashy.money.plain
 import com.qashyapp.qashy.money.toMinor
 import com.qashyapp.qashy.rates.Found
 import com.qashyapp.qashy.rates.Rates
@@ -128,8 +129,4 @@ class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
             updatedAt = now,
         )
     }
-
-    /** "312.50" with cents, "312" without. */
-    private fun BigDecimal.plain(): String =
-        if (stripTrailingZeros().scale() <= 0) toBigInteger().toString() else toPlainString()
 }

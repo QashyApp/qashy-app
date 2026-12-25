@@ -1,0 +1,135 @@
+package com.qashyapp.qashy.ui
+
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.qashyapp.qashy.R
+import com.qashyapp.qashy.theme.Qashy
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private const val NOTICE_MILLIS = 4_000L
+
+/** The line at the bottom after something happened, sometimes with a way back. */
+class Notice(@StringRes val text: Int, vararg val args: String, val undo: (suspend () -> Unit)? = null)
+
+/** One notice at a time, for a few seconds. [onClosed] runs once its way back has gone. */
+class Notices(private val scope: CoroutineScope, private val onClosed: suspend () -> Unit) {
+    var current by mutableStateOf<Notice?>(null)
+        private set
+    private var job: Job? = null
+
+    fun show(notice: Notice) {
+        job?.cancel()
+        current = notice
+        job = scope.launch {
+            delay(NOTICE_MILLIS)
+            current = null
+            onClosed()
+        }
+    }
+
+    fun undo() {
+        val undo = current?.undo ?: return
+        clear()
+        scope.launch {
+            undo()
+            onClosed()
+        }
+    }
+
+    fun clear() {
+        job?.cancel()
+        current = null
+    }
+}
+
+/** Slides the current notice up from the bottom. */
+@Composable
+fun NoticeBar(notices: Notices, modifier: Modifier = Modifier) {
+    val notice = notices.current
+    AnimatedVisibility(
+        visible = notice != null,
+        modifier = modifier,
+        enter = slideInVertically { it } + fadeIn(),
+        exit = slideOutVertically { it } + fadeOut(),
+    ) {
+        // The last one stays while it slides away.
+        var last by remember { mutableStateOf(notice) }
+        if (notice != null) last = notice
+        last?.let { Toast(it, notices::undo) }
+    }
+}
+
+@Composable
+private fun Toast(notice: Notice, onUndo: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Qashy.colors.ink, RoundedCornerShape(18.dp))
+            .heightIn(min = 52.dp)
+            .padding(start = 16.dp, end = 4.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(notice.text, *notice.args),
+            Modifier.weight(1f),
+            color = Qashy.colors.background,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (notice.undo == null) return@Row
+        Box(
+            Modifier
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(role = Role.Button, onClick = onUndo)
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                stringResource(R.string.undo),
+                color = Qashy.colors.background,
+                fontWeight = FontWeight.ExtraBold,
+                textDecoration = TextDecoration.Underline,
+            )
+        }
+    }
+}

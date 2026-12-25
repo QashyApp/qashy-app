@@ -53,6 +53,7 @@ import androidx.navigation3.ui.NavDisplay
 import com.qashyapp.qashy.AppContainer
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.budget.BudgetScreen
+import com.qashyapp.qashy.budget.BudgetViewModel
 import com.qashyapp.qashy.category.CategoriesScreen
 import com.qashyapp.qashy.category.CategoriesViewModel
 import com.qashyapp.qashy.data.Accent
@@ -102,7 +103,16 @@ fun MainShell(
     }
     // A new one when the home currency changes, as after erasing and setting up again.
     val home = viewModel(key = "home${settings.currency}") {
-        HomeViewModel(container.ledger, container.rates, container.locker.opened.map { it != null }, settings.currency)
+        HomeViewModel(
+            container.ledger,
+            container.rates,
+            container.settings,
+            container.locker.opened.map { it != null },
+            settings.currency,
+        )
+    }
+    val budgets = viewModel(key = "budget${settings.currency}") {
+        BudgetViewModel(container.ledger, container.settings, container.locker.opened.map { it != null }, settings.currency)
     }
     val categories = viewModel { CategoriesViewModel(container.ledger) }
 
@@ -143,10 +153,10 @@ fun MainShell(
             entryProvider = entryProvider {
                 entry<Route.Of> { route ->
                     when (route.tab) {
-                        Tab.Home -> HomeScreen(home, categories, container.rates) {
+                        Tab.Home -> HomeScreen(home, categories, container.rates, budgets, settings.budgetLook) {
                             container.addFirstExpense.also { container.addFirstExpense = false }
                         }
-                        Tab.Budget -> BudgetScreen()
+                        Tab.Budget -> BudgetScreen(budgets, categories, settings.budgetLook)
                         Tab.Subs -> SubsScreen()
                         Tab.Settings -> SettingsScreen(
                             settings,
@@ -155,6 +165,7 @@ fun MainShell(
                             security,
                             biometrics,
                             categories,
+                            budgets,
                             onCategories = { backStack.add(Route.Categories) },
                         )
                     }

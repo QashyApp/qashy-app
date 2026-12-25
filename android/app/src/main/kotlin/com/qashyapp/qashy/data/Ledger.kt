@@ -1,9 +1,11 @@
 package com.qashyapp.qashy.data
 
 import androidx.room3.useWriterConnection
-import com.qashyapp.qashy.db.Budget
+import com.qashyapp.qashy.budget.Plan
+import com.qashyapp.qashy.db.BudgetCategory
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.CategoryCount
+import com.qashyapp.qashy.db.DayTotal
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.db.Image
 import com.qashyapp.qashy.db.QashyDatabase
@@ -12,6 +14,7 @@ import java.util.UUID
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 
@@ -32,7 +35,15 @@ class Ledger(private val locker: Locker) {
 
     val categories: Flow<List<Category>> = watch { it.categories().watch() }
     val categoryCounts: Flow<List<CategoryCount>> = watch { it.expenses().watchCounts() }
-    val budgets: Flow<List<Budget>> = watch { it.budgets().watch() }
+    val budgets: Flow<List<Plan>> = watch { database ->
+        val dao = database.budgets()
+        combine(dao.watch(), dao.watchCategories(), dao.watchLimits()) { budgets, categories, limits ->
+            val counted = categories.groupBy({ it.budgetId }, { it.categoryId })
+            val past = limits.groupBy { it.budgetId }
+            budgets.map { Plan(it, counted[it.id].orEmpty().toSet(), past[it.id].orEmpty()) }
+        }
+    }
+    val totals: Flow<List<DayTotal>> = watch { it.expenses().watchTotals() }
     val firstDay: Flow<Long?> = watch { it.expenses().watchFirstDay() }
 
     fun expenses(from: Long, to: Long): Flow<List<Expense>> = watch { it.expenses().watch(from, to) }
@@ -64,6 +75,19 @@ class Ledger(private val locker: Locker) {
 
     suspend fun deleteCategory(id: String, moveTo: String) {
         locker.database().categories().deleteAndMove(id, moveTo, System.currentTimeMillis())
+        clean()
+    }
+
+    suspend fun saveBudget(plan: Plan) {
+        val id = plan.budget.id
+        locker.database().budgets().put(plan.budget, plan.categories.map { BudgetCategory(id, it) }, plan.limits)
+    }
+
+    suspend fun deleteBudget(id: String) = locker.database().budgets().delete(id)
+
+    /** Deletes what every budget's amount used to be. */
+    suspend fun forgetLimits() {
+        locker.database().budgets().deleteAllLimits()
         clean()
     }
 

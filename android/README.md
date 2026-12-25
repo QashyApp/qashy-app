@@ -2,9 +2,7 @@
 
 ## Where it stands
 
-The app shell, first setup, the database and the lock, expenses, categories and Home. Still to come, in this order: budgets, subscriptions, widgets, then sync and export.
-
-The budget made in first setup shows on Home. It can't be changed or added later until budgets are built.
+The app shell, first setup, the database and the lock, expenses, categories, Home and budgets. Still to come, in this order: subscriptions, widgets, then sync and export.
 
 ## Build
 
@@ -66,5 +64,6 @@ The logo library is one file, `app/src/main/assets/logos.bin`, committed to the 
 - Exchange rates come from [Frankfurter](https://frankfurter.dev), asked with Android's own HTTP client.
 - A day is stored as a count of days, so no time zone can move an expense. Weeks start on the phone region's first day.
 - Home reads one month at a time, with no paging library.
+- How a budget stands is worked out from the expenses when it is shown. Only the budget, what it counts and the amounts it used to have are stored.
 - Pictures the user adds are stored in the database, so they are encrypted and deleted with it.
 - Fonts are bundled with the app. Their licences are in `app/src/main/assets/licenses/`.
