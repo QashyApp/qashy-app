@@ -22,6 +22,14 @@ class DatabaseFile(private val context: Context, name: String = "qashy.db") {
 
     init {
         System.loadLibrary("sqlcipher")
+        // A conversion that was cut off leaves a second copy, which may be unencrypted.
+        deleteNext()
+    }
+
+    private fun nextFile() = File(file.path + ".next")
+
+    private fun deleteNext() {
+        SQLiteDatabase.deleteDatabase(nextFile())
     }
 
     /**
@@ -49,8 +57,8 @@ class DatabaseFile(private val context: Context, name: String = "qashy.db") {
      */
     fun rekey(from: ByteArray?, to: ByteArray?) {
         if (!file.exists()) return
-        val next = File(file.path + ".next")
-        next.delete()
+        val next = nextFile()
+        deleteNext()
         val database = SQLiteDatabase.openDatabase(file.path, passphrase(from), null, SQLiteDatabase.OPEN_READWRITE, keepTheFile, WipeDeleted)
         try {
             database.rawExecSQL("ATTACH DATABASE ? AS next KEY ?", next.path, String(passphrase(to)))
@@ -68,7 +76,7 @@ class DatabaseFile(private val context: Context, name: String = "qashy.db") {
 
     fun delete() {
         SQLiteDatabase.deleteDatabase(file)
-        File(file.path + ".next").delete()
+        deleteNext()
     }
 
     /** SQLCipher takes a ready-made 32-byte key in this form, skipping its own password stretching. */

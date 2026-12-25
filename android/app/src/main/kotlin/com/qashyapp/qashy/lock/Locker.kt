@@ -84,6 +84,8 @@ class Locker(
     /** Turns the password lock on. */
     suspend fun setPassword(password: CharSequence) = locked {
         check(!file.isEncrypted())
+        // A shortcut left over from an earlier password holds a key that no longer opens anything.
+        forgetShortcut()
         val fresh = vaults.newDatabaseKey()
         // The vault is written first: a key without a locked file is harmless, the reverse is lost data.
         writeVault(withBytes(password) { vaults.lock(fresh, it) })

@@ -17,7 +17,7 @@ import javax.crypto.spec.GCMParameterSpec
  */
 class DeviceKey(private val alias: String = "qashy-biometric") {
 
-    private val store = KeyStore.getInstance(PROVIDER).apply { load(null) }
+    private val store by lazy { KeyStore.getInstance(PROVIDER).apply { load(null) } }
 
     /** Makes a new key, ready to lock something with. */
     fun encryptCipher(): Cipher {

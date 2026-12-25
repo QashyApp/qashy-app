@@ -19,7 +19,7 @@ class AppContainer(context: Context) {
 
     val settings = SettingsStore(context)
     val locker = Locker(context, DatabaseFile(context), KeyVault(Argon2Hasher()))
-    val gate = Gate(locker, scope)
+    val gate = Gate({ locker.passwordOn.value }, locker::lock, scope)
 }
 
 class QashyApp : Application() {
