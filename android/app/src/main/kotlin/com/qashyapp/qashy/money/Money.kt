@@ -44,3 +44,7 @@ private fun format(amount: BigDecimal, code: String, digits: Int): String =
         minimumFractionDigits = digits
         format(amount)
     }
+
+/** "312.50" with cents, "312" without: an amount as it would have been typed. */
+fun BigDecimal.plain(): String =
+    if (stripTrailingZeros().scale() <= 0) toBigInteger().toString() else toPlainString()

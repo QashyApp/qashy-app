@@ -105,19 +105,29 @@ fun <T> Segmented(
 
 /** A setting with a title, a line of explanation and a switch. The whole row toggles it. */
 @Composable
-fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun SwitchRow(
+    title: String,
+    detail: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
     Row(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
-            .padding(vertical = 14.dp),
+            .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .alpha(if (enabled) 1f else 0.6f)
+            .padding(vertical = if (detail.isEmpty()) 8.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, fontWeight = FontWeight.SemiBold)
-            Text(detail, color = Qashy.colors.muted, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+            if (detail.isNotEmpty()) {
+                Text(detail, color = Qashy.colors.muted, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+            }
         }
         Switch(
             checked = checked,

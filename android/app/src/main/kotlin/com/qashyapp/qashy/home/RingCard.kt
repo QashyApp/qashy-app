@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.qashyapp.qashy.budget.Standing
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import kotlin.math.PI
@@ -51,7 +52,7 @@ fun RingCard(standing: Standing, title: String, note: String, spoken: String) {
             .background(Qashy.colors.well, RoundedCornerShape(32.dp))
             .heightIn(min = 196.dp)
             .padding(horizontal = 20.dp, vertical = 16.dp)
-            .clearAndSetSemantics { contentDescription = "$title. $spoken" },
+            .clearAndSetSemantics { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(22.dp),
     ) {

@@ -5,8 +5,10 @@ import android.content.ContextWrapper
 import androidx.room3.useWriterConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.db.Budget
+import com.qashyapp.qashy.db.BudgetLimit
 import com.qashyapp.qashy.db.DatabaseFile
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.db.Rate
@@ -121,6 +123,41 @@ class EncryptionTest {
     }
 
     @Test
+    fun dataFromTheSecondVersionKeepsItsExpensesAndGainsTheBudgetFields() = runBlocking {
+        val key = ByteArray(32) { 7 }
+        writeVersionTwo(key)
+
+        val database = DatabaseFile(context).open(key)
+        // Every new field takes the value that means nothing was chosen.
+        assertEquals(listOf(budget), database.budgets().all())
+        assertEquals("Coffee", database.expenses().find("e")?.name)
+        assertTrue(database.budgets().watchCategories().first().isEmpty())
+        assertTrue(database.budgets().watchLimits().first().isEmpty())
+        database.close()
+    }
+
+    @Test
+    fun deletedBudgetsAndAmountsLeaveTheFile() = runBlocking {
+        val ledger = newLedger()
+        val food = ledger.categories.first().single().id
+        val trip = Budget("b", 5_000, "month", 1, 1, name = NAME_MARKER)
+        ledger.saveBudget(Plan(trip, setOf(food, "other"), listOf(BudgetLimit("b", 20_000, 4_000))))
+        assertEquals(Plan(trip, setOf(food, "other"), listOf(BudgetLimit("b", 20_000, 4_000))), ledger.budgets.first().single())
+
+        ledger.forgetLimits()
+        assertTrue(ledger.budgets.first().single().limits.isEmpty())
+
+        // A deleted category drops out of what a budget counts.
+        ledger.deleteCategory("other", moveTo = food)
+        assertEquals(setOf(food), ledger.budgets.first().single().categories)
+
+        ledger.deleteBudget("b")
+        ledger.clean()
+        assertTrue(ledger.budgets.first().isEmpty())
+        assertNoFileContains(NAME_MARKER)
+    }
+
+    @Test
     fun whatIsDeletedOrReplacedInTheAppLeavesTheFile() = runBlocking {
         val ledger = newLedger()
         ledger.addImage(PICTURE_ID, picture)
@@ -200,20 +237,43 @@ class EncryptionTest {
         updatedAt = 1,
     )
 
+    /** The database as the second version wrote it: see schemas/…/2.json. */
+    private fun writeVersionTwo(key: ByteArray?) = write(key, version = 2, identity = "a6639976baa067d606d92775e8a0a016") {
+        execSQL(BUDGET_TABLE)
+        execSQL(
+            "CREATE TABLE category (id TEXT NOT NULL, name TEXT NOT NULL, logo TEXT NOT NULL, position INTEGER NOT NULL, " +
+                "createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(id))",
+        )
+        execSQL(
+            "CREATE TABLE expense (id TEXT NOT NULL, categoryId TEXT NOT NULL, name TEXT NOT NULL, logo TEXT, " +
+                "amountMinor INTEGER NOT NULL, currency TEXT NOT NULL, originalMinor INTEGER NOT NULL, rate TEXT, " +
+                "ratePending INTEGER NOT NULL, day INTEGER NOT NULL, createdAt INTEGER NOT NULL, " +
+                "updatedAt INTEGER NOT NULL, PRIMARY KEY(id))",
+        )
+        execSQL("CREATE INDEX index_expense_day ON expense (day)")
+        execSQL("CREATE TABLE image (id TEXT NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY(id))")
+        execSQL(
+            "CREATE TABLE rate (currency TEXT NOT NULL, home TEXT NOT NULL, day INTEGER NOT NULL, rate TEXT NOT NULL, " +
+                "settled INTEGER NOT NULL, PRIMARY KEY(currency, home, day))",
+        )
+        execSQL("INSERT INTO expense VALUES('e', 'c', 'Coffee', NULL, 1200, 'ILS', 1200, NULL, 0, 20000, 1, 1)")
+    }
+
     /** The database as the first version of the app wrote it: see schemas/…/1.json. */
-    private fun writeVersionOne(key: ByteArray?) {
+    private fun writeVersionOne(key: ByteArray?) =
+        write(key, version = 1, identity = "afb7e4dca7162e02e01008ccd95d4670") { execSQL(BUDGET_TABLE) }
+
+    /** An older database with [budget] in it, and whatever [tables] adds. */
+    private fun write(key: ByteArray?, version: Int, identity: String, tables: SQLiteDatabase.() -> Unit) {
         val file = context.getDatabasePath("qashy.db").apply { parentFile?.mkdirs() }
         val passphrase = if (key == null) ByteArray(0) else "x'${key.toHex()}'".toByteArray()
         val flags = SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.CREATE_IF_NECESSARY
         SQLiteDatabase.openDatabase(file.path, passphrase, null, flags, null, null).use { database ->
-            database.execSQL(
-                "CREATE TABLE budget (id TEXT NOT NULL, amountMinor INTEGER NOT NULL, period TEXT NOT NULL, " +
-                    "createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(id))",
-            )
+            database.tables()
             database.execSQL("CREATE TABLE room_master_table (id INTEGER PRIMARY KEY, identity_hash TEXT)")
-            database.execSQL("INSERT INTO room_master_table VALUES(42, 'afb7e4dca7162e02e01008ccd95d4670')")
+            database.execSQL("INSERT INTO room_master_table VALUES(42, '$identity')")
             database.execSQL("INSERT INTO budget VALUES('${budget.id}', ${budget.amountMinor}, '${budget.period}', 1, 1)")
-            database.version = 1
+            database.version = version
         }
     }
 
@@ -239,6 +299,9 @@ class EncryptionTest {
     }
 
     private companion object {
+        const val BUDGET_TABLE =
+            "CREATE TABLE budget (id TEXT NOT NULL, amountMinor INTEGER NOT NULL, period TEXT NOT NULL, " +
+                "createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(id))"
         const val MARKER = "marker-7f3a9c1e-budget"
         const val NAME_MARKER = "marker-2b8d41f0-name"
         const val PICTURE_MARKER = "marker-c90e6a57-picture"
