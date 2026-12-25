@@ -92,6 +92,6 @@ Four tabs: Home, Budget, Subs, Settings. Home has an add button for an expense, 
 
 ## Not decided
 
-- Everything about the code: storage, structure, application ID, security, sync protocol, exchange rate source, export format and widgets.
+- Sync protocol, exchange rate source, export format and widgets. The code decisions made so far are in [`../android/README.md`](../android/README.md).
 - Settings beyond theme, accent, budget look and categories are placeholders in the preview (haptics, home currency, month start, sync, export).
 - Multiply and divide on the keypad are not part of this design.

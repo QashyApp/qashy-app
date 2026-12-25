@@ -6,7 +6,7 @@ The design is approved. There is no app code yet.
 
 ## Layout
 
-- `android/`: the Android app. Empty until the code structure is decided.
+- `android/`: the Android app. No code yet, only the decisions made so far.
 - `spec/`: what any Qashy app follows, whatever the platform. Start with [`spec/design.md`](spec/design.md).
 - `VERSION`: the current version.
 
