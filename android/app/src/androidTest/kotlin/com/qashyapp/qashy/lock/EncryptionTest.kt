@@ -1,11 +1,10 @@
 package com.qashyapp.qashy.lock
 
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.room3.useWriterConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.qashyapp.qashy.budget.Plan
+import com.qashyapp.qashy.Sandbox
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.db.Budget
 import com.qashyapp.qashy.db.BudgetLimit
@@ -15,7 +14,6 @@ import com.qashyapp.qashy.db.Rate
 import com.qashyapp.qashy.db.Subscription
 import com.qashyapp.qashy.subs.ReminderCopy
 import java.io.File
-import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import net.zetetic.database.sqlcipher.SQLiteDatabase
@@ -166,7 +164,8 @@ class EncryptionTest {
         ledger.clean()
 
         assertTrue(ledger.allSubscriptions().isEmpty())
-        assertNull(ledger.expense(paid.id)?.subscriptionId)
+        // Still counted as subscription spending, with nothing to say which.
+        assertEquals("", ledger.expense(paid.id)?.subscriptionId)
         assertNoFileContains(NAME_MARKER)
     }
 
@@ -362,15 +361,6 @@ class EncryptionTest {
     }
 
     private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
-
-    /** Keeps the tests in their own folder, away from the app's real files. */
-    private class Sandbox(base: Context) : ContextWrapper(base) {
-        val root = File(base.cacheDir, "test-${UUID.randomUUID()}")
-        override fun getFilesDir() = File(root, "files").apply { mkdirs() }
-        override fun getNoBackupFilesDir() = File(root, "no-backup").apply { mkdirs() }
-        // Android hands back a full path as it is, and Room asks for the file that way.
-        override fun getDatabasePath(name: String) = if (name.startsWith("/")) File(name) else File(root, "databases/$name")
-    }
 
     private companion object {
         const val BUDGET_TABLE =
