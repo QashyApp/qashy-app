@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +18,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -73,6 +77,7 @@ fun SettingsScreen(
 /** The chosen swatch squares off and gets a ring. */
 @Composable
 private fun AccentPicker(selected: Accent, onSelect: (Accent) -> Unit) {
+    val ink = Qashy.colors.ink
     Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Accent.entries.forEach { accent ->
             val on = accent == selected
@@ -86,11 +91,22 @@ private fun AccentPicker(selected: Accent, onSelect: (Accent) -> Unit) {
             Box(
                 Modifier
                     .size(48.dp)
+                    // Outside the swatch, which keeps its full size. The corners share their centres.
+                    .drawBehind {
+                        if (!on) return@drawBehind
+                        val out = 4.dp.toPx()
+                        drawRoundRect(
+                            color = ink,
+                            topLeft = Offset(-out, -out),
+                            size = Size(size.width + 2 * out, size.height + 2 * out),
+                            cornerRadius = CornerRadius(corner.toPx() + out),
+                            style = Stroke(2.dp.toPx()),
+                        )
+                    }
+                    .clip(shape)
+                    .background(accent.color)
                     .semantics { contentDescription = name }
-                    .selectable(on, role = Role.RadioButton) { onSelect(accent) }
-                    .border(3.dp, if (on) Qashy.colors.ink else Color.Transparent, shape)
-                    .padding(if (on) 6.dp else 0.dp)
-                    .background(accent.color, shape),
+                    .selectable(on, role = Role.RadioButton) { onSelect(accent) },
             )
         }
     }
