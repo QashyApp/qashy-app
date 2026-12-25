@@ -1,10 +1,10 @@
-# Every change on main: an APK to install on a phone and a signed bundle for production.
+# Every change on main: tests, then an APK to install on a phone and a signed bundle for production.
 name: Build
 
 on:
   push:
     branches: [main]
-    paths: ["android/**", "VERSION", ".github/workflows/build.yml"]
+    paths: ["android/**", "VERSION", ".github/workflows/build.yml", ".github/scripts/**"]
 
 permissions:
   contents: read
@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6
@@ -25,6 +25,18 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
+
+      # The virtual phone needs the runner's hardware acceleration.
+      - name: Allow the virtual phone to start
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Runs before the signing key is loaded, so test code never sees it.
+      - name: Test
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest :app:phoneDebugAndroidTest -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
 
       - name: Load the signing key
         env:
@@ -44,6 +56,18 @@ jobs:
           QASHY_KEYSTORE_PASSWORD: ${{ secrets.QASHY_KEYSTORE_PASSWORD }}
           QASHY_VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew :app:assembleRelease :app:bundleRelease
+
+      # Signing with ML-DSA needs a newer Java than the build does.
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      # A second, post-quantum signature for Android 17. Older phones keep checking the first key.
+      - name: Add the post-quantum signature
+        env:
+          QASHY_KEYSTORE_PASSWORD: ${{ secrets.QASHY_KEYSTORE_PASSWORD }}
+        run: bash .github/scripts/sign-hybrid.sh android/app/build/outputs/apk/release/app-release.apk
 
       - name: Name the files
         id: files
