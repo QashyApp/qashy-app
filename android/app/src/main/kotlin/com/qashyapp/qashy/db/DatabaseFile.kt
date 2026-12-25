@@ -59,12 +59,15 @@ class DatabaseFile(private val context: Context, name: String = "qashy.db") {
         if (!file.exists()) return
         val next = nextFile()
         deleteNext()
-        val database = SQLiteDatabase.openDatabase(file.path, passphrase(from), null, SQLiteDatabase.OPEN_READWRITE, keepTheFile, WipeDeleted)
+        // Without CREATE_IF_NECESSARY the new file can't be attached.
+        val flags = SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.CREATE_IF_NECESSARY
+        val database = SQLiteDatabase.openDatabase(file.path, passphrase(from), null, flags, keepTheFile, WipeDeleted)
         try {
-            database.rawExecSQL("ATTACH DATABASE ? AS next KEY ?", next.path, String(passphrase(to)))
-            database.rawExecSQL("SELECT sqlcipher_export('next')")
-            database.rawExecSQL("PRAGMA next.user_version = ${database.version}")
-            database.rawExecSQL("DETACH DATABASE next")
+            // execSQL and rawQuery report failures. rawExecSQL does not report them all.
+            database.execSQL("ATTACH DATABASE ? AS next KEY ?", arrayOf(next.path, String(passphrase(to))))
+            database.rawQuery("SELECT sqlcipher_export('next')").use { it.moveToFirst() }
+            database.execSQL("PRAGMA next.user_version = ${database.version}")
+            database.execSQL("DETACH DATABASE next")
         } finally {
             database.close()
         }
