@@ -1,6 +1,6 @@
 # Qashy design
 
-Approved on 2026-12-25 for version 0.1.0. The screens in [`design/`](design/) come from the [interactive preview](https://claude.ai/artifact/9N3v2y1CArF3apGrwPwR8X) and use made-up sample data.
+Approved on 2026-12-25 for version 0.1.0, first setup included. The screens in [`design/`](design/) come from the [interactive preview](https://claude.ai/artifact/9N3v2y1CArF3apGrwPwR8X) and use made-up sample data.
 
 ## Product
 
@@ -8,11 +8,13 @@ Approved on 2026-12-25 for version 0.1.0. The screens in [`design/`](design/) co
 - For the owner's own devices.
 - Records expenses only. No accounts or income.
 - Several currencies, with automatic exchange rates.
-- Optional sync between devices over Wi-Fi or Bluetooth, with no outside relay.
+- Optional sync between devices over Wi-Fi or Bluetooth, with no outside relay. A newly added device receives the full history, then only changes. Settings that belong to one device, such as the lock, stay on it.
 - Data export and widgets.
 - English only for now, with layouts that make Hebrew and right-to-left easy to add.
 
 ## Look
+
+The logo is [`brand/qashy-mark.svg`](brand/qashy-mark.svg), and [`brand/qashy-app-icon.svg`](brand/qashy-app-icon.svg) is the icon from the earlier app.
 
 Material 3 underneath, with custom budget visuals, swipe rows and sheets. Large corners, springy motion, and reduced motion respected. Numbers use Bricolage Grotesque and text uses Figtree.
 
@@ -41,6 +43,24 @@ Accents, with the color drawn on top of each:
 ## Navigation
 
 Four tabs: Home, Budget, Subs, Settings. Home has an add button for an expense, and Subs has one for a subscription.
+
+## First setup
+
+Shown on first launch (screens `12` to `18` in [`design/`](design/)).
+
+1. Welcome: the logo, large, in the accent color across the top, then the name, "Your spending, kept on your phone.", Get started, and Copy from another device.
+2. Home currency: shekel, dollar, euro, pound or another. Totals show in it.
+3. Lock: Standard or Password lock.
+4. Password, only for Password lock.
+5. First budget: week or month, with preset amounts. It can be skipped.
+6. A summary and a button to add the first expense.
+
+## Lock
+
+The choice belongs to one device. It is made in first setup and can be changed in Settings.
+
+- **Standard** (default): the device's own encryption, with an optional biometric lock in front of the app.
+- **Password lock**: a second encryption that only the password opens. The password is at least 8 characters, typed twice, with a strength meter. Biometric unlock is optional. There is no reset, and widgets hide amounts while the app is locked.
 
 ## Home
 
@@ -93,5 +113,5 @@ Four tabs: Home, Budget, Subs, Settings. Home has an add button for an expense, 
 ## Not decided
 
 - Sync protocol, exchange rate source, export format and widgets. The code decisions made so far are in [`../android/README.md`](../android/README.md).
-- Settings beyond theme, accent, budget look and categories are placeholders in the preview (haptics, home currency, month start, sync, export).
+- Settings beyond theme, accent, budget look, categories and the lock are placeholders in the preview (haptics, month start, sync, export).
 - Multiply and divide on the keypad are not part of this design.
