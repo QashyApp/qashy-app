@@ -105,8 +105,12 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 ## Budgets
 
 - Periods: week, month, or custom (start and end dates, optionally repeating).
-- A budget counts all spending unless it is limited to some categories.
-- Tapping a budget on the Budget tab shows it on Home.
+- A budget counts all spending unless it is limited to some categories. A deleted category drops out of it, and with none left it counts everything.
+- Tapping a budget edits it. Swiping it right shows it on Home, and the edit sheet can do the same.
+- Carry-over is a switch on each budget, off to start with. What is left, or overspent, moves to the next period, counted from when it was switched on. A one-off budget has nowhere to carry to.
+- "Preserve budget limit history", a setting that starts on: a finished period keeps the amount it had. Switched off, older amounts are deleted, and past periods and carry-over use the current amount.
+- Changing how often a budget comes round starts its history and carry-over again.
+- A one-off budget that has ended stays listed as finished until it is deleted, and gives up its place on Home.
 
 ## Subscriptions
 
@@ -124,7 +128,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 ## Gestures
 
 - Swipe left to delete. It is deleted at once, and Undo adds it back.
-- Swipe right on an expense to edit it, or on a subscription to pause or resume it.
+- Swipe right on an expense to edit it, on a budget to show it on Home, or on a subscription to pause or resume it.
 - Tapping a row edits it.
 
 ## Logos
@@ -140,5 +144,5 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 ## Not decided
 
 - Sync protocol, export format and widgets. The code decisions made so far are in [`../android/README.md`](../android/README.md).
-- Settings beyond theme, accent, budget look, categories and the lock are placeholders in the preview (haptics, month start, sync, export).
+- Settings beyond theme, accent, budget look, limit history, categories and the lock are placeholders in the preview (haptics, month start, sync, export).
 - Multiply and divide on the keypad are not part of this design.

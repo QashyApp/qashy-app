@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,8 +41,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.budget.BudgetViewModel
 import com.qashyapp.qashy.category.CategoriesViewModel
 import com.qashyapp.qashy.data.Accent
+import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.lock.Biometrics
@@ -48,6 +52,7 @@ import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.color
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.Segmented
+import com.qashyapp.qashy.ui.SwitchRow
 import com.qashyapp.qashy.ui.TabScreen
 
 @Composable
@@ -58,6 +63,7 @@ fun SettingsScreen(
     security: SecurityViewModel,
     biometrics: Biometrics,
     categories: CategoriesViewModel,
+    budgets: BudgetViewModel,
     onCategories: () -> Unit,
 ) {
     val all by categories.categories.collectAsStateWithLifecycle(null)
@@ -83,12 +89,64 @@ fun SettingsScreen(
                 Text(stringResource(R.string.accent), fontWeight = FontWeight.SemiBold)
                 AccentPicker(settings.accent, onAccent)
             }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.budget_look), fontWeight = FontWeight.SemiBold)
+                Segmented(
+                    options = BudgetLook.entries,
+                    selected = settings.budgetLook,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                BudgetLook.Ring -> R.string.look_ring
+                                BudgetLook.Tank -> R.string.look_tank
+                                BudgetLook.Days -> R.string.look_days
+                            },
+                        )
+                    },
+                    onSelect = budgets::setLook,
+                )
+            }
         }
+        HistoryCard(settings.preserveHistory, budgets)
         LinkRow(stringResource(R.string.categories), all?.size?.toString().orEmpty(), onCategories)
         SecuritySection(settings, security, biometrics)
         LinkRow(stringResource(R.string.credits), "", { credits = true })
     }
     if (credits) CreditsSheet(onDismiss = { credits = false })
+}
+
+/** Whether finished periods keep their amounts. Switching it off asks first, if it would lose any. */
+@Composable
+private fun HistoryCard(preserve: Boolean, budgets: BudgetViewModel) {
+    val hasHistory by budgets.hasHistory.collectAsStateWithLifecycle(false)
+    var asking by rememberSaveable { mutableStateOf(false) }
+    SwitchRow(
+        stringResource(R.string.preserve_history),
+        stringResource(R.string.preserve_history_detail),
+        preserve,
+        { on -> if (!on && hasHistory) asking = true else budgets.setPreserveHistory(on) },
+        Modifier
+            .padding(top = 12.dp)
+            .background(Qashy.colors.card, RoundedCornerShape(24.dp))
+            .padding(horizontal = 18.dp),
+    )
+    if (asking) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text(stringResource(R.string.forget_title)) },
+            text = { Text(stringResource(R.string.forget_detail)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        asking = false
+                        budgets.setPreserveHistory(false)
+                    },
+                ) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.cancel)) } },
+            containerColor = Qashy.colors.sheet,
+        )
+    }
 }
 
 /** A card that opens something. */
