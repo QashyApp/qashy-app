@@ -41,6 +41,21 @@ class EncryptionTest {
     }
 
     @Test
+    fun aPasswordChosenBeforeThereIsAnyDataLocksFromTheStart() = runBlocking {
+        locker.setPassword("correct horse")
+        assertTrue(locker.passwordOn.value)
+        locker.database().budgets().insert(budget)
+        locker.lock()
+        assertNoFileContains(MARKER)
+
+        val restarted = newLocker()
+        assertTrue(restarted.passwordOn.value)
+        assertTrue(restarted.unlock("correct horse"))
+        assertEquals(listOf(budget), restarted.database().budgets().all())
+        restarted.lock()
+    }
+
+    @Test
     fun turningThePasswordOnAndOffKeepsTheData() = runBlocking {
         locker.database().budgets().insert(budget)
 
@@ -102,7 +117,7 @@ class EncryptionTest {
 
     private fun newLocker() = Locker(context, DatabaseFile(context), KeyVault(Argon2Hasher()), DeviceKey("test"))
 
-    private fun databaseFiles() = context.getDatabasePath("qashy.db").parentFile?.listFiles().orEmpty().toList()
+    private fun databaseFiles() = context.getDatabasePath("qashy.db").parentFile?.listFiles().orEmpty().filter { it.isFile }
 
     private fun File.contains(text: String) = text in readBytes().toString(Charsets.ISO_8859_1)
 
@@ -117,7 +132,8 @@ class EncryptionTest {
         val root = File(base.cacheDir, "test-${UUID.randomUUID()}")
         override fun getFilesDir() = File(root, "files").apply { mkdirs() }
         override fun getNoBackupFilesDir() = File(root, "no-backup").apply { mkdirs() }
-        override fun getDatabasePath(name: String) = File(root, "databases/$name")
+        // Android hands back a full path as it is, and Room asks for the file that way.
+        override fun getDatabasePath(name: String) = if (name.startsWith("/")) File(name) else File(root, "databases/$name")
     }
 
     private companion object {
