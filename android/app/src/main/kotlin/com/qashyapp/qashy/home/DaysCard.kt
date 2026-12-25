@@ -1,0 +1,108 @@
+package com.qashyapp.qashy.home
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.qashyapp.qashy.R
+import com.qashyapp.qashy.budget.Standing
+import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.ui.shortDate
+import java.time.LocalDate
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** The budget's period as a bar a day. Days still to come are outlines of what each can take. */
+@Composable
+fun DaysCard(standing: Standing, today: LocalDate, past: Boolean, line: String, spoken: String) {
+    val bars = remember(standing, today, past) { dayBars(standing, today, if (past) 4f else 2.2f) }
+    val heights = remember(bars.size) { List(bars.size) { Animatable(0f) } }
+    LaunchedEffect(bars) {
+        bars.forEachIndexed { i, bar ->
+            launch {
+                // They come up one after another, and later changes move together.
+                if (heights[i].value == 0f) delay(i * 14L)
+                heights[i].animateTo(bar.height, spring(dampingRatio = 0.6f, stiffness = 200f))
+            }
+        }
+    }
+    val spent = Qashy.colors.accent
+    val ink = Qashy.colors.ink
+    val muted = Qashy.colors.muted
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .height(196.dp)
+            .background(Qashy.colors.well, RoundedCornerShape(32.dp))
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)
+            .clearAndSetSemantics { contentDescription = spoken },
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(line, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Canvas(Modifier.fillMaxWidth().height(118.dp)) {
+            val gap = if (bars.size > 40) 1.dp.toPx() else 3.dp.toPx()
+            val width = (size.width - gap * (bars.size - 1)) / bars.size
+            val top = CornerRadius(4.dp.toPx())
+            val foot = CornerRadius(2.dp.toPx())
+            val inset = 0.75.dp.toPx()
+            val dashed = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())))
+            val path = Path()
+            bars.forEachIndexed { i, bar ->
+                val height = heights[i].value.coerceIn(0f, 1f) * size.height
+                if (height <= 0f) return@forEachIndexed
+                val x = i * (width + gap)
+                val ahead = bar.state == DayState.Ahead
+                val edge = if (ahead) inset else 0f
+                path.reset()
+                path.addRoundRect(
+                    RoundRect(
+                        Rect(x + edge, size.height - height + edge, x + width - edge, size.height - edge),
+                        topLeft = top,
+                        topRight = top,
+                        bottomRight = foot,
+                        bottomLeft = foot,
+                    ),
+                )
+                if (ahead) {
+                    drawPath(path, muted, style = dashed)
+                } else {
+                    drawPath(path, if (bar.state == DayState.Today) ink else spent)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(shortDate(standing.period.first, today), color = muted, fontSize = 12.sp)
+            Text(
+                if (today in standing.period) stringResource(R.string.today_on, shortDate(today, today)) else "",
+                color = muted,
+                fontSize = 12.sp,
+            )
+            Text(shortDate(standing.period.last, today), color = muted, fontSize = 12.sp)
+        }
+    }
+}

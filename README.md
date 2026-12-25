@@ -2,7 +2,7 @@
 
 A private, minimal budgeting app for Android. Version 0.1.0.
 
-So far the app has its four tabs, first setup, the database and the lock, expenses, categories and Home. Budgets, subscriptions, widgets, sync and export are next.
+So far the app has its four tabs, first setup, the database and the lock, expenses, categories, Home and budgets. Subscriptions, widgets, sync and export are next.
 
 ## Layout
 

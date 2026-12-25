@@ -1,0 +1,171 @@
+package com.qashyapp.qashy.budget
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.qashyapp.qashy.R
+import com.qashyapp.qashy.category.CategoryChips
+import com.qashyapp.qashy.db.Category
+import com.qashyapp.qashy.expense.Keypad
+import com.qashyapp.qashy.expense.TypedAmount
+import com.qashyapp.qashy.money.fractionDigits
+import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.ui.DayPicker
+import com.qashyapp.qashy.ui.Segmented
+import com.qashyapp.qashy.ui.SheetButton
+import com.qashyapp.qashy.ui.SheetField
+import com.qashyapp.qashy.ui.SwitchRow
+import com.qashyapp.qashy.ui.rememberSheetCloser
+import com.qashyapp.qashy.ui.shortDate
+import java.time.LocalDate
+
+/**
+ * Adds or edits a budget: the amount from the calculator, how often it comes round, and optionally
+ * a name, the categories it counts and whether what is left carries over.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BudgetSheet(
+    draft: BudgetDraft,
+    categories: List<Category>,
+    today: LocalDate,
+    onNewCategory: () -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var picking by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val close = rememberSheetCloser(sheet)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheet,
+        containerColor = Qashy.colors.sheet,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                TypedAmount(draft.expression, draft.currency, draft.amountMinor)
+            }
+            val derived = budgetTitle("", draft.counted, draft.kind, categories)
+            SheetField(draft.name, stringResource(R.string.name_hint, derived))
+            Segmented(
+                options = BudgetKind.entries,
+                selected = draft.kind,
+                label = {
+                    stringResource(
+                        when (it) {
+                            BudgetKind.Week -> R.string.period_week
+                            BudgetKind.Month -> R.string.period_month
+                            BudgetKind.Custom -> R.string.custom
+                        },
+                    )
+                },
+                onSelect = { draft.kind = it },
+            )
+            if (draft.kind == BudgetKind.Custom) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DateField(R.string.starts_on, draft.first, today, Modifier.weight(1f)) { picking = true }
+                    DateField(R.string.ends_on, draft.last, today, Modifier.weight(1f)) { picking = false }
+                }
+                SwitchRow(stringResource(R.string.repeats), "", draft.repeats, { draft.repeats = it })
+            }
+            SwitchRow(stringResource(R.string.only_some), "", draft.limited, { draft.limited = it })
+            if (draft.limited) {
+                CategoryChips(categories, draft.categories, onPick = draft::toggle, onNew = onNewCategory, multiple = true)
+            }
+            if (draft.canCarry) {
+                SwitchRow(
+                    stringResource(R.string.carry_over),
+                    stringResource(R.string.carry_over_detail),
+                    draft.carries,
+                    { draft.carries = it },
+                )
+            }
+            val finished = draft.editing?.budget?.isOver(today) == true
+            if (draft.editing != null && !finished) {
+                SwitchRow(
+                    stringResource(R.string.show_on_home),
+                    "",
+                    draft.onHome,
+                    { draft.onHome = it },
+                    // Another budget takes its place; there is no showing none.
+                    enabled = !draft.wasOnHome,
+                )
+            }
+            Keypad(fractionDigits(draft.currency), onKey = draft::press)
+
+            val need = when {
+                draft.amountMinor <= 0 ->
+                    if (draft.expression.isEmpty()) R.string.need_amount else R.string.need_positive
+                draft.limited && draft.categories.isEmpty() -> R.string.need_category
+                else -> null
+            }
+            SheetButton(
+                stringResource(need ?: if (draft.editing != null) R.string.save else R.string.create_budget),
+                onClick = { close(onSave) },
+                Modifier.fillMaxWidth(),
+                filled = true,
+                enabled = need == null,
+            )
+        }
+    }
+
+    picking?.let { first ->
+        DayPicker(
+            if (first) draft.first else draft.last,
+            onPick = {
+                if (first) draft.chooseFirst(it) else draft.last = it
+                picking = null
+            },
+            onDismiss = { picking = null },
+            first = draft.first.takeIf { !first },
+        )
+    }
+}
+
+@Composable
+private fun DateField(label: Int, day: LocalDate, today: LocalDate, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .background(Qashy.colors.well)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(stringResource(label), color = Qashy.colors.muted, fontSize = 12.sp)
+        Text(shortDate(day, today), fontWeight = FontWeight.Bold)
+    }
+}

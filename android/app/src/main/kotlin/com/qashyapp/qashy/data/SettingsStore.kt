@@ -18,6 +18,9 @@ enum class ThemeMode { Light, Dark }
 
 enum class Accent { Blue, Marigold, Jade, Orchid }
 
+/** How a budget is drawn. */
+enum class BudgetLook { Ring, Tank, Days }
+
 data class Settings(
     val setupDone: Boolean = false,
     val currency: String = "ILS",
@@ -29,6 +32,11 @@ data class Settings(
     /** Null until chosen: hidden whenever a lock is on. */
     val hideRecents: Boolean? = null,
     val blockScreenshots: Boolean = false,
+    val budgetLook: BudgetLook = BudgetLook.Ring,
+    /** The budget Home shows. Null, or one that is gone, leaves the choice to Home. */
+    val homeBudget: String? = null,
+    /** Whether a finished period keeps the amount it had. */
+    val preserveHistory: Boolean = true,
 )
 
 private val Context.settingsDataStore by preferencesDataStore(
@@ -44,6 +52,9 @@ private val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock")
 private val LOCK_DELAY = stringPreferencesKey("lock_delay")
 private val HIDE_RECENTS = booleanPreferencesKey("hide_recents")
 private val BLOCK_SCREENSHOTS = booleanPreferencesKey("block_screenshots")
+private val BUDGET_LOOK = stringPreferencesKey("budget_look")
+private val HOME_BUDGET = stringPreferencesKey("home_budget")
+private val PRESERVE_HISTORY = booleanPreferencesKey("preserve_history")
 
 /** Settings live outside the database, so they can be read while it is still locked. */
 class SettingsStore(context: Context) {
@@ -95,6 +106,18 @@ class SettingsStore(context: Context) {
         store.edit { it[ACCENT] = accent.name }
     }
 
+    suspend fun setBudgetLook(look: BudgetLook) {
+        store.edit { it[BUDGET_LOOK] = look.name }
+    }
+
+    suspend fun setHomeBudget(id: String?) {
+        store.edit { if (id == null) it.remove(HOME_BUDGET) else it[HOME_BUDGET] = id }
+    }
+
+    suspend fun setPreserveHistory(on: Boolean) {
+        store.edit { it[PRESERVE_HISTORY] = on }
+    }
+
     private fun Preferences.toSettings(): Settings {
         val defaults = Settings()
         return Settings(
@@ -106,6 +129,9 @@ class SettingsStore(context: Context) {
             lockDelay = enumOr(this[LOCK_DELAY], defaults.lockDelay),
             hideRecents = this[HIDE_RECENTS],
             blockScreenshots = this[BLOCK_SCREENSHOTS] ?: defaults.blockScreenshots,
+            budgetLook = enumOr(this[BUDGET_LOOK], defaults.budgetLook),
+            homeBudget = this[HOME_BUDGET],
+            preserveHistory = this[PRESERVE_HISTORY] ?: defaults.preserveHistory,
         )
     }
 

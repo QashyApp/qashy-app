@@ -24,10 +24,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.money.currencySymbol
+import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.ui.Icons
@@ -84,5 +87,34 @@ fun Keypad(decimals: Int, onKey: (Char) -> Unit, modifier: Modifier = Modifier) 
                 }
             }
         }
+    }
+}
+
+/** The amount as typed, and what it comes to when it is a sum. */
+@Composable
+fun TypedAmount(expression: String, currency: String, totalMinor: Long) {
+    val typed = expression
+        .replace("+", " + ")
+        .replace("-", " \u2212 ")
+        .ifEmpty { "0" }
+    val size = when {
+        typed.length > 16 -> 30.sp
+        typed.length > 9 -> 40.sp
+        else -> 56.sp
+    }
+    Text(
+        currencySymbol(currency) + typed,
+        Modifier.alpha(if (expression.isEmpty()) 0.4f else 1f),
+        style = QashyText.number,
+        fontSize = size,
+        lineHeight = size * 1.15f,
+        textAlign = TextAlign.Center,
+    )
+    if (Calculator.isSum(expression)) {
+        Text(
+            "= " + formatMoney(totalMinor.coerceAtLeast(0), currency),
+            style = QashyText.number,
+            fontSize = 20.sp,
+        )
     }
 }
