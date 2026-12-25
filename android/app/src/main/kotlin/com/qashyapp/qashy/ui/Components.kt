@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -19,6 +20,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -28,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -168,5 +171,21 @@ fun ComingSoon(text: String) {
             .padding(22.dp),
     ) {
         Text(text, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** The big button in a tab's corner that adds something. */
+@Composable
+fun AddButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .padding(end = 20.dp, bottom = 18.dp)
+            .size(68.dp)
+            .shadow(10.dp, RoundedCornerShape(24.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .background(Qashy.colors.accent),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.plus, contentDescription = label, Modifier.size(30.dp), tint = Qashy.colors.onAccent)
     }
 }

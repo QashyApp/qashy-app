@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.qashyapp.qashy.lock.LockDelay
@@ -37,6 +38,10 @@ data class Settings(
     val homeBudget: String? = null,
     /** Whether a finished period keeps the amount it had. */
     val preserveHistory: Boolean = true,
+    /** The last day a subscription reminder went out, so that none goes out twice. */
+    val remindedDay: Long? = null,
+    /** Under a password lock: whether a copy outside it lets reminders go on. */
+    val lockedReminders: Boolean = true,
 )
 
 private val Context.settingsDataStore by preferencesDataStore(
@@ -55,6 +60,8 @@ private val BLOCK_SCREENSHOTS = booleanPreferencesKey("block_screenshots")
 private val BUDGET_LOOK = stringPreferencesKey("budget_look")
 private val HOME_BUDGET = stringPreferencesKey("home_budget")
 private val PRESERVE_HISTORY = booleanPreferencesKey("preserve_history")
+private val REMINDED_DAY = longPreferencesKey("reminded_day")
+private val LOCKED_REMINDERS = booleanPreferencesKey("locked_reminders")
 
 /** Settings live outside the database, so they can be read while it is still locked. */
 class SettingsStore(context: Context) {
@@ -64,10 +71,11 @@ class SettingsStore(context: Context) {
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
         .map { it.toSettings() }
 
-    suspend fun finishSetup(currency: String, biometricLock: Boolean) {
+    suspend fun finishSetup(currency: String, biometricLock: Boolean, lockedReminders: Boolean) {
         store.edit {
             it[CURRENCY] = currency
             it[BIOMETRIC_LOCK] = biometricLock
+            it[LOCKED_REMINDERS] = lockedReminders
             it[SETUP_DONE] = true
         }
     }
@@ -118,6 +126,14 @@ class SettingsStore(context: Context) {
         store.edit { it[PRESERVE_HISTORY] = on }
     }
 
+    suspend fun setRemindedDay(day: Long) {
+        store.edit { it[REMINDED_DAY] = day }
+    }
+
+    suspend fun setLockedReminders(on: Boolean) {
+        store.edit { it[LOCKED_REMINDERS] = on }
+    }
+
     private fun Preferences.toSettings(): Settings {
         val defaults = Settings()
         return Settings(
@@ -132,6 +148,8 @@ class SettingsStore(context: Context) {
             budgetLook = enumOr(this[BUDGET_LOOK], defaults.budgetLook),
             homeBudget = this[HOME_BUDGET],
             preserveHistory = this[PRESERVE_HISTORY] ?: defaults.preserveHistory,
+            remindedDay = this[REMINDED_DAY],
+            lockedReminders = this[LOCKED_REMINDERS] ?: defaults.lockedReminders,
         )
     }
 
