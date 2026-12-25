@@ -38,11 +38,16 @@ class Biometrics(private val activity: Activity, private val gate: Gate) {
         crypto: BiometricPrompt.CryptoObject? = null,
     ): BiometricPrompt.AuthenticationResult? = suspendCancellableCoroutine { waiting ->
         val cancel = CancellationSignal()
-        waiting.invokeOnCancellation { cancel.cancel() }
+        waiting.invokeOnCancellation {
+            cancel.cancel()
+            gate.promptClosed(passed = false)
+        }
 
         fun done(result: BiometricPrompt.AuthenticationResult?) {
-            gate.prompting = false
-            if (waiting.isActive) waiting.resume(result)
+            // A late answer to a prompt that was given up on says nothing.
+            if (!waiting.isActive) return
+            gate.promptClosed(passed = result != null)
+            waiting.resume(result)
         }
 
         val callback = object : BiometricPrompt.AuthenticationCallback() {
@@ -55,7 +60,7 @@ class Biometrics(private val activity: Activity, private val gate: Gate) {
         // nothing else, so it has to end the wait itself.
         if (dismiss != null) builder.setNegativeButton(dismiss, activity.mainExecutor) { _, _ -> done(null) }
 
-        gate.prompting = true
+        gate.promptOpened()
         val prompt = builder.build()
         if (crypto == null) {
             prompt.authenticate(cancel, activity.mainExecutor, callback)

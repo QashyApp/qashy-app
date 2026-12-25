@@ -10,29 +10,54 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /** Whether the app may be seen. It lives as long as the process, which always starts out locked. */
-class Gate(private val locker: Locker, private val scope: CoroutineScope) {
+class Gate(
+    private val passwordOn: () -> Boolean,
+    private val closeDatabase: suspend () -> Unit,
+    private val scope: CoroutineScope,
+    private val now: () -> Long = SystemClock::elapsedRealtime,
+) {
 
     /** Null until the first look at the settings. */
     var locked by mutableStateOf<Boolean?>(null)
         private set
 
-    /** True while the phone's prompt is up, so that going to it doesn't count as leaving. */
-    var prompting = false
-
     private var leftAt: Long? = null
+    private var prompting = false
+
+    /** A return that happened while the phone's prompt was up, to be judged when it closes. */
+    private var returned: Settings? = null
 
     fun start(settings: Settings) {
         if (locked == null) locked = needsLock(settings)
     }
 
+    /** Noted even during a prompt: someone can walk away with it open. */
     fun leave() {
-        if (!prompting) leftAt = SystemClock.elapsedRealtime()
+        leftAt = now()
+        returned = null
     }
 
     fun comeBack(settings: Settings) {
+        // The phone's PIN screen counts as leaving, so wait for its answer.
+        if (prompting) {
+            returned = settings
+            return
+        }
         val left = leftAt ?: return
         leftAt = null
-        if (needsLock(settings) && shouldLock(left, SystemClock.elapsedRealtime(), settings.lockDelay)) lock()
+        if (needsLock(settings) && shouldLock(left, now(), settings.lockDelay)) lock()
+    }
+
+    fun promptOpened() {
+        prompting = true
+    }
+
+    /** Passing the prompt proves who is there, so the time away no longer matters. */
+    fun promptClosed(passed: Boolean) {
+        prompting = false
+        if (passed) leftAt = null
+        returned?.let(::comeBack)
+        returned = null
     }
 
     fun open() {
@@ -42,9 +67,9 @@ class Gate(private val locker: Locker, private val scope: CoroutineScope) {
     private fun lock() {
         locked = true
         // Queued at once, so a quick unlock can't run before it and be undone.
-        scope.launch(start = CoroutineStart.UNDISPATCHED) { locker.lock() }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { closeDatabase() }
     }
 
     private fun needsLock(settings: Settings) =
-        locker.passwordOn.value || (settings.setupDone && settings.biometricLock)
+        passwordOn() || (settings.setupDone && settings.biometricLock)
 }
