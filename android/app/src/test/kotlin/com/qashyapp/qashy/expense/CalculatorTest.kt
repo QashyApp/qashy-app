@@ -1,0 +1,65 @@
+package com.qashyapp.qashy.expense
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class CalculatorTest {
+    private fun type(keys: String, decimals: Int = 2) =
+        keys.fold("") { typed, key -> Calculator.press(typed, key, decimals) }
+
+    private fun total(expression: String) = Calculator.total(expression, 2).toPlainString()
+
+    @Test
+    fun aPercentageIsOfTheTotalSoFar() {
+        assertEquals("51.50", total("50+3%"))
+        assertEquals("90.00", total("100-10%"))
+        assertEquals("126.00", total("100+20+5%"))
+    }
+
+    @Test
+    fun addsExactlyWhereBinaryFractionsWouldNot() {
+        assertEquals("0.30", total("0.1+0.2"))
+        assertEquals("10.01", total("10.004+0.001"))
+    }
+
+    @Test
+    fun aHalfRoundsUp() {
+        // 0.5% of 1.00 is half an agora.
+        assertEquals("1.01", total("1+0.5%"))
+    }
+
+    @Test
+    fun anUnfinishedSumCountsWhatIsThere() {
+        assertEquals("50.00", total("50+"))
+        assertEquals("0.00", total(""))
+    }
+
+    @Test
+    fun keysThatMakeNoSenseDoNothing() {
+        assertEquals("", type("+"))
+        assertEquals("5", type("5%"))
+        assertEquals("5-", type("5+-"))
+        assertEquals("5.25", type("5.2.57"))
+        assertEquals("50+3%", type("50+3%9"))
+        assertEquals("1234567", type("12345678"))
+        assertEquals("7", type("07"))
+        assertEquals("0.5", type(".5"))
+    }
+
+    @Test
+    fun aCurrencyWithoutDecimalsTakesNone() {
+        assertEquals("125", type("12.5", decimals = 0))
+    }
+
+    @Test
+    fun equalsReplacesTheSumWithItsResult() {
+        assertEquals("51.50", type("50+3%="))
+        assertEquals("20", type("15+5="))
+        assertEquals("", type("5-9="))
+    }
+
+    @Test
+    fun deleteTakesBackOneKey() {
+        assertEquals("50+", type("50+3<"))
+    }
+}

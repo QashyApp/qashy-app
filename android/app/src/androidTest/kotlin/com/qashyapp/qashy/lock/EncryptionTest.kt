@@ -5,15 +5,22 @@ import android.content.ContextWrapper
 import androidx.room3.useWriterConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.db.Budget
 import com.qashyapp.qashy.db.DatabaseFile
+import com.qashyapp.qashy.db.Expense
+import com.qashyapp.qashy.db.Rate
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import net.zetetic.database.sqlcipher.SQLiteDatabase
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,6 +86,65 @@ class EncryptionTest {
     }
 
     @Test
+    fun expensesAndPicturesSurviveTurningThePasswordOnAndOff() = runBlocking {
+        val ledger = newLedger()
+        ledger.addImage(PICTURE_ID, picture)
+        val expense = expense(ledger)
+        ledger.save(expense)
+
+        locker.setPassword("correct horse")
+        locker.lock()
+        assertNoFileContains(NAME_MARKER)
+        assertNoFileContains(PICTURE_MARKER)
+
+        assertTrue(locker.unlock("correct horse"))
+        assertEquals(expense, ledger.expense(expense.id))
+        assertTrue(locker.removePassword("correct horse"))
+        assertEquals(expense, ledger.expense(expense.id))
+        assertArrayEquals(picture, ledger.image(PICTURE_ID))
+    }
+
+    @Test
+    fun dataFromTheFirstVersionOfTheDatabaseIsKept() = runBlocking {
+        val file = context.getDatabasePath("qashy.db")
+        for (key in listOf(null, ByteArray(32) { 7 })) {
+            writeVersionOne(key)
+
+            val database = DatabaseFile(context).open(key)
+            assertEquals(listOf(budget), database.budgets().all())
+            // The tables added since are there to use.
+            assertEquals(0, database.categories().count())
+            assertTrue(database.expenses().pending().isEmpty())
+            database.close()
+            assertTrue(file.delete())
+        }
+    }
+
+    @Test
+    fun whatIsDeletedOrReplacedInTheAppLeavesTheFile() = runBlocking {
+        val ledger = newLedger()
+        ledger.addImage(PICTURE_ID, picture)
+        val expense = expense(ledger)
+        ledger.save(expense)
+        val rates = locker.database().rates()
+        rates.save(Rate("USD", "ILS", expense.day, "3.7", settled = true))
+        rates.save(Rate("USD", "ILS", expense.day + 1, "3.8", settled = true))
+        ledger.clean()
+        assertTrue(databaseFiles().any { it.contains(NAME_MARKER) })
+        assertTrue(databaseFiles().any { it.contains(PICTURE_MARKER) })
+
+        ledger.save(expense.copy(name = "Lunch"))
+        ledger.clean()
+        assertNoFileContains(NAME_MARKER)
+
+        ledger.delete(expense.id)
+        ledger.clean()
+        assertNoFileContains(PICTURE_MARKER)
+        assertNull(rates.find("USD", "ILS", expense.day))
+        assertNotNull(rates.find("USD", "ILS", expense.day + 1))
+    }
+
+    @Test
     fun aWrongPasswordOrKeyOpensNothingAndDestroysNothing() = runBlocking {
         locker.database().budgets().insert(budget)
         locker.setPassword("correct horse")
@@ -115,6 +181,42 @@ class EncryptionTest {
         assertNoFileContains(MARKER)
     }
 
+    private val picture = PICTURE_MARKER.repeat(1_000).toByteArray()
+
+    private suspend fun newLedger() = Ledger(locker).apply { open(listOf("Food" to "icon:restaurant")) }
+
+    private suspend fun expense(ledger: Ledger) = Expense(
+        id = Ledger.newId(),
+        categoryId = ledger.categories.first().single().id,
+        name = NAME_MARKER,
+        logo = "image:$PICTURE_ID",
+        amountMinor = 3_700,
+        currency = "USD",
+        originalMinor = 1_000,
+        rate = "3.7",
+        ratePending = false,
+        day = 20_000,
+        createdAt = 1,
+        updatedAt = 1,
+    )
+
+    /** The database as the first version of the app wrote it: see schemas/…/1.json. */
+    private fun writeVersionOne(key: ByteArray?) {
+        val file = context.getDatabasePath("qashy.db").apply { parentFile?.mkdirs() }
+        val passphrase = if (key == null) ByteArray(0) else "x'${key.toHex()}'".toByteArray()
+        val flags = SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.CREATE_IF_NECESSARY
+        SQLiteDatabase.openDatabase(file.path, passphrase, null, flags, null, null).use { database ->
+            database.execSQL(
+                "CREATE TABLE budget (id TEXT NOT NULL, amountMinor INTEGER NOT NULL, period TEXT NOT NULL, " +
+                    "createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(id))",
+            )
+            database.execSQL("CREATE TABLE room_master_table (id INTEGER PRIMARY KEY, identity_hash TEXT)")
+            database.execSQL("INSERT INTO room_master_table VALUES(42, 'afb7e4dca7162e02e01008ccd95d4670')")
+            database.execSQL("INSERT INTO budget VALUES('${budget.id}', ${budget.amountMinor}, '${budget.period}', 1, 1)")
+            database.version = 1
+        }
+    }
+
     private fun newLocker() = Locker(context, DatabaseFile(context), KeyVault(Argon2Hasher()), DeviceKey("test"))
 
     private fun databaseFiles() = context.getDatabasePath("qashy.db").parentFile?.listFiles().orEmpty().filter { it.isFile }
@@ -138,5 +240,8 @@ class EncryptionTest {
 
     private companion object {
         const val MARKER = "marker-7f3a9c1e-budget"
+        const val NAME_MARKER = "marker-2b8d41f0-name"
+        const val PICTURE_MARKER = "marker-c90e6a57-picture"
+        const val PICTURE_ID = "picture"
     }
 }

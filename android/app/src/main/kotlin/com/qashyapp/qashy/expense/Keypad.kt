@@ -1,0 +1,88 @@
+package com.qashyapp.qashy.expense
+
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.qashyapp.qashy.R
+import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.ui.Icons
+
+private const val KEYS = "123<456+789-.0%="
+
+/** The calculator under the amount. Digits run left to right in every language. */
+@Composable
+fun Keypad(decimals: Int, onKey: (Char) -> Unit, modifier: Modifier = Modifier) {
+    val view = LocalView.current
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            KEYS.chunked(4).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { key ->
+                        val name = when (key) {
+                            Calculator.DELETE -> stringResource(R.string.key_delete)
+                            Calculator.EQUALS -> stringResource(R.string.key_equals)
+                            '.' -> stringResource(R.string.key_point)
+                            '+' -> stringResource(R.string.key_plus)
+                            '-' -> stringResource(R.string.key_minus)
+                            '%' -> stringResource(R.string.key_percent)
+                            else -> key.toString()
+                        }
+                        val enabled = key != '.' || decimals > 0
+                        val operation = !key.isDigit() && key != '.'
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .alpha(if (enabled) 1f else 0.35f)
+                                .clickable(enabled = enabled, role = Role.Button) {
+                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    onKey(key)
+                                }
+                                .background(
+                                    if (operation) Qashy.colors.line else Qashy.colors.well,
+                                    RoundedCornerShape(24.dp),
+                                )
+                                .semantics { contentDescription = name },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (key == Calculator.DELETE) {
+                                Icon(Icons.backspace, contentDescription = null, Modifier.size(24.dp))
+                            } else {
+                                Text(
+                                    if (key == '-') "\u2212" else key.toString(),
+                                    style = QashyText.number,
+                                    fontSize = 22.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

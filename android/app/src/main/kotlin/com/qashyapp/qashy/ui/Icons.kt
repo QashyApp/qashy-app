@@ -20,6 +20,11 @@ object Icons {
     val phone = line("M9 2.5h6a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3v-13a3 3 0 0 1 3-3zM9.5 12l2 2 3.5-4", width = 2f)
     val lock = line("M8 10h8a3.5 3.5 0 0 1 3.5 3.5v4A3.5 3.5 0 0 1 16 21H8a3.5 3.5 0 0 1-3.5-3.5v-4A3.5 3.5 0 0 1 8 10zM8 10V7.5a4 4 0 0 1 8 0V10", width = 2f)
 
+    val backspace = line("M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-7-7zM12 9l6 6M18 9l-6 6", width = 2f)
+    val plus = line("M12 5v14M5 12h14", width = 2.6f)
+    val calendar = line("M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4", width = 2f)
+    val image = line("M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 16l5-5 4 4 3-3 6 6M15.5 9h.01", width = 2f)
+
     private fun line(path: String, width: Float = 1.9f): ImageVector =
         ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
             .addPath(
