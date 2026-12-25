@@ -28,3 +28,10 @@ jobs:
       - name: Test
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest :app:phoneDebugAndroidTest -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+
+      - name: Show what failed
+        if: failure()
+        working-directory: android
+        run: |
+          find app/build/outputs -name '*.xml' -path '*androidTest*' | head
+          find app/build/outputs -name '*.xml' -path '*androidTest*' -exec grep -h -B3 -A25 '<failure' {} + | head -150
