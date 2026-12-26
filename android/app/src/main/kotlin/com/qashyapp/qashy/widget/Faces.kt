@@ -71,7 +71,6 @@ internal fun Painter.budget(look: WidgetLook, standing: Standing, words: BudgetW
     val onAccent = colors.onAccent.toArgb()
     val meter = if (standing.left < 0) colors.over.toArgb() else accent
     val leftShare = if (standing.limit <= 0) 0f else (standing.left.toFloat() / standing.limit).coerceIn(0f, 1f)
-    val paceLeft = standing.elapsed?.let { 1f - it }
     val across = if (wide) 48f else 40f
     val bottom = height - pad - 3
 
@@ -129,7 +128,7 @@ internal fun Painter.budget(look: WidgetLook, standing: Standing, words: BudgetW
                 figureAndWord(42f, pad + rise(40f), room, ink, muted)
                 if (height >= 130) {
                     val y = (pad + across + height - pad - 18) / 2 - 7
-                    bar(pad, y, width - pad, 14f, leftShare, colors.well.toArgb(), meter, paceLeft, ink)
+                    bar(pad, y, width - pad, 14f, standing.share, colors.well.toArgb(), meter, standing.elapsed, ink)
                 }
                 text(words.pace, pad, bottom, 13f, label, muted, room = width / 2 - pad)
                 words.days?.let { text(it, width - pad, bottom, 13f, label, muted, Paint.Align.RIGHT, width / 2 - pad) }
@@ -141,7 +140,7 @@ internal fun Painter.budget(look: WidgetLook, standing: Standing, words: BudgetW
             text(words.word, pad, top + 18, 13f, label, muted)
             if (height >= 140) {
                 val y = (top + 24 + height - pad - across) / 2 - 6
-                bar(pad, y, width - pad, 12f, leftShare, colors.well.toArgb(), meter, paceLeft, ink)
+                bar(pad, y, width - pad, 12f, standing.share, colors.well.toArgb(), meter, standing.elapsed, ink)
             }
             text(words.pace, pad, height - pad - 14, 13f, label, muted, room = width - 2 * pad - across - 8)
             plus(width - pad, height - pad - across, across, accent, onAccent)
@@ -159,7 +158,7 @@ internal fun Painter.budget(look: WidgetLook, standing: Standing, words: BudgetW
                 if (height >= 140) {
                     val y = (top + 24 + bottom - 14) / 2 - 7
                     val track = colors.onAccent.copy(alpha = 0.18f).toArgb()
-                    bar(pad, y, pad + room, 14f, leftShare, track, onAccent, paceLeft, onAccent)
+                    bar(pad, y, pad + room, 14f, standing.share, track, onAccent, standing.elapsed, onAccent)
                 }
                 if (height >= 130) {
                     val tail = listOfNotNull(words.pace, words.days).joinToString(", ")
