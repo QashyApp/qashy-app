@@ -116,6 +116,23 @@ internal fun LockStep(setup: SetupViewModel, onNext: () -> Unit) {
                     Modifier.padding(bottom = 14.dp),
                     if (setup.lockedReminders) Icons.warning else Icons.bellOff,
                 )
+                AnimatedVisibility(
+                    visible = setup.lock == LockChoice.Password,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut(),
+                ) {
+                    Column {
+                        SwitchRow(
+                            title = stringResource(R.string.locked_widgets),
+                            detail = stringResource(R.string.locked_widgets_short),
+                            checked = setup.lockedWidgets,
+                            onChange = { setup.lockedWidgets = it },
+                        )
+                        AnimatedVisibility(setup.lockedWidgets) {
+                            Warning(stringResource(R.string.widgets_show_locked_short), Modifier.padding(bottom = 14.dp))
+                        }
+                    }
+                }
             }
         }
     }

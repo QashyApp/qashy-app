@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -51,6 +52,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.ui.NavDisplay
 import com.qashyapp.qashy.AppContainer
+import com.qashyapp.qashy.AppRequest
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.budget.BudgetScreen
 import com.qashyapp.qashy.budget.BudgetViewModel
@@ -145,8 +147,24 @@ fun MainShell(
     fun select(tab: Tab) {
         // Read the stack here, not a value from composition: the bar may keep an earlier copy of this function.
         if (Route.Of(tab) == backStack.last()) return
-        if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+        while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
         if (tab != Tab.Home) backStack.add(Route.Of(tab))
+    }
+
+    val request by container.request.collectAsStateWithLifecycle()
+    LaunchedEffect(request) {
+        when (request) {
+            AppRequest.Home -> select(Tab.Home)
+            AppRequest.Budget -> select(Tab.Budget)
+            AppRequest.Subs -> select(Tab.Subs)
+            AppRequest.NewExpense -> {
+                select(Tab.Home)
+                // What is already being typed stays.
+                if (home.draft == null) home.add()
+            }
+            null -> return@LaunchedEffect
+        }
+        container.request.value = null
     }
 
     val rise: AnimatedContentTransitionScope<*>.() -> ContentTransform = {

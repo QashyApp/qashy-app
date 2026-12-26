@@ -57,22 +57,7 @@ fun LogoTile(
     val drawing = ready ?: late?.second
     // Looked up and still nothing means the logo is gone, and the letter stands in.
     val loaded = id == null || ready != null || late != null
-    val brand = when (val shown = drawing) {
-        is Drawing.Shapes -> shown.color
-        is Drawing.Picture -> shown.color
-        else -> null
-    }?.let { Color(it) }
-    val page = Qashy.colors.background
-    val tile = when {
-        brand == null -> plain
-        // A very dark picture needs a light tile on the dark theme.
-        (drawing as? Drawing.Picture)?.let { it.dark && !it.oneColour } == true && page.luminance() < 0.3f -> ink
-        else -> mix(brand, plain, 0.26f)
-    }
-    val mark = when {
-        brand == null || brand.brightness() < 90f / 255f -> ink
-        else -> mix(brand, ink, 0.62f)
-    }
+    val (tile, mark) = tileColors(drawing, plain, ink, darkPage = Qashy.colors.background.luminance() < 0.3f)
 
     Box(modifier.size(size).clip(RoundedCornerShape(radius)).background(tile), contentAlignment = Alignment.Center) {
         when (val shown = drawing) {
@@ -114,6 +99,26 @@ fun LogoTile(
             }
         }
     }
+}
+
+/** The tile's fill and the colour of the mark on it. Widgets draw their logos by the same rule. */
+internal fun tileColors(drawing: Drawing?, plain: Color, ink: Color, darkPage: Boolean): Pair<Color, Color> {
+    val brand = when (drawing) {
+        is Drawing.Shapes -> drawing.color
+        is Drawing.Picture -> drawing.color
+        else -> null
+    }?.let { Color(it) }
+    val tile = when {
+        brand == null -> plain
+        // A very dark picture needs a light tile on the dark theme.
+        darkPage && (drawing as? Drawing.Picture)?.let { it.dark && !it.oneColour } == true -> ink
+        else -> mix(brand, plain, 0.26f)
+    }
+    val mark = when {
+        brand == null || brand.brightness() < 90f / 255f -> ink
+        else -> mix(brand, ink, 0.62f)
+    }
+    return tile to mark
 }
 
 private fun Color.brightness() = red * 0.299f + green * 0.587f + blue * 0.114f

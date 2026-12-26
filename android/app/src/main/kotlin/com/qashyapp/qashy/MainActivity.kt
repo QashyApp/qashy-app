@@ -1,5 +1,6 @@
 package com.qashyapp.qashy
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.ViewTreeObserver
@@ -21,10 +22,21 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A rebuilt screen, or one reopened from the recent apps, was already asked.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) ask(intent)
         enableEdgeToEdge()
         holdSplashUntil { viewModel.settings.value != null && container.gate.locked != null }
         val biometrics = Biometrics(this, container.gate)
         setContent { QashyRoot(container, viewModel, biometrics) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        ask(intent)
+    }
+
+    private fun ask(intent: Intent) {
+        AppRequest.of(intent.action)?.let { container.request.value = it }
     }
 
     override fun onStart() {
@@ -34,7 +46,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         // Turning the phone rebuilds the screen without anyone leaving.
-        if (!isChangingConfigurations) container.gate.leave()
+        if (!isChangingConfigurations) {
+            container.gate.leave()
+            // Catches what nothing else announces, such as an exchange rate that has just arrived.
+            container.inBackground { container.widgets.refresh() }
+        }
         super.onStop()
     }
 

@@ -22,6 +22,9 @@ enum class Accent { Blue, Marigold, Jade, Orchid }
 /** How a budget is drawn. */
 enum class BudgetLook { Ring, Tank, Days }
 
+/** How a budget widget is drawn: Home's looks, and two of its own. */
+enum class WidgetLook { Ring, Number, Accent, Tank, Days }
+
 data class Settings(
     val setupDone: Boolean = false,
     val currency: String = "ILS",
@@ -42,7 +45,17 @@ data class Settings(
     val remindedDay: Long? = null,
     /** Under a password lock: whether a copy outside it lets reminders go on. */
     val lockedReminders: Boolean = true,
-)
+    /** Under a password lock: whether a copy outside it lets widgets show while locked. */
+    val lockedWidgets: Boolean = false,
+    /** The look picked for each budget widget, by its id. One without follows Home's. */
+    val widgetLooks: Map<Int, WidgetLook> = emptyMap(),
+) {
+    fun widgetLook(id: Int): WidgetLook = widgetLooks[id] ?: when (budgetLook) {
+        BudgetLook.Ring -> WidgetLook.Ring
+        BudgetLook.Tank -> WidgetLook.Tank
+        BudgetLook.Days -> WidgetLook.Days
+    }
+}
 
 private val Context.settingsDataStore by preferencesDataStore(
     name = "settings",
@@ -62,6 +75,10 @@ private val HOME_BUDGET = stringPreferencesKey("home_budget")
 private val PRESERVE_HISTORY = booleanPreferencesKey("preserve_history")
 private val REMINDED_DAY = longPreferencesKey("reminded_day")
 private val LOCKED_REMINDERS = booleanPreferencesKey("locked_reminders")
+private val LOCKED_WIDGETS = booleanPreferencesKey("locked_widgets")
+private const val WIDGET_LOOK = "widget_look_"
+
+private fun widgetLook(id: Int) = stringPreferencesKey("$WIDGET_LOOK$id")
 
 /** Settings live outside the database, so they can be read while it is still locked. */
 class SettingsStore(context: Context) {
@@ -71,11 +88,12 @@ class SettingsStore(context: Context) {
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
         .map { it.toSettings() }
 
-    suspend fun finishSetup(currency: String, biometricLock: Boolean, lockedReminders: Boolean) {
+    suspend fun finishSetup(currency: String, biometricLock: Boolean, lockedReminders: Boolean, lockedWidgets: Boolean) {
         store.edit {
             it[CURRENCY] = currency
             it[BIOMETRIC_LOCK] = biometricLock
             it[LOCKED_REMINDERS] = lockedReminders
+            it[LOCKED_WIDGETS] = lockedWidgets
             it[SETUP_DONE] = true
         }
     }
@@ -134,6 +152,19 @@ class SettingsStore(context: Context) {
         store.edit { it[LOCKED_REMINDERS] = on }
     }
 
+    suspend fun setLockedWidgets(on: Boolean) {
+        store.edit { it[LOCKED_WIDGETS] = on }
+    }
+
+    suspend fun setWidgetLook(id: Int, look: WidgetLook) {
+        store.edit { it[widgetLook(id)] = look.name }
+    }
+
+    /** For widgets that have been taken off the home screen. */
+    suspend fun forgetWidgetLooks(ids: IntArray) {
+        store.edit { preferences -> ids.forEach { preferences.remove(widgetLook(it)) } }
+    }
+
     private fun Preferences.toSettings(): Settings {
         val defaults = Settings()
         return Settings(
@@ -150,6 +181,12 @@ class SettingsStore(context: Context) {
             preserveHistory = this[PRESERVE_HISTORY] ?: defaults.preserveHistory,
             remindedDay = this[REMINDED_DAY],
             lockedReminders = this[LOCKED_REMINDERS] ?: defaults.lockedReminders,
+            lockedWidgets = this[LOCKED_WIDGETS] ?: defaults.lockedWidgets,
+            widgetLooks = asMap().entries.mapNotNull { (key, value) ->
+                val id = key.name.removePrefix(WIDGET_LOOK).takeIf { it != key.name }?.toIntOrNull()
+                val look = WidgetLook.entries.firstOrNull { it.name == value }
+                if (id == null || look == null) null else id to look
+            }.toMap(),
         )
     }
 

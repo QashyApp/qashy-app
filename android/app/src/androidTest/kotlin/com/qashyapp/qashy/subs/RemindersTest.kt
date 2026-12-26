@@ -61,7 +61,7 @@ class RemindersTest {
 
     @Test
     fun aReminderComesFromTheCopyWhileTheDatabaseIsLocked() = runBlocking {
-        settings.finishSetup("ILS", biometricLock = false, lockedReminders = true)
+        settings.finishSetup("ILS", biometricLock = false, lockedReminders = true, lockedWidgets = false)
         ledger.open(listOf("Food" to "icon:restaurant"))
         val food = ledger.categories.first().single().id
         val today = LocalDate.now().toEpochDay()

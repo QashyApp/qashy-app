@@ -17,6 +17,13 @@ data class Days(val first: LocalDate, val last: LocalDate) {
     operator fun contains(day: LocalDate) = !day.isBefore(first) && !day.isAfter(last)
 }
 
+/** The days of the period gone by on [today], which counts: none before it, and null once past. */
+fun Days.gone(today: LocalDate): Int? = when {
+    today.isAfter(last) -> null
+    today.isBefore(first) -> 0
+    else -> Days(first, today).count
+}
+
 fun YearMonth.days() = Days(atDay(1), atEndOfMonth())
 
 fun weekOf(day: LocalDate, start: DayOfWeek): Days {
@@ -126,11 +133,7 @@ fun Plan.standing(day: LocalDate, today: LocalDate, spending: Spending, weekStar
         amount = amountFor(period),
         carried = carriedInto(period, spending, weekStart),
         daily = period.all.map { spending.on(it, categories) }.toList(),
-        gone = when {
-            today.isAfter(period.last) -> null
-            today.isBefore(period.first) -> 0
-            else -> Days(period.first, today).count
-        },
+        gone = period.gone(today),
     )
 }
 
