@@ -88,8 +88,9 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                         },
                         onErase = {
                             scope.launch {
-                                container.locker.erase()
+                                // Settings first: with setup undone, nothing reads or remakes the data.
                                 container.settings.clear()
+                                container.locker.erase()
                                 kept.removeState(Screen.Main)
                                 round++
                                 container.gate.open()

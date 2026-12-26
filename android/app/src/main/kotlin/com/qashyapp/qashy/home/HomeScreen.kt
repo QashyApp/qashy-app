@@ -57,6 +57,10 @@ import com.qashyapp.qashy.budget.Standing
 import com.qashyapp.qashy.budget.budgetTitle
 import com.qashyapp.qashy.category.CategoriesViewModel
 import com.qashyapp.qashy.category.CategorySheet
+import com.qashyapp.qashy.subs.DueCard
+import com.qashyapp.qashy.subs.SubItem
+import com.qashyapp.qashy.subs.SubsViewModel
+import com.qashyapp.qashy.subs.title
 import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Expense
@@ -67,6 +71,7 @@ import com.qashyapp.qashy.money.formatRounded
 import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.ui.AddButton
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.NoticeBar
 import com.qashyapp.qashy.ui.PrimaryButton
@@ -94,6 +99,7 @@ fun HomeScreen(
     categories: CategoriesViewModel,
     rates: Rates,
     budgets: BudgetViewModel,
+    subs: SubsViewModel,
     look: BudgetLook,
     addFirst: () -> Boolean,
 ) {
@@ -108,6 +114,7 @@ fun HomeScreen(
     val weekStart = remember { regionWeekStart() }
     val firstDay by model.firstDay.collectAsStateWithLifecycle(null)
     val all by model.categories.collectAsStateWithLifecycle(emptyList())
+    val subscriptions by remember(today) { subs.state(today) }.collectAsStateWithLifecycle(null)
     // Pages count back from this month, so a new older month never moves the one on screen.
     val back = firstDay
         ?.let { ChronoUnit.MONTHS.between(YearMonth.from(LocalDate.ofEpochDay(it)), current).toInt() }
@@ -143,6 +150,9 @@ fun HomeScreen(
                 today,
                 weekStart,
                 look,
+                // Charges waiting show under this month only.
+                due = if (page == 0) subscriptions?.due(today).orEmpty() else emptyList(),
+                subs = subs,
                 onNewBudget = budgets::add,
                 older = if (page < back) ({ go(page + 1) }) else null,
                 newer = if (page > 0) ({ go(page - 1) }) else null,
@@ -155,19 +165,7 @@ fun HomeScreen(
             Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 100.dp, bottom = 24.dp),
         )
 
-        val add = stringResource(R.string.add_expense)
-        Box(
-            Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 18.dp)
-                .size(68.dp)
-                .shadow(10.dp, RoundedCornerShape(24.dp))
-                .clickable(role = Role.Button, onClick = model::add)
-                .background(Qashy.colors.accent),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.plus, contentDescription = add, Modifier.size(30.dp), tint = Qashy.colors.onAccent)
-        }
+        AddButton(stringResource(R.string.add_expense), model::add, Modifier.align(Alignment.BottomEnd))
     }
 
     BudgetEditor(budgets, categories)
@@ -207,6 +205,8 @@ private fun MonthPage(
     today: LocalDate,
     weekStart: DayOfWeek,
     look: BudgetLook,
+    due: List<SubItem>,
+    subs: SubsViewModel,
     onNewBudget: () -> Unit,
     older: (() -> Unit)?,
     newer: (() -> Unit)?,
@@ -253,6 +253,31 @@ private fun MonthPage(
         item(key = "summary") {
             val title = shown.plan?.let { budgetTitle(it, shown.categories) }.orEmpty()
             Summary(shown.summary, title, model.home, name, today, past, look, onNewBudget)
+        }
+
+        if (due.isNotEmpty()) {
+            item(key = "due") {
+                Text(
+                    stringResource(R.string.due_now),
+                    Modifier.padding(start = 4.dp, top = 22.dp, bottom = 8.dp).semantics { heading() },
+                    color = Qashy.colors.muted,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                )
+            }
+            items(due, key = { "due ${it.sub.id} ${it.sub.settled}" }) { item ->
+                val category = shown.categories.firstOrNull { it.id == item.sub.categoryId }
+                val title = item.title(category)
+                DueCard(
+                    item,
+                    category,
+                    today,
+                    model.home,
+                    onPaid = { subs.pay(item.sub, title, into = model.notices) },
+                    onSkip = { subs.skip(item.sub, title, into = model.notices) },
+                    Modifier.animateItem(),
+                )
+            }
         }
 
         if (shown.days.isEmpty()) {

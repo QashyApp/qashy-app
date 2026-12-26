@@ -75,6 +75,37 @@ data class Expense(
     val day: Long,
     val createdAt: Long,
     val updatedAt: Long,
+    /** The subscription it paid: empty once that one is deleted, null for any other expense. */
+    val subscriptionId: String? = null,
+)
+
+/** Something paid again and again. A charge becomes an [Expense] only when marked paid. */
+@Entity(tableName = "subscription")
+data class Subscription(
+    @PrimaryKey val id: String,
+    val categoryId: String,
+    /** Empty when unnamed: the category's name shows. */
+    val name: String,
+    /** Null: the category's shows. */
+    val logo: String?,
+    val currency: String,
+    /** The price, in [currency]. */
+    val priceMinor: Long,
+    /** "week" or "month". */
+    val unit: String,
+    /** A charge every this many [unit]s. A year is 12 months. */
+    val every: Int,
+    /** A day it fell due, counted as [Expense.day] is. The rest are counted from it. */
+    val anchorDay: Long,
+    /** How many charges since the anchor have been paid or skipped. */
+    val settled: Int,
+    val paused: Boolean,
+    /** How many days before a charge to be reminded, or null for no reminder. */
+    val remindDays: Int?,
+    /** Days between repeats of the reminder until the due day, or null for none. */
+    val repeatDays: Int?,
+    val createdAt: Long,
+    val updatedAt: Long,
 )
 
 /** A picture of the user's own, kept in the database so it is encrypted and deleted with it. */
@@ -163,6 +194,9 @@ interface CategoryDao {
     @Query("SELECT * FROM category ORDER BY position, createdAt")
     fun watch(): Flow<List<Category>>
 
+    @Query("SELECT name FROM category WHERE id = :id")
+    suspend fun name(id: String): String?
+
     @Query("SELECT COUNT(*) FROM category")
     suspend fun count(): Int
 
@@ -181,6 +215,9 @@ interface CategoryDao {
     @Query("DELETE FROM budget_category WHERE categoryId = :id")
     suspend fun dropFromBudgets(id: String)
 
+    @Query("UPDATE subscription SET categoryId = :to, updatedAt = :now WHERE categoryId = :from")
+    suspend fun moveSubscriptions(from: String, to: String, now: Long)
+
     @Query("DELETE FROM category WHERE id = :id")
     suspend fun delete(id: String)
 
@@ -188,6 +225,7 @@ interface CategoryDao {
     @Transaction
     suspend fun deleteAndMove(id: String, to: String, now: Long) {
         moveExpenses(id, to, now)
+        moveSubscriptions(id, to, now)
         dropFromBudgets(id)
         delete(id)
     }
@@ -205,6 +243,10 @@ interface ExpenseDao {
     /** What every budget is worked out from. */
     @Query("SELECT day, categoryId, SUM(amountMinor) AS total FROM expense GROUP BY day, categoryId")
     fun watchTotals(): Flow<List<DayTotal>>
+
+    /** What was paid towards subscriptions each day. */
+    @Query("SELECT day, SUM(amountMinor) AS total FROM expense WHERE subscriptionId IS NOT NULL GROUP BY day")
+    fun watchSubscriptionTotals(): Flow<List<DaySum>>
 
     @Query("SELECT categoryId, COUNT(*) AS count FROM expense GROUP BY categoryId")
     fun watchCounts(): Flow<List<CategoryCount>>
@@ -226,6 +268,64 @@ data class CategoryCount(val categoryId: String, val count: Int)
 
 data class DayTotal(val day: Long, val categoryId: String, val total: Long)
 
+data class DaySum(val day: Long, val total: Long)
+
+@Dao
+interface SubscriptionDao {
+    @Query("SELECT * FROM subscription ORDER BY createdAt")
+    fun watch(): Flow<List<Subscription>>
+
+    @Query("SELECT * FROM subscription")
+    suspend fun all(): List<Subscription>
+
+    @Upsert
+    suspend fun save(subscription: Subscription)
+
+    @Upsert
+    suspend fun saveExpense(expense: Expense)
+
+    @Query("DELETE FROM expense WHERE id = :id")
+    suspend fun deleteExpense(id: String)
+
+    @Query("DELETE FROM subscription WHERE id = :id")
+    suspend fun deleteRow(id: String)
+
+    @Query("SELECT id FROM expense WHERE subscriptionId = :id")
+    suspend fun paymentIds(id: String): List<String>
+
+    @Query("UPDATE expense SET subscriptionId = '' WHERE subscriptionId = :id")
+    suspend fun forgetPayments(id: String)
+
+    @Query("UPDATE expense SET subscriptionId = :id WHERE id IN (:expenses)")
+    suspend fun linkPayments(id: String, expenses: List<String>)
+
+    /** A charge paid: the expense and the next due day are saved together or not at all. */
+    @Transaction
+    suspend fun pay(expense: Expense, next: Subscription) {
+        saveExpense(expense)
+        save(next)
+    }
+
+    @Transaction
+    suspend fun unpay(expenseId: String, previous: Subscription) {
+        deleteExpense(expenseId)
+        save(previous)
+    }
+
+    /** The expenses it paid stay, no longer saying which subscription it was. */
+    @Transaction
+    suspend fun delete(id: String) {
+        forgetPayments(id)
+        deleteRow(id)
+    }
+
+    @Transaction
+    suspend fun restore(subscription: Subscription, payments: List<String>) {
+        save(subscription)
+        linkPayments(subscription.id, payments)
+    }
+}
+
 @Dao
 interface ImageDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -238,7 +338,8 @@ interface ImageDao {
     @Query(
         "DELETE FROM image WHERE id NOT IN (" +
             "SELECT substr(logo, 7) FROM category WHERE logo LIKE 'image:%' " +
-            "UNION SELECT substr(logo, 7) FROM expense WHERE logo LIKE 'image:%')",
+            "UNION SELECT substr(logo, 7) FROM expense WHERE logo LIKE 'image:%' " +
+            "UNION SELECT substr(logo, 7) FROM subscription WHERE logo LIKE 'image:%')",
     )
     suspend fun deleteUnused()
 }
@@ -276,9 +377,10 @@ interface RateDao {
         Expense::class,
         Image::class,
         Rate::class,
+        Subscription::class,
     ],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    version = 4,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 abstract class QashyDatabase : RoomDatabase() {
     abstract fun budgets(): BudgetDao
@@ -286,4 +388,5 @@ abstract class QashyDatabase : RoomDatabase() {
     abstract fun expenses(): ExpenseDao
     abstract fun images(): ImageDao
     abstract fun rates(): RateDao
+    abstract fun subscriptions(): SubscriptionDao
 }

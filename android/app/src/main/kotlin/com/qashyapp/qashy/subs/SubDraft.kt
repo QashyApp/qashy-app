@@ -1,0 +1,103 @@
+package com.qashyapp.qashy.subs
+
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.qashyapp.qashy.data.Ledger
+import com.qashyapp.qashy.db.Subscription
+import com.qashyapp.qashy.expense.Calculator
+import com.qashyapp.qashy.logo.PickedImage
+import com.qashyapp.qashy.money.fractionDigits
+import com.qashyapp.qashy.money.fromMinor
+import com.qashyapp.qashy.money.plain
+import com.qashyapp.qashy.money.toMinor
+import java.math.BigDecimal
+import java.time.LocalDate
+
+const val MAX_REMIND_DAYS = 30
+const val MAX_EVERY = 24
+
+/** The subscription sheet's answers so far. A new one, or [editing] one that is there. */
+class SubDraft(val editing: Subscription?, home: String, today: LocalDate) {
+    var currency by mutableStateOf(editing?.currency ?: home)
+        private set
+    var expression by mutableStateOf(editing?.let { fromMinor(it.priceMinor, it.currency).plain() }.orEmpty())
+        private set
+    val name = TextFieldState(editing?.name.orEmpty())
+    var logo by mutableStateOf(editing?.logo)
+    var category by mutableStateOf(editing?.categoryId)
+
+    /** A picture picked for [logo] that isn't saved yet. */
+    var picture: PickedImage? = null
+
+    var cycle by mutableStateOf(editing?.cycle ?: Cycle.Month)
+    var every by mutableIntStateOf(editing?.takeIf { it.cycle == Cycle.Custom }?.every ?: 2)
+    var unit by mutableStateOf(editing?.takeIf { it.cycle == Cycle.Custom }?.unit ?: MONTH)
+
+    /** When the next charge falls. */
+    var next by mutableStateOf(editing?.due ?: today)
+
+    var remind by mutableStateOf(editing?.remindDays != null)
+    var remindDays by mutableIntStateOf(editing?.remindDays ?: 3)
+    var repeat by mutableStateOf(editing?.repeatDays != null)
+    var repeatDays by mutableIntStateOf(editing?.repeatDays ?: 1)
+
+    /** The frequency in force: the one chosen, or the first that still fits. */
+    val frequency: Int? get() = repeatsFor(remindDays).let { fits -> repeatDays.takeIf { it in fits } ?: fits.firstOrNull() }
+
+    val total: BigDecimal get() = Calculator.total(expression, fractionDigits(currency))
+    val priceMinor: Long get() = toMinor(total, currency)
+    val named: Boolean get() = name.text.isNotBlank() || logo != null
+
+    fun press(key: Char) {
+        expression = Calculator.press(expression, key, fractionDigits(currency))
+    }
+
+    fun chooseCurrency(code: String) {
+        currency = code
+        // Yen has no cents to keep.
+        if (fractionDigits(code) == 0 && '.' in expression) expression = total.plain()
+    }
+
+    private val chosenUnit get() = when (cycle) {
+        Cycle.Week -> WEEK
+        Cycle.Month, Cycle.Year -> MONTH
+        Cycle.Custom -> unit
+    }
+
+    private val chosenEvery get() = when (cycle) {
+        Cycle.Week, Cycle.Month -> 1
+        Cycle.Year -> 12
+        Cycle.Custom -> every
+    }
+
+    /** The subscription to save, or null while an answer is missing. */
+    suspend fun build(ledger: Ledger): Subscription? {
+        val categoryId = category ?: return null
+        val price = priceMinor
+        if (price <= 0 || !named) return null
+        picture?.takeIf { it.id == logo }?.let { ledger.addImage(it.key, it.bytes) }
+        // Its charges keep being counted from where they were unless the dates were touched.
+        val same = editing?.takeIf { it.unit == chosenUnit && it.every == chosenEvery && it.due == next }
+        val now = System.currentTimeMillis()
+        return Subscription(
+            id = editing?.id ?: Ledger.newId(),
+            categoryId = categoryId,
+            name = name.text.trim().toString(),
+            logo = logo,
+            currency = currency,
+            priceMinor = price,
+            unit = chosenUnit,
+            every = chosenEvery,
+            anchorDay = same?.anchorDay ?: next.toEpochDay(),
+            settled = same?.settled ?: 0,
+            paused = editing?.paused ?: false,
+            remindDays = remindDays.takeIf { remind },
+            repeatDays = frequency.takeIf { remind && repeat },
+            createdAt = editing?.createdAt ?: now,
+            updatedAt = now,
+        )
+    }
+}

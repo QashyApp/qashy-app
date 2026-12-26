@@ -5,10 +5,12 @@ import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.db.BudgetCategory
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.CategoryCount
+import com.qashyapp.qashy.db.DaySum
 import com.qashyapp.qashy.db.DayTotal
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.db.Image
 import com.qashyapp.qashy.db.QashyDatabase
+import com.qashyapp.qashy.db.Subscription
 import com.qashyapp.qashy.lock.Locker
 import java.util.UUID
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -44,6 +46,8 @@ class Ledger(private val locker: Locker) {
         }
     }
     val totals: Flow<List<DayTotal>> = watch { it.expenses().watchTotals() }
+    val subscriptions: Flow<List<Subscription>> = watch { it.subscriptions().watch() }
+    val subscriptionTotals: Flow<List<DaySum>> = watch { it.expenses().watchSubscriptionTotals() }
     val firstDay: Flow<Long?> = watch { it.expenses().watchFirstDay() }
 
     fun expenses(from: Long, to: Long): Flow<List<Expense>> = watch { it.expenses().watch(from, to) }
@@ -90,6 +94,28 @@ class Ledger(private val locker: Locker) {
         locker.database().budgets().deleteAllLimits()
         clean()
     }
+
+    suspend fun categoryName(id: String): String = locker.database().categories().name(id).orEmpty()
+
+    suspend fun allSubscriptions(): List<Subscription> = locker.database().subscriptions().all()
+
+    suspend fun saveSubscription(subscription: Subscription) = locker.database().subscriptions().save(subscription)
+
+    suspend fun pay(expense: Expense, next: Subscription) = locker.database().subscriptions().pay(expense, next)
+
+    suspend fun unpay(expenseId: String, previous: Subscription) =
+        locker.database().subscriptions().unpay(expenseId, previous)
+
+    /** Deletes it and says which expenses it had paid, for Undo to link again. */
+    suspend fun deleteSubscription(id: String): List<String> {
+        val dao = locker.database().subscriptions()
+        val payments = dao.paymentIds(id)
+        dao.delete(id)
+        return payments
+    }
+
+    suspend fun restoreSubscription(subscription: Subscription, payments: List<String>) =
+        locker.database().subscriptions().restore(subscription, payments)
 
     suspend fun image(id: String): ByteArray? = locker.database().images().find(id)?.bytes
 

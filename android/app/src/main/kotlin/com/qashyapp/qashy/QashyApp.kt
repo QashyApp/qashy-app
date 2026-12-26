@@ -12,9 +12,15 @@ import com.qashyapp.qashy.lock.Locker
 import com.qashyapp.qashy.logo.Art
 import com.qashyapp.qashy.logo.LogoLibrary
 import com.qashyapp.qashy.rates.Rates
+import com.qashyapp.qashy.subs.ReminderCopy
+import com.qashyapp.qashy.subs.Reminders
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 /** Every shared part of the app is created here and handed to whoever needs it. */
@@ -28,9 +34,25 @@ class AppContainer(context: Context) {
     val ledger = Ledger(locker)
     val art = Art(LogoLibrary { context.assets.open("logos.bin") }, ledger::image)
     val rates = Rates({ locker.database().rates() })
+    val reminders = Reminders(context, ledger, settings, ReminderCopy(context), { locker.passwordOn.value })
 
     init {
         scope.launch { locker.opened.collect { if (it == null) art.forgetOwn() } }
+        // Reminders follow whatever they are made from, the first time as soon as the app starts.
+        // Nothing arrives from a closed database, so the alarm booked before stays.
+        scope.launch {
+            merge(
+                locker.passwordOn,
+                settings.settings.map { it.setupDone to it.lockedReminders }.distinctUntilChanged(),
+                ledger.subscriptions,
+                ledger.categories,
+            ).conflate().collect { reminders.schedule() }
+        }
+    }
+
+    /** For work that must finish though no screen is there, as when Android wakes a receiver. */
+    fun inBackground(work: suspend () -> Unit) {
+        scope.launch { work() }
     }
 
     /** Set when setup ends on "Add your first expense", and read once by Home. */

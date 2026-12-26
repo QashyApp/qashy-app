@@ -1,0 +1,376 @@
+package com.qashyapp.qashy.subs
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.qashyapp.qashy.R
+import com.qashyapp.qashy.category.CategoryChips
+import com.qashyapp.qashy.db.Category
+import com.qashyapp.qashy.expense.Keypad
+import com.qashyapp.qashy.expense.TypedAmount
+import com.qashyapp.qashy.logo.LogoAndName
+import com.qashyapp.qashy.logo.LogoPicker
+import com.qashyapp.qashy.money.convert
+import com.qashyapp.qashy.money.formatRounded
+import com.qashyapp.qashy.money.fractionDigits
+import com.qashyapp.qashy.rates.Rates
+import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.ui.CurrencyPills
+import com.qashyapp.qashy.ui.CurrencySheet
+import com.qashyapp.qashy.ui.DayPicker
+import com.qashyapp.qashy.ui.Icons
+import com.qashyapp.qashy.ui.Segmented
+import com.qashyapp.qashy.ui.SheetButton
+import com.qashyapp.qashy.ui.SheetTitle
+import com.qashyapp.qashy.ui.SwitchRow
+import com.qashyapp.qashy.ui.Warning
+import com.qashyapp.qashy.ui.rememberSheetCloser
+import com.qashyapp.qashy.ui.shortDate
+import java.time.LocalDate
+
+/** What a password lock does to reminders. */
+enum class LockedReminders {
+    /** No password lock, so nothing to say. */
+    Open,
+
+    /** They work, from a copy kept outside the password. */
+    Kept,
+
+    /** Switched off, so there are none. */
+    Off,
+}
+
+/** Adds or edits a subscription: its price, what it is, how often it comes round and its reminder. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SubSheet(
+    draft: SubDraft,
+    categories: List<Category>,
+    today: LocalDate,
+    rates: Rates,
+    home: String,
+    lock: LockedReminders,
+    onNewCategory: () -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var currencies by rememberSaveable { mutableStateOf(false) }
+    var dating by rememberSaveable { mutableStateOf(false) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val category = categories.firstOrNull { it.id == draft.category }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val close = rememberSheetCloser(sheet)
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = Qashy.colors.sheet) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SheetTitle(
+                stringResource(if (draft.editing == null) R.string.new_sub else R.string.edit_sub),
+                Modifier.align(Alignment.CenterHorizontally),
+                size = 17.sp,
+            )
+            CurrencyPills(home, draft.currency, draft::chooseCurrency, onMore = { currencies = true })
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                TypedAmount(draft.expression, draft.currency, draft.priceMinor)
+                if (draft.currency != home) AtTodaysRate(draft, home, today, rates)
+            }
+            LogoAndName(
+                draft.logo ?: category?.logo,
+                draft.name,
+                stringResource(R.string.sub_name),
+                onPickLogo = { picking = true },
+            )
+
+            Segmented(
+                Cycle.entries,
+                draft.cycle,
+                label = {
+                    stringResource(
+                        when (it) {
+                            Cycle.Week -> R.string.weekly
+                            Cycle.Month -> R.string.monthly
+                            Cycle.Year -> R.string.yearly
+                            Cycle.Custom -> R.string.custom
+                        },
+                    )
+                },
+                onSelect = { draft.cycle = it },
+            )
+            if (draft.cycle == Cycle.Custom) Every(draft)
+
+            Line(stringResource(R.string.next_charge)) {
+                Chip(
+                    if (draft.next == today) stringResource(R.string.today) else shortDate(draft.next, today),
+                    selected = false,
+                    onClick = { dating = true },
+                )
+            }
+            Reminder(draft, lock)
+
+            CategoryChips(categories, setOfNotNull(draft.category), onPick = { draft.category = it }, onNew = onNewCategory)
+            Keypad(fractionDigits(draft.currency), onKey = draft::press)
+
+            val need = when {
+                draft.priceMinor <= 0 -> if (draft.expression.isEmpty()) R.string.need_amount else R.string.need_positive
+                !draft.named -> R.string.need_name_or_logo
+                category == null -> R.string.need_category
+                else -> null
+            }
+            SheetButton(
+                stringResource(need ?: if (draft.editing != null) R.string.save else R.string.add_sub),
+                onClick = { close(onSave) },
+                Modifier.fillMaxWidth(),
+                filled = true,
+                enabled = need == null,
+            )
+        }
+    }
+
+    if (currencies) {
+        CurrencySheet(
+            selected = draft.currency,
+            onSelect = {
+                draft.chooseCurrency(it)
+                currencies = false
+            },
+            onDismiss = { currencies = false },
+        )
+    }
+    if (dating) {
+        DayPicker(
+            draft.next,
+            onPick = {
+                draft.next = it
+                dating = false
+            },
+            onDismiss = { dating = false },
+            // A charge already overdue can be left where it is.
+            first = minOf(today, draft.editing?.due ?: today),
+        )
+    }
+    if (picking) {
+        LogoPicker(
+            onPick = {
+                draft.logo = it
+                picking = false
+            },
+            onPicture = {
+                draft.picture = it
+                draft.logo = it.id
+                picking = false
+            },
+            onNone = {
+                draft.logo = null
+                picking = false
+            },
+            onDismiss = { picking = false },
+        )
+    }
+}
+
+/** What a foreign price comes to now, when there is a rate to say. */
+@Composable
+private fun AtTodaysRate(draft: SubDraft, home: String, today: LocalDate, rates: Rates) {
+    val rate by produceState<java.math.BigDecimal?>(null, draft.currency, today) {
+        value = rates.kept(draft.currency, home, today)?.rate
+        rates.rate(draft.currency, home, today)?.let { value = it.rate }
+    }
+    val found = rate ?: return
+    val figure = formatRounded(convert(draft.priceMinor, draft.currency, home, found), home)
+    Text(stringResource(R.string.about_today, figure), color = Qashy.colors.muted, fontSize = 14.sp)
+}
+
+/** A label with its control at the far end. */
+@Composable
+private fun Line(label: String, control: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 40.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(label, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+        control()
+    }
+}
+
+@Composable
+private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .heightIn(min = 40.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .selectable(selected, role = Role.Button, onClick = onClick)
+            .background(if (selected) Qashy.colors.accent else Qashy.colors.well)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            color = if (selected) Qashy.colors.onAccent else Qashy.colors.ink,
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+        )
+    }
+}
+
+/** A number with a button to each side. */
+@Composable
+private fun Stepper(value: Int, range: IntRange, onChange: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Step("\u2212", stringResource(R.string.fewer), value > range.first) { onChange(value - 1) }
+        Text(
+            "$value",
+            Modifier.widthIn(min = 28.dp),
+            style = QashyText.number,
+            fontSize = 20.sp,
+            textAlign = TextAlign.Center,
+        )
+        Step("+", stringResource(R.string.more), value < range.last) { onChange(value + 1) }
+    }
+}
+
+@Composable
+private fun Step(sign: String, label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .background(Qashy.colors.well)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(sign, color = if (enabled) Qashy.colors.ink else Qashy.colors.muted, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+/** "Every 2 months", for a cycle of one's own. */
+@Composable
+private fun Every(draft: SubDraft) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.every), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+        Stepper(draft.every, 1..MAX_EVERY) { draft.every = it }
+        Chip(
+            stringResource(if (draft.unit == WEEK) R.string.unit_weeks else R.string.unit_months),
+            selected = false,
+            onClick = { draft.unit = if (draft.unit == WEEK) MONTH else WEEK },
+        )
+    }
+}
+
+/** The reminder's switch and, once on, how far ahead and how often. */
+@Composable
+private fun Reminder(draft: SubDraft, lock: LockedReminders) {
+    val context = LocalContext.current
+    fun allowed() = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    var blocked by remember { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        draft.remind = granted
+        blocked = !granted
+    }
+    // One restored from elsewhere may want a reminder that this phone hasn't allowed.
+    LaunchedEffect(draft) { if (draft.remind && !allowed()) blocked = true }
+
+    val off = lock == LockedReminders.Off
+    val on = draft.remind && !off
+    SwitchRow(
+        title = stringResource(R.string.remind_me),
+        detail = "",
+        checked = on,
+        onChange = { wanted ->
+            if (wanted && !allowed()) {
+                ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                draft.remind = wanted
+                blocked = false
+            }
+        },
+        enabled = !off,
+    )
+    if (off) Warning(stringResource(R.string.remind_locked), icon = Icons.bellOff)
+    if (blocked && !off) Warning(stringResource(R.string.remind_blocked), icon = Icons.bellOff)
+    if (!on) return
+    if (lock == LockedReminders.Kept) Warning(stringResource(R.string.remind_kept_outside))
+
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Stepper(draft.remindDays, 1..MAX_REMIND_DAYS) { draft.remindDays = it }
+        Text(pluralStringResource(R.plurals.days_before, draft.remindDays), fontWeight = FontWeight.SemiBold)
+    }
+    val frequencies = repeatsFor(draft.remindDays)
+    val frequency = draft.frequency.takeIf { draft.repeat }
+    Text(
+        frequency?.let { stringResource(R.string.until_due, frequencyName(it)) } ?: stringResource(R.string.once_then),
+        color = Qashy.colors.muted,
+        fontSize = 13.sp,
+    )
+    if (frequencies.isEmpty()) return
+    SwitchRow(
+        title = stringResource(R.string.repeat_alert),
+        detail = "",
+        checked = draft.repeat,
+        onChange = { draft.repeat = it },
+    )
+    if (draft.repeat) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            frequencies.forEach { days ->
+                Chip(frequencyName(days), selected = days == frequency, onClick = { draft.repeatDays = days })
+            }
+        }
+    }
+}
+
+@Composable
+private fun frequencyName(days: Int): String = when (days) {
+    1 -> stringResource(R.string.daily)
+    7 -> stringResource(R.string.weekly)
+    else -> stringResource(R.string.every_n_days, days)
+}

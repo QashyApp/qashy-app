@@ -61,6 +61,10 @@ class SecurityViewModel(private val locker: Locker, private val store: SettingsS
         }
     }
 
+    fun setLockedReminders(on: Boolean) {
+        viewModelScope.launch { store.setLockedReminders(on) }
+    }
+
     fun setLockDelay(delay: LockDelay) {
         viewModelScope.launch { store.setLockDelay(delay) }
     }
