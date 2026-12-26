@@ -40,7 +40,7 @@
     <string name="lock_standard">Standard</string>
     <string name="lock_standard_detail">Your phone\'s own encryption. Widgets show amounts.</string>
     <string name="lock_password">Password lock</string>
-    <string name="lock_password_detail">A second lock that only your password opens. Widgets hide amounts while locked.</string>
+    <string name="lock_password_detail">A second lock that only your password opens.</string>
     <string name="biometric_lock">Biometric lock</string>
     <string name="biometric_lock_detail">Ask before showing the app</string>
 
@@ -330,10 +330,44 @@
     <string name="kept_outside_offer">With Password lock, reminder names, amounts and dates are kept outside your password, unless you turn that off.</string>
     <string name="no_reminders_password">No subscription reminders with Password lock.</string>
     <string name="no_locked_reminders">No subscription reminders while Password lock is on.</string>
+    <string name="locked_widgets">Widgets while locked</string>
+    <string name="locked_widgets_detail">Keeps what widgets show outside your password</string>
+    <string name="locked_widgets_short">Budget and subscription amounts</string>
+    <string name="widgets_show_locked">Anyone holding your locked phone can see your budget and subscriptions on a widget.</string>
+    <string name="widgets_show_locked_short">Anyone holding your locked phone can see them on a widget.</string>
     <string name="reminders">Reminders</string>
     <string name="due_today_notice">%1$s, due today</string>
     <string name="due_tomorrow_notice">%1$s, due tomorrow</string>
     <string name="due_in_notice">%1$s, due in %2$d days</string>
 
     <string name="credits">Credits</string>
+
+    <!-- Widgets -->
+    <string name="widget_subs">Upcoming subscriptions</string>
+    <string name="widget_budget_description">What is left of your budget, with a button to add an expense.</string>
+    <string name="widget_subs_description">Your next subscription charges.</string>
+    <string name="widget_look">Widget look</string>
+    <string name="look_number">Number</string>
+    <string name="look_accent">Accent</string>
+    <string name="widget_left_of">left of %1$s</string>
+    <string name="widget_over_of">over %1$s</string>
+    <string name="widget_this_week">this week</string>
+    <string name="widget_this_month">this month</string>
+    <string name="widget_until">until %1$s</string>
+    <string name="widget_a_day">%1$s a day</string>
+    <string name="widget_over_budget">Over budget</string>
+    <string name="widget_last_day">Last day</string>
+    <plurals name="widget_days_left">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
+    <string name="widget_due_since">Due %1$s</string>
+    <string name="widget_due_yesterday">Due yesterday</string>
+    <string name="widget_locked">Locked</string>
+    <string name="widget_set_up">Set up Qashy</string>
+    <string name="widget_tap_open">Tap to open</string>
+    <string name="widget_tap_open_qashy">Tap to open Qashy</string>
+    <string name="widget_tap_add">Tap to add one</string>
+    <string name="widget_no_subs">No subscriptions</string>
+    <string name="no_budget_short">No budget yet</string>
 </resources>

@@ -136,7 +136,7 @@ private fun Privacy(hideRecents: Boolean, blockScreenshots: Boolean) {
 
 /** Matches the status bar icons, and the next launch's splash screen, to the chosen theme. */
 @Composable
-private fun SystemBars(theme: ThemeMode) {
+internal fun SystemBars(theme: ThemeMode) {
     val activity = LocalActivity.current as? ComponentActivity ?: return
     LaunchedEffect(theme) {
         val dark = theme == ThemeMode.Dark

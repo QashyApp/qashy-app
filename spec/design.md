@@ -60,7 +60,7 @@ Shown on first launch (screens `12` to `18` in [`design/`](design/)).
 The choice belongs to one device. It is made in first setup and can be changed in Settings.
 
 - **Standard** (default): the device's own encryption, with an optional biometric lock in front of the app.
-- **Password lock**: a second encryption that only the password opens. The password is at least 8 characters, typed twice, with a strength meter. Biometric unlock is optional. There is no reset, and widgets hide amounts while the app is locked. Reminders are the one thing that can reach past it (see Reminders).
+- **Password lock**: a second encryption that only the password opens. The password is at least 8 characters, typed twice, with a strength meter. Biometric unlock is optional. There is no reset. Reminders and widgets can reach past it, each behind its own switch.
 
 With either lock on:
 
@@ -129,6 +129,17 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - With Password lock, "Reminders while locked" (on to start with) keeps a copy of what reminders need outside the password: the name, price and dates of each subscription that has one. The copy is encrypted with a key that stays in the phone's security hardware and is left out of backups. Switched off, the copy is deleted and there are no reminders while Password lock is on. Each subscription keeps its reminder setting.
 - First setup and Settings say this where the lock is chosen.
 
+## Widgets
+
+- Two widgets: the budget Home shows, with an add button, and upcoming subscriptions.
+- Each budget widget has its own look, picked by long-pressing it: ring, number, filled with the accent, tank or day bars. A new one follows the budget look picked for Home.
+- They go on the home screen, and on the lock screen of phones that allow it.
+- The budget widget opens Home, its add button a new expense, and the subscriptions widget Subs.
+- They use the app's theme, accent and fonts.
+- Without Password lock they show amounts, with or without the biometric lock.
+- With Password lock, "Widgets while locked" (off to start with) keeps a copy of what widgets show outside the password: the budget's amounts and totals per day, and the next charges with their name, price, date and logo. The copy is encrypted with a key that stays in the phone's security hardware and is left out of backups. Anyone holding the phone can then read those amounts on the widgets. Switched off, the copy is deleted and widgets only say that Qashy is locked.
+- They are redrawn when what they show changes and shortly after midnight. Nothing runs in between.
+
 ## Categories
 
 - Six to start with: Food, Transport, Home, Fun, Health, Other.
@@ -153,6 +164,6 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 
 ## Not decided
 
-- Sync protocol, export format and widgets. The code decisions made so far are in [`../android/README.md`](../android/README.md).
+- Sync protocol and export format. The code decisions made so far are in [`../android/README.md`](../android/README.md).
 - Settings beyond theme, accent, budget look, limit history, categories and the lock are placeholders in the preview (haptics, month start, sync, export).
 - Multiply and divide on the keypad are not part of this design.
