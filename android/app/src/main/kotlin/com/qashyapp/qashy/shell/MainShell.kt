@@ -65,6 +65,7 @@ import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.settings.SecurityViewModel
 import com.qashyapp.qashy.settings.SettingsScreen
 import com.qashyapp.qashy.subs.SubsScreen
+import com.qashyapp.qashy.subs.SubsViewModel
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.Icons
 import kotlinx.coroutines.flow.map
@@ -115,6 +116,16 @@ fun MainShell(
         BudgetViewModel(container.ledger, container.settings, container.locker.opened.map { it != null }, settings.currency)
     }
     val categories = viewModel { CategoriesViewModel(container.ledger) }
+    val subs = viewModel(key = "subs${settings.currency}") {
+        SubsViewModel(
+            container.ledger,
+            container.rates,
+            container.reminders,
+            container.locker.opened.map { it != null },
+            container.locker.passwordOn,
+            settings.currency,
+        )
+    }
 
     val starters = listOf(
         stringResource(R.string.category_food) to "icon:restaurant",
@@ -153,11 +164,11 @@ fun MainShell(
             entryProvider = entryProvider {
                 entry<Route.Of> { route ->
                     when (route.tab) {
-                        Tab.Home -> HomeScreen(home, categories, container.rates, budgets, settings.budgetLook) {
+                        Tab.Home -> HomeScreen(home, categories, container.rates, budgets, subs, settings.budgetLook) {
                             container.addFirstExpense.also { container.addFirstExpense = false }
                         }
                         Tab.Budget -> BudgetScreen(budgets, categories, settings.budgetLook)
-                        Tab.Subs -> SubsScreen()
+                        Tab.Subs -> SubsScreen(subs, categories, container.rates, settings.lockedReminders)
                         Tab.Settings -> SettingsScreen(
                             settings,
                             onTheme,

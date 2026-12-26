@@ -1,19 +1,19 @@
 package com.qashyapp.qashy.lock
 
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.room3.useWriterConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.qashyapp.qashy.budget.Plan
+import com.qashyapp.qashy.Sandbox
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.db.Budget
 import com.qashyapp.qashy.db.BudgetLimit
 import com.qashyapp.qashy.db.DatabaseFile
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.db.Rate
+import com.qashyapp.qashy.db.Subscription
+import com.qashyapp.qashy.subs.ReminderCopy
 import java.io.File
-import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import net.zetetic.database.sqlcipher.SQLiteDatabase
@@ -137,6 +137,63 @@ class EncryptionTest {
     }
 
     @Test
+    fun dataFromTheThirdVersionKeepsItsExpensesAndGainsSubscriptions() = runBlocking {
+        val key = ByteArray(32) { 7 }
+        writeVersionThree(key)
+
+        val database = DatabaseFile(context).open(key)
+        assertEquals(listOf(budget), database.budgets().all())
+        val expense = database.expenses().find("e")
+        assertEquals("Coffee", expense?.name)
+        assertNull(expense?.subscriptionId)
+        assertTrue(database.subscriptions().all().isEmpty())
+        database.close()
+    }
+
+    @Test
+    fun aDeletedSubscriptionLeavesTheFileAndItsExpensesStay() = runBlocking {
+        val ledger = newLedger()
+        val food = ledger.categories.first().single().id
+        val sub = Subscription("s", food, NAME_MARKER, null, "ILS", 5_000, "month", 1, 20_000, 0, false, 3, null, 1, 1)
+        ledger.saveSubscription(sub)
+        val paid = expense(ledger).copy(name = "Coffee", logo = null, subscriptionId = sub.id)
+        ledger.pay(paid, sub.copy(settled = 1))
+        ledger.clean()
+
+        assertEquals(listOf(paid.id), ledger.deleteSubscription(sub.id))
+        ledger.clean()
+
+        assertTrue(ledger.allSubscriptions().isEmpty())
+        // Still counted as subscription spending, with nothing to say which.
+        assertEquals("", ledger.expense(paid.id)?.subscriptionId)
+        assertNoFileContains(NAME_MARKER)
+    }
+
+    @Test
+    fun theReminderCopyIsUnreadableOnDiskAndErasedForGood() {
+        val copy = ReminderCopy(context, "test-reminders")
+        val sub = Subscription("s", "", NAME_MARKER, null, "ILS", 5_000, "month", 1, 20_000, 2, false, 3, 1, 0, 0)
+        // Every look at reminders without a password erases, whether or not there is anything.
+        copy.erase()
+
+        copy.write(listOf(sub))
+        val file = File(context.noBackupFilesDir, "reminders")
+        assertFalse(file.contains(NAME_MARKER))
+        assertEquals(listOf(sub), ReminderCopy(context, "test-reminders").read())
+
+        // A new key each time: what was copied before can't be read with this one.
+        val old = file.readBytes()
+        copy.write(listOf(sub))
+        file.writeBytes(old)
+        assertTrue(copy.read().isEmpty())
+
+        copy.write(listOf(sub))
+        copy.erase()
+        assertFalse(file.exists())
+        assertTrue(copy.read().isEmpty())
+    }
+
+    @Test
     fun deletedBudgetsAndAmountsLeaveTheFile() = runBlocking {
         val ledger = newLedger()
         val food = ledger.categories.first().single().id
@@ -237,26 +294,34 @@ class EncryptionTest {
         updatedAt = 1,
     )
 
+    /** The database as the third version wrote it: see schemas/…/3.json. */
+    private fun writeVersionThree(key: ByteArray?) = write(key, version = 3, identity = "c8a982f3f869503b2265e3a8d230cc97", row = {
+        execSQL("INSERT INTO budget (id, amountMinor, period, createdAt, updatedAt) VALUES('${budget.id}', ${budget.amountMinor}, '${budget.period}', 1, 1)")
+    }) {
+        execSQL(
+            "CREATE TABLE budget (id TEXT NOT NULL, amountMinor INTEGER NOT NULL, period TEXT NOT NULL, createdAt INTEGER NOT NULL, " +
+                "updatedAt INTEGER NOT NULL, name TEXT NOT NULL DEFAULT '', firstDay INTEGER, lastDay INTEGER, " +
+                "repeats INTEGER NOT NULL DEFAULT 0, carryFrom INTEGER, PRIMARY KEY(id))",
+        )
+        execSQL("CREATE TABLE budget_category (budgetId TEXT NOT NULL, categoryId TEXT NOT NULL, PRIMARY KEY(budgetId, categoryId))")
+        execSQL("CREATE TABLE budget_limit (budgetId TEXT NOT NULL, until INTEGER NOT NULL, amountMinor INTEGER NOT NULL, PRIMARY KEY(budgetId, until))")
+        execSQL(CATEGORY_TABLE)
+        execSQL(EXPENSE_TABLE)
+        execSQL("CREATE INDEX index_expense_day ON expense (day)")
+        execSQL(IMAGE_TABLE)
+        execSQL(RATE_TABLE)
+        execSQL(COFFEE)
+    }
+
     /** The database as the second version wrote it: see schemas/…/2.json. */
     private fun writeVersionTwo(key: ByteArray?) = write(key, version = 2, identity = "a6639976baa067d606d92775e8a0a016") {
         execSQL(BUDGET_TABLE)
-        execSQL(
-            "CREATE TABLE category (id TEXT NOT NULL, name TEXT NOT NULL, logo TEXT NOT NULL, position INTEGER NOT NULL, " +
-                "createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(id))",
-        )
-        execSQL(
-            "CREATE TABLE expense (id TEXT NOT NULL, categoryId TEXT NOT NULL, name TEXT NOT NULL, logo TEXT, " +
-                "amountMinor INTEGER NOT NULL, currency TEXT NOT NULL, originalMinor INTEGER NOT NULL, rate TEXT, " +
-                "ratePending INTEGER NOT NULL, day INTEGER NOT NULL, createdAt INTEGER NOT NULL, " +
-                "updatedAt INTEGER NOT NULL, PRIMARY KEY(id))",
-        )
+        execSQL(CATEGORY_TABLE)
+        execSQL(EXPENSE_TABLE)
         execSQL("CREATE INDEX index_expense_day ON expense (day)")
-        execSQL("CREATE TABLE image (id TEXT NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY(id))")
-        execSQL(
-            "CREATE TABLE rate (currency TEXT NOT NULL, home TEXT NOT NULL, day INTEGER NOT NULL, rate TEXT NOT NULL, " +
-                "settled INTEGER NOT NULL, PRIMARY KEY(currency, home, day))",
-        )
-        execSQL("INSERT INTO expense VALUES('e', 'c', 'Coffee', NULL, 1200, 'ILS', 1200, NULL, 0, 20000, 1, 1)")
+        execSQL(IMAGE_TABLE)
+        execSQL(RATE_TABLE)
+        execSQL(COFFEE)
     }
 
     /** The database as the first version of the app wrote it: see schemas/…/1.json. */
@@ -264,7 +329,15 @@ class EncryptionTest {
         write(key, version = 1, identity = "afb7e4dca7162e02e01008ccd95d4670") { execSQL(BUDGET_TABLE) }
 
     /** An older database with [budget] in it, and whatever [tables] adds. */
-    private fun write(key: ByteArray?, version: Int, identity: String, tables: SQLiteDatabase.() -> Unit) {
+    private fun write(
+        key: ByteArray?,
+        version: Int,
+        identity: String,
+        row: SQLiteDatabase.() -> Unit = {
+            execSQL("INSERT INTO budget VALUES('${budget.id}', ${budget.amountMinor}, '${budget.period}', 1, 1)")
+        },
+        tables: SQLiteDatabase.() -> Unit,
+    ) {
         val file = context.getDatabasePath("qashy.db").apply { parentFile?.mkdirs() }
         val passphrase = if (key == null) ByteArray(0) else "x'${key.toHex()}'".toByteArray()
         val flags = SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.CREATE_IF_NECESSARY
@@ -272,7 +345,7 @@ class EncryptionTest {
             database.tables()
             database.execSQL("CREATE TABLE room_master_table (id INTEGER PRIMARY KEY, identity_hash TEXT)")
             database.execSQL("INSERT INTO room_master_table VALUES(42, '$identity')")
-            database.execSQL("INSERT INTO budget VALUES('${budget.id}', ${budget.amountMinor}, '${budget.period}', 1, 1)")
+            database.row()
             database.version = version
         }
     }
@@ -289,19 +362,23 @@ class EncryptionTest {
 
     private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
 
-    /** Keeps the tests in their own folder, away from the app's real files. */
-    private class Sandbox(base: Context) : ContextWrapper(base) {
-        val root = File(base.cacheDir, "test-${UUID.randomUUID()}")
-        override fun getFilesDir() = File(root, "files").apply { mkdirs() }
-        override fun getNoBackupFilesDir() = File(root, "no-backup").apply { mkdirs() }
-        // Android hands back a full path as it is, and Room asks for the file that way.
-        override fun getDatabasePath(name: String) = if (name.startsWith("/")) File(name) else File(root, "databases/$name")
-    }
-
     private companion object {
         const val BUDGET_TABLE =
             "CREATE TABLE budget (id TEXT NOT NULL, amountMinor INTEGER NOT NULL, period TEXT NOT NULL, " +
                 "createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(id))"
+        const val CATEGORY_TABLE =
+            "CREATE TABLE category (id TEXT NOT NULL, name TEXT NOT NULL, logo TEXT NOT NULL, position INTEGER NOT NULL, " +
+                "createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(id))"
+        const val EXPENSE_TABLE =
+            "CREATE TABLE expense (id TEXT NOT NULL, categoryId TEXT NOT NULL, name TEXT NOT NULL, logo TEXT, " +
+                "amountMinor INTEGER NOT NULL, currency TEXT NOT NULL, originalMinor INTEGER NOT NULL, rate TEXT, " +
+                "ratePending INTEGER NOT NULL, day INTEGER NOT NULL, createdAt INTEGER NOT NULL, " +
+                "updatedAt INTEGER NOT NULL, PRIMARY KEY(id))"
+        const val IMAGE_TABLE = "CREATE TABLE image (id TEXT NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY(id))"
+        const val RATE_TABLE =
+            "CREATE TABLE rate (currency TEXT NOT NULL, home TEXT NOT NULL, day INTEGER NOT NULL, rate TEXT NOT NULL, " +
+                "settled INTEGER NOT NULL, PRIMARY KEY(currency, home, day))"
+        const val COFFEE = "INSERT INTO expense VALUES('e', 'c', 'Coffee', NULL, 1200, 'ILS', 1200, NULL, 0, 20000, 1, 1)"
         const val MARKER = "marker-7f3a9c1e-budget"
         const val NAME_MARKER = "marker-2b8d41f0-name"
         const val PICTURE_MARKER = "marker-c90e6a57-picture"
