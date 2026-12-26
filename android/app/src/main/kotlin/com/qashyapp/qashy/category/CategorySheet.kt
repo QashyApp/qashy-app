@@ -47,6 +47,7 @@ fun CategorySheet(
     onSave: (name: String, logo: String, picture: PickedImage?) -> Unit,
     onDelete: (moveTo: String) -> Unit,
     onDismiss: () -> Unit,
+    subscriptions: Int = 0,
 ) {
     val field = rememberTextFieldState(category?.name.orEmpty())
     val name = field.text.toString()
@@ -89,7 +90,7 @@ fun CategorySheet(
                     Modifier.fillMaxWidth(),
                     color = Qashy.colors.over,
                 )
-            } else if (expenses == 0) {
+            } else if (expenses == 0 && subscriptions == 0) {
                 SheetButton(
                     stringResource(R.string.category_delete_confirm, category.name),
                     onClick = {
@@ -100,7 +101,12 @@ fun CategorySheet(
                     color = Qashy.colors.over,
                 )
             } else {
-                Text(stringResource(R.string.category_move), fontWeight = FontWeight.SemiBold)
+                val moving = when {
+                    subscriptions == 0 -> R.string.category_move
+                    expenses == 0 -> R.string.category_move_subscriptions
+                    else -> R.string.category_move_both
+                }
+                Text(stringResource(moving), fontWeight = FontWeight.SemiBold)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),

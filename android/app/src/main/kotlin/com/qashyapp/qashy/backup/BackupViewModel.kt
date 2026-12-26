@@ -16,12 +16,22 @@ import com.qashyapp.qashy.ui.Notice
 import com.qashyapp.qashy.ui.Notices
 import java.time.LocalDate
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class ExportKind { Backup, Spreadsheet }
 
 /** Export and restore from Settings. */
-class BackupViewModel(private val backups: Backups, private val documents: Documents) : ViewModel() {
+class BackupViewModel(
+    private val backups: Backups,
+    private val documents: Documents,
+    /** How often the app has locked. */
+    locks: Flow<Int>,
+) : ViewModel() {
     var exporting by mutableStateOf(false)
         private set
     var kind by mutableStateOf(ExportKind.Backup)
@@ -41,6 +51,7 @@ class BackupViewModel(private val backups: Backups, private val documents: Docum
     var toSave by mutableStateOf<NewFile?>(null)
         private set
     private var ready: ByteArray? = null
+    private var preparing: Job? = null
 
     /** An opened backup, waiting for a yes before it replaces everything. */
     var found by mutableStateOf<Backup?>(null)
@@ -48,6 +59,10 @@ class BackupViewModel(private val backups: Backups, private val documents: Docum
 
     val opener = BackupOpener(backups, documents, viewModelScope) { found = it }
     val notices = Notices(viewModelScope) {}
+
+    init {
+        viewModelScope.launch { locks.drop(1).collect { forget() } }
+    }
 
     val canSave: Boolean
         get() = kind == ExportKind.Spreadsheet || !protect ||
@@ -66,9 +81,24 @@ class BackupViewModel(private val backups: Backups, private val documents: Docum
         repeated.clearText()
     }
 
+    /**
+     * A backup is everything there is, so locking drops the passwords, an opened backup and a file
+     * that was being made. A file whose place is being picked stays: it was asked for.
+     */
+    private fun forget() {
+        preparing?.cancel()
+        if (toSave != null) {
+            toSave = null
+            ready = null
+        }
+        found = null
+        opener.forget()
+        closeExport()
+    }
+
     fun save() {
         if (busy || !canSave) return
-        attempt(R.string.export_failed) {
+        preparing = attempt(R.string.export_failed) {
             val date = LocalDate.now()
             val file = when {
                 kind == ExportKind.Spreadsheet -> {
@@ -107,6 +137,8 @@ class BackupViewModel(private val backups: Backups, private val documents: Docum
                 closeExport()
                 notices.show(Notice(saved))
             } catch (error: CancellationException) {
+                // Half a file is no backup.
+                withContext(NonCancellable) { documents.delete(uri) }
                 throw error
             } catch (_: Exception) {
                 documents.delete(uri)
@@ -136,13 +168,19 @@ class BackupViewModel(private val backups: Backups, private val documents: Docum
         }
     }
 
-    private fun attempt(ifNot: Int, work: suspend () -> Unit) {
+    private fun attempt(ifNot: Int, work: suspend () -> Unit): Job {
         busy = true
-        viewModelScope.launch {
+        return viewModelScope.launch {
             try {
                 work()
             } catch (error: CancellationException) {
                 throw error
+            } catch (_: BackupTooLarge) {
+                notices.show(Notice(R.string.backup_too_large))
+            } catch (_: OutOfMemoryError) {
+                // All of it is in memory at once, and a phone only has so much for one app.
+                found = null
+                notices.show(Notice(R.string.backup_too_large))
             } catch (_: Exception) {
                 found = null
                 notices.show(Notice(ifNot))

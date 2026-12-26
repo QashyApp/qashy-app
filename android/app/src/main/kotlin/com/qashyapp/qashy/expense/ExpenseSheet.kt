@@ -39,6 +39,7 @@ import com.qashyapp.qashy.category.CategoryChips
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.logo.LogoAndName
 import com.qashyapp.qashy.logo.LogoPicker
+import com.qashyapp.qashy.money.MOST_MINOR
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.money.fractionDigits
 import com.qashyapp.qashy.money.fromMinor
@@ -48,6 +49,7 @@ import com.qashyapp.qashy.ui.CurrencyPills
 import com.qashyapp.qashy.ui.CurrencySheet
 import com.qashyapp.qashy.ui.DayPicker
 import com.qashyapp.qashy.ui.Icons
+import com.qashyapp.qashy.ui.SaveFailed
 import com.qashyapp.qashy.ui.SheetBody
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetField
@@ -97,6 +99,7 @@ fun ExpenseSheet(
                 val need = when {
                     draft.originalMinor <= 0 ->
                         if (draft.expression.isEmpty()) R.string.need_amount else R.string.need_positive
+                    conversion.amount > MOST_MINOR -> R.string.too_much
                     category == null -> R.string.need_category
                     else -> null
                 }
@@ -112,6 +115,7 @@ fun ExpenseSheet(
                         category!!.name,
                     )
                 }
+                SaveFailed(draft.failures > 0)
                 SheetButton(
                     label,
                     onClick = {
@@ -234,8 +238,8 @@ private fun Amount(draft: ExpenseDraft, today: LocalDate, onDate: () -> Unit, on
 private fun CorrectionDialog(draft: ExpenseDraft, onDismiss: () -> Unit) {
     val amount = draft.conversion().amount
     val state = rememberTextFieldState(if (amount > 0) fromMinor(amount, draft.home).toPlainString() else "")
-    val figure = state.text.toString().trim().replace(',', '.').toBigDecimalOrNull()
-        ?.takeIf { it.signum() > 0 && it.precision() <= 12 }
+    val minor = typedMinor(state.text.toString(), draft.home)
+    val figure = minor?.takeIf { it in 1..MOST_MINOR }?.let { fromMinor(it, draft.home) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.correct_title, draft.home)) },
@@ -243,6 +247,12 @@ private fun CorrectionDialog(draft: ExpenseDraft, onDismiss: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.correct_detail))
                 SheetField(state, draft.home, keyboard = KeyboardType.Decimal, maxLength = 12)
+                if (minor != null && figure == null) {
+                    Text(
+                        if (minor == 0L) stringResource(R.string.correct_too_small, draft.home) else stringResource(R.string.too_much),
+                        color = Qashy.colors.over,
+                    )
+                }
             }
         },
         confirmButton = {

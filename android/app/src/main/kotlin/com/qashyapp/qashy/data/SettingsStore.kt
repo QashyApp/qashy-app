@@ -8,13 +8,18 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.qashyapp.qashy.backup.BackupSettings
+import com.qashyapp.qashy.backup.Restoring
 import com.qashyapp.qashy.lock.LockDelay
+import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 
 enum class ThemeMode { Light, Dark }
 
@@ -42,7 +47,9 @@ data class Settings(
     val homeBudget: String? = null,
     /** Whether a finished period keeps the amount it had. */
     val preserveHistory: Boolean = true,
-    /** The last day a subscription reminder went out, so that none goes out twice. */
+    /** The reminders that have gone out, by subscription, charge and day, so that none goes out twice. */
+    val reminded: Set<String> = emptySet(),
+    /** Kept by versions before 0.2.2, for all reminders of one day at once. */
     val remindedDay: Long? = null,
     /** Under a password lock: whether a copy outside it lets reminders go on. */
     val lockedReminders: Boolean = true,
@@ -54,6 +61,8 @@ data class Settings(
     val backgroundSync: Boolean = false,
     /** Whether this phone stays ready to sync, under a notification that says so. */
     val instantSync: Boolean = false,
+    /** Set when a restore of the whole phone left its sync group behind, until it joins one again. */
+    val pairAgain: Boolean = false,
 ) {
     fun widgetLook(id: Int): WidgetLook = widgetLooks[id] ?: when (budgetLook) {
         BudgetLook.Ring -> WidgetLook.Ring
@@ -83,6 +92,8 @@ private val LOCKED_REMINDERS = booleanPreferencesKey("locked_reminders")
 private val LOCKED_WIDGETS = booleanPreferencesKey("locked_widgets")
 private val BACKGROUND_SYNC = booleanPreferencesKey("background_sync")
 private val INSTANT_SYNC = booleanPreferencesKey("instant_sync")
+private val REMINDED = stringSetPreferencesKey("reminded")
+private val PAIR_AGAIN = booleanPreferencesKey("pair_again")
 private const val WIDGET_LOOK = "widget_look_"
 
 private fun widgetLook(id: Int) = stringPreferencesKey("$WIDGET_LOOK$id")
@@ -91,9 +102,35 @@ private fun widgetLook(id: Int) = stringPreferencesKey("$WIDGET_LOOK$id")
 class SettingsStore(context: Context) {
     private val store = context.settingsDataStore
 
-    val settings: Flow<Settings> = store.data
-        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+    /** An empty file that says setup has finished here, should the settings themselves be lost. */
+    private val marker = File(context.filesDir, "setup")
+
+    /** A restore on its way into the settings, which show it already. */
+    private val restoring = MutableStateFlow<Restoring?>(null)
+
+    private val read = store.data
+        .retryWhen { cause, attempt ->
+            if (cause !is IOException) return@retryWhen false
+            // The file may be busy for a moment. One that stays unreadable counts as lost, and is tried again.
+            if (attempt == 3L) emit(emptyPreferences())
+            delay(100L shl attempt.coerceAtMost(6).toInt())
+            true
+        }
         .map { it.toSettings() }
+
+    val settings: Flow<Settings> = combine(read, restoring) { read, from -> if (from == null) read else read.with(from) }
+
+    val wasSetUp: Boolean get() = marker.exists()
+
+    fun noteSetUp() {
+        if (marker.exists()) return
+        marker.parentFile?.mkdirs()
+        marker.createNewFile()
+    }
+
+    fun forgetSetUp() {
+        marker.delete()
+    }
 
     suspend fun finishSetup(currency: String, biometricLock: Boolean, lockedReminders: Boolean, lockedWidgets: Boolean) {
         store.edit {
@@ -103,11 +140,21 @@ class SettingsStore(context: Context) {
             it[LOCKED_WIDGETS] = lockedWidgets
             it[SETUP_DONE] = true
         }
+        noteSetUp()
     }
 
-    /** For a database that is there although the settings are not: setup must not run over it. */
-    suspend fun markSetupDone() {
-        store.edit { it[SETUP_DONE] = true }
+    /** New settings for records whose own were lost. Ones that turn out to be there are left alone. */
+    suspend fun recover(currency: String, biometricLock: Boolean) {
+        store.edit {
+            if (it[SETUP_DONE] == true) return@edit
+            it[CURRENCY] = currency
+            it[BIOMETRIC_LOCK] = biometricLock
+            // Off until chosen again: each keeps a copy outside the password.
+            it[LOCKED_REMINDERS] = false
+            it[LOCKED_WIDGETS] = false
+            it[SETUP_DONE] = true
+        }
+        noteSetUp()
     }
 
     suspend fun setBiometricLock(on: Boolean) {
@@ -134,22 +181,47 @@ class SettingsStore(context: Context) {
         store.edit { it[INSTANT_SYNC] = on }
     }
 
-    /** The settings a backup brought, all at once. */
-    suspend fun restore(backup: BackupSettings) {
+    /**
+     * The settings a backup brought, all at once. They show from the start, as the records they
+     * belong to are in already, and keep showing if writing them fails.
+     */
+    suspend fun restore(from: Restoring) {
+        restoring.value = from
         store.edit {
+            val backup = from.settings
             it[CURRENCY] = backup.currency
             it[THEME] = backup.theme.name
             it[ACCENT] = backup.accent.name
             it[BUDGET_LOOK] = backup.budgetLook.name
             if (backup.homeBudget == null) it.remove(HOME_BUDGET) else it[HOME_BUDGET] = backup.homeBudget
             it[PRESERVE_HISTORY] = backup.preserveHistory
+            from.lock?.let { lock ->
+                it[BIOMETRIC_LOCK] = lock.biometricLock
+                it[LOCKED_REMINDERS] = lock.lockedReminders
+                it[LOCKED_WIDGETS] = lock.lockedWidgets
+                it[SETUP_DONE] = true
+            }
         }
+        if (from.lock != null) noteSetUp()
+        restoring.value = null
     }
 
-    /** Back to a fresh install. */
+    /** Back to a fresh install. [forgetSetUp] follows once the records are gone. */
     suspend fun clear() {
+        restoring.value = null
         store.edit { it.clear() }
     }
+
+    private fun Settings.with(from: Restoring) = copy(
+        setupDone = setupDone || from.lock != null,
+        currency = from.settings.currency,
+        theme = from.settings.theme,
+        accent = from.settings.accent,
+        budgetLook = from.settings.budgetLook,
+        homeBudget = from.settings.homeBudget,
+        preserveHistory = from.settings.preserveHistory,
+        biometricLock = from.lock?.biometricLock ?: biometricLock,
+    )
 
     suspend fun setTheme(theme: ThemeMode) {
         store.edit { it[THEME] = theme.name }
@@ -176,8 +248,12 @@ class SettingsStore(context: Context) {
         store.edit { it[PRESERVE_HISTORY] = on }
     }
 
-    suspend fun setRemindedDay(day: Long) {
-        store.edit { it[REMINDED_DAY] = day }
+    suspend fun setReminded(keys: Set<String>) {
+        store.edit { it[REMINDED] = keys }
+    }
+
+    suspend fun setPairAgain(on: Boolean) {
+        store.edit { it[PAIR_AGAIN] = on }
     }
 
     suspend fun setLockedReminders(on: Boolean) {
@@ -211,11 +287,13 @@ class SettingsStore(context: Context) {
             budgetLook = enumOr(this[BUDGET_LOOK], defaults.budgetLook),
             homeBudget = this[HOME_BUDGET],
             preserveHistory = this[PRESERVE_HISTORY] ?: defaults.preserveHistory,
+            reminded = this[REMINDED].orEmpty(),
             remindedDay = this[REMINDED_DAY],
             lockedReminders = this[LOCKED_REMINDERS] ?: defaults.lockedReminders,
             lockedWidgets = this[LOCKED_WIDGETS] ?: defaults.lockedWidgets,
             backgroundSync = this[BACKGROUND_SYNC] ?: defaults.backgroundSync,
             instantSync = this[INSTANT_SYNC] ?: defaults.instantSync,
+            pairAgain = this[PAIR_AGAIN] ?: defaults.pairAgain,
             widgetLooks = asMap().entries.mapNotNull { (key, value) ->
                 val id = key.name.removePrefix(WIDGET_LOOK).takeIf { it != key.name }?.toIntOrNull()
                 val look = WidgetLook.entries.firstOrNull { it.name == value }

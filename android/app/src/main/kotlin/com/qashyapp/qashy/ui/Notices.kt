@@ -35,7 +35,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.theme.Qashy
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -66,14 +68,34 @@ class Notices(private val scope: CoroutineScope, private val onClosed: suspend (
         val undo = current?.undo ?: return
         clear()
         scope.launch {
-            undo()
-            onClosed()
+            try {
+                undo()
+                onClosed()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                show(Notice(R.string.failed))
+            }
         }
     }
 
     fun clear() {
         job?.cancel()
         current = null
+    }
+}
+
+/**
+ * Runs a change to the records. A write that fails is said rather than taking the app down, unless
+ * the records have been locked away in the meantime.
+ */
+fun CoroutineScope.write(ledger: Ledger, notices: Notices, change: suspend CoroutineScope.() -> Unit) = launch {
+    try {
+        change()
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        if (ledger.isOpen) notices.show(Notice(R.string.failed))
     }
 }
 

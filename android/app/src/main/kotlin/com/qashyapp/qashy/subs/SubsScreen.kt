@@ -154,28 +154,35 @@ fun SubsScreen(model: SubsViewModel, categories: CategoriesViewModel, rates: Rat
 
     model.draft?.let { draft ->
         var making by rememberSaveable { mutableStateOf(false) }
-        SubSheet(
-            draft,
-            all,
-            model.today,
-            rates,
-            model.home,
-            when {
-                !passwordOn -> LockedReminders.Open
-                lockedReminders -> LockedReminders.Kept
-                else -> LockedReminders.Off
-            },
-            onNewCategory = { making = true },
-            onSave = { model.save(draft) },
-            onDismiss = model::close,
-        )
+        // A sheet that comes back after a failed save is a new one, ready to be tapped.
+        key(draft.failures) {
+            SubSheet(
+                draft,
+                all,
+                model.today,
+                rates,
+                model.home,
+                when {
+                    !passwordOn -> LockedReminders.Open
+                    lockedReminders -> LockedReminders.Kept
+                    else -> LockedReminders.Off
+                },
+                onNewCategory = { making = true },
+                onSave = { model.save(draft) },
+                onDismiss = model::close,
+            )
+        }
         if (making) {
             CategorySheet(
                 category = null,
                 others = all,
                 expenses = 0,
                 onSave = { name, logo, picture ->
-                    draft.category = categories.save(null, name, logo, picture)
+                    val before = draft.category
+                    draft.category = categories.save(null, name, logo, picture) {
+                        draft.category = before
+                        draft.failures++
+                    }
                     making = false
                 },
                 onDelete = {},

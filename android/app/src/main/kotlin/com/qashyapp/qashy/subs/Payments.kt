@@ -2,6 +2,7 @@ package com.qashyapp.qashy.subs
 
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.db.Subscription
+import com.qashyapp.qashy.money.MOST_MINOR
 import com.qashyapp.qashy.money.convert
 import com.qashyapp.qashy.rates.Rates
 import java.time.LocalDate
@@ -14,13 +15,15 @@ import java.time.LocalDate
 suspend fun Subscription.payment(today: LocalDate, rates: Rates, home: String): Expense {
     val day = minOf(due, today)
     val found = rates.kept(currency, home, day)
+    val amount = found?.let { convert(priceMinor, currency, home, it.rate) } ?: 0
+    check(amount <= MOST_MINOR) { "More than an expense can hold" }
     val now = System.currentTimeMillis()
     return Expense(
         id = "paid:$id:${due.toEpochDay()}",
         categoryId = categoryId,
         name = name,
         logo = logo,
-        amountMinor = found?.let { convert(priceMinor, currency, home, it.rate) } ?: 0,
+        amountMinor = amount,
         currency = currency,
         originalMinor = priceMinor,
         rate = found?.rate?.toPlainString()?.takeIf { currency != home },

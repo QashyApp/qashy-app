@@ -69,6 +69,7 @@ fun SyncSection(
     background: Boolean,
     instant: Boolean,
     locked: Boolean,
+    pairAgain: Boolean,
 ) {
     Text(
         stringResource(R.string.sync_group),
@@ -77,7 +78,7 @@ fun SyncSection(
         modifier = Modifier.padding(start = 4.dp, top = 22.dp, bottom = 8.dp).semantics { heading() },
     )
     if (Build.VERSION.SDK_INT >= SYNC_ANDROID && sync != null) {
-        Group(sync, backup, background, instant, locked)
+        Group(sync, backup, background, instant, locked, pairAgain)
     } else {
         Card { Line(stringResource(R.string.sync_start), stringResource(R.string.sync_needs_android)) }
     }
@@ -85,7 +86,14 @@ fun SyncSection(
 
 @RequiresApi(SYNC_ANDROID)
 @Composable
-private fun Group(sync: SyncViewModel, backup: BackupViewModel, background: Boolean, instant: Boolean, locked: Boolean) {
+private fun Group(
+    sync: SyncViewModel,
+    backup: BackupViewModel,
+    background: Boolean,
+    instant: Boolean,
+    locked: Boolean,
+    pairAgain: Boolean,
+) {
     val all by sync.devices.collectAsStateWithLifecycle(null)
     val devices = all ?: return
     val nearby = rememberNearby(sync::permitted) { backup.notices.show(Notice(R.string.sync_permission)) }
@@ -103,7 +111,8 @@ private fun Group(sync: SyncViewModel, backup: BackupViewModel, background: Bool
 
     Card {
         if (devices.isEmpty()) {
-            Line(stringResource(R.string.sync_start), stringResource(R.string.sync_start_detail), add) { Forward() }
+            val detail = if (pairAgain) R.string.sync_pair_again else R.string.sync_start_detail
+            Line(stringResource(R.string.sync_start), stringResource(detail), add) { Forward() }
         } else {
             devices.forEach { device ->
                 Line(device.name, ago(device.syncedAt, clock), { shown = device.id }, Icons.device) { Forward() }

@@ -12,6 +12,7 @@ import com.qashyapp.qashy.db.DatabaseFile
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.db.Rate
 import com.qashyapp.qashy.db.Subscription
+import com.qashyapp.qashy.logo.PickedImage
 import com.qashyapp.qashy.subs.ReminderCopy
 import java.io.File
 import kotlinx.coroutines.flow.first
@@ -90,9 +91,8 @@ class EncryptionTest {
     @Test
     fun expensesAndPicturesSurviveTurningThePasswordOnAndOff() = runBlocking {
         val ledger = newLedger()
-        ledger.addImage(PICTURE_ID, picture)
         val expense = expense(ledger)
-        ledger.save(expense)
+        ledger.save(expense, PickedImage("image:$PICTURE_ID", picture))
 
         locker.setPassword("correct horse")
         locker.lock()
@@ -217,9 +217,8 @@ class EncryptionTest {
     @Test
     fun whatIsDeletedOrReplacedInTheAppLeavesTheFile() = runBlocking {
         val ledger = newLedger()
-        ledger.addImage(PICTURE_ID, picture)
         val expense = expense(ledger)
-        ledger.save(expense)
+        ledger.save(expense, PickedImage("image:$PICTURE_ID", picture))
         val rates = locker.database().rates()
         rates.save(Rate("USD", "ILS", expense.day, "3.7", settled = true))
         rates.save(Rate("USD", "ILS", expense.day + 1, "3.8", settled = true))

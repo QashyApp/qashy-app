@@ -30,7 +30,22 @@ The key is 32 bytes of Argon2id (version 1.3) over the password and the salt. Th
 | `settings` | An object |
 | `categories`, `expenses`, `budgets`, `subscriptions`, `images` | Arrays of objects |
 
-A reader takes all of a file or none of it: a missing key, a value of the wrong type or a reference to a category that isn't there rejects the whole file.
+A reader takes all of a file or none of it: a missing or repeated key, a value of the wrong type or outside its limits, or an expense or subscription whose category isn't there rejects the whole file. Two kinds of dangling reference are let go of: an expense's `subscriptionId` that names no subscription reads as `""`, and a budget drops a category that isn't there.
+
+The limits, far past any real use:
+
+| What | Limit |
+| --- | --- |
+| The file | 64 MiB |
+| An amount | 1,000,000,000,000,000 of the smallest unit |
+| A day | 1900-01-01 to 2200-12-31 |
+| A rate | Above zero, at most 40 digits, with an exponent no further out than 10^20 up or 10^-40 down |
+| `every` | 1 to 1,200 |
+| `settled` | 0 to 100,000 |
+| `remindDays` | 0 to 365 |
+| `repeatDays` | 1 to 365 |
+| A `custom` budget | `lastDay` from `firstDay` to 36,599 days after it |
+| An image | 2 MiB |
 
 Throughout:
 

@@ -121,7 +121,7 @@ fun SettingsScreen(
             HistoryCard(settings.preserveHistory, budgets)
             LinkRow(stringResource(R.string.categories), all?.size?.toString().orEmpty(), onCategories)
             SecuritySection(settings, security, biometrics)
-            SyncSection(sync, backup, settings.backgroundSync, settings.instantSync, passwordOn)
+            SyncSection(sync, backup, settings.backgroundSync, settings.instantSync, passwordOn, settings.pairAgain)
             DataSection(backup)
             LinkRow(stringResource(R.string.credits), "", { credits = true })
         }

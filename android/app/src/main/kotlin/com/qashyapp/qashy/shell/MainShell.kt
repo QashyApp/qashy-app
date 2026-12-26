@@ -122,7 +122,7 @@ fun MainShell(
         BudgetViewModel(container.ledger, container.settings, container.locker.opened.map { it != null }, settings.currency)
     }
     val categories = viewModel { CategoriesViewModel(container.ledger) }
-    val backup = viewModel { BackupViewModel(container.backups, container.documents) }
+    val backup = viewModel { BackupViewModel(container.backups, container.documents, container.gate.locks) }
     val sync = if (Build.VERSION.SDK_INT >= SYNC_ANDROID) {
         viewModel {
             SyncViewModel(container.sync, container.ledger, container.settings, container.locker.opened.map { it != null })

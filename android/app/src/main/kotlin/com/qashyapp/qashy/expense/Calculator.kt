@@ -14,6 +14,9 @@ object Calculator {
     private const val MAX_LENGTH = 24
     private const val MAX_WHOLE_DIGITS = 7
 
+    /** What an expression may come to. Percentages of percentages would otherwise run off. */
+    private val MOST = BigDecimal(999_999_999)
+
     fun total(expression: String, decimals: Int): BigDecimal {
         var sum = BigDecimal.ZERO
         var sign = '+'
@@ -45,6 +48,12 @@ object Calculator {
 
     /** The expression after a key, unchanged when the key makes no sense there. */
     fun press(expression: String, key: Char, decimals: Int): String {
+        val next = typed(expression, key, decimals)
+        // Deleting always works, so that nothing typed before this limit can get stuck.
+        return if (key != DELETE && total(next, decimals).abs() > MOST) expression else next
+    }
+
+    private fun typed(expression: String, key: Char, decimals: Int): String {
         val term = expression.takeLastWhile { it != '+' && it != '-' }
         val percent = term.endsWith('%')
         val endsWithSign = expression.endsWith('+') || expression.endsWith('-')

@@ -1,6 +1,7 @@
 package com.qashyapp.qashy.rates
 
 import com.qashyapp.qashy.data.Ledger
+import com.qashyapp.qashy.money.MOST_MINOR
 import com.qashyapp.qashy.money.convert
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -22,17 +23,9 @@ private suspend fun Rates.fill(ledger: Ledger, home: String) {
         val found = rate(expense.currency, home, LocalDate.ofEpochDay(expense.day)) ?: return@forEach
         val amount = convert(expense.originalMinor, expense.currency, home, found.rate)
         val rate = found.rate.toPlainString()
-        if (amount == expense.amountMinor && rate == expense.rate && !found.settled) return@forEach
-        // Read again: the fetch may have taken a while, and the expense may have changed.
+        if (amount > MOST_MINOR || (amount == expense.amountMinor && rate == expense.rate && !found.settled)) return@forEach
         if (!ledger.isOpen) return
-        val current = ledger.expense(expense.id)?.takeIf { it == expense } ?: return@forEach
-        ledger.save(
-            current.copy(
-                amountMinor = amount,
-                rate = rate,
-                ratePending = !found.settled,
-                updatedAt = System.currentTimeMillis(),
-            ),
-        )
+        // The fetch may have taken a while: an expense edited, deleted or locked away since is left alone.
+        ledger.fillRate(expense, amount, rate, pending = !found.settled)
     }
 }

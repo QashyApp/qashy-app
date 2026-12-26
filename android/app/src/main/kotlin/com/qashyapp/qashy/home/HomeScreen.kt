@@ -174,22 +174,29 @@ fun HomeScreen(
 
     model.draft?.let { draft ->
         var making by rememberSaveable { mutableStateOf(false) }
-        ExpenseSheet(
-            draft,
-            all,
-            today,
-            rates,
-            onNewCategory = { making = true },
-            onSave = { model.save(draft, it) },
-            onDismiss = model::close,
-        )
+        // A sheet that comes back after a failed save is a new one, ready to be tapped.
+        key(draft.failures) {
+            ExpenseSheet(
+                draft,
+                all,
+                today,
+                rates,
+                onNewCategory = { making = true },
+                onSave = { model.save(draft, it) },
+                onDismiss = model::close,
+            )
+        }
         if (making) {
             CategorySheet(
                 category = null,
                 others = all,
                 expenses = 0,
                 onSave = { name, logo, picture ->
-                    draft.category = categories.save(null, name, logo, picture)
+                    val before = draft.category
+                    draft.category = categories.save(null, name, logo, picture) {
+                        draft.category = before
+                        draft.failures++
+                    }
                     making = false
                 },
                 onDelete = {},

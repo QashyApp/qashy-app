@@ -26,6 +26,8 @@ sealed interface Drawing {
     class Own(val image: ImageBitmap) : Drawing
 }
 
+private const val MOST_SIDE = 1024
+
 /**
  * Turns a logo id into something to draw: "icon:…" for a category icon, "logo:…" for the bundled
  * library and "image:…" for the user's own pictures.
@@ -84,6 +86,13 @@ class Art(val library: LogoLibrary, private val ownImage: suspend (String) -> By
         path.asAndroidPath().transform(Matrix().apply { setValues(floatArrayOf(a, c, e, b, d, f, 0f, 0f, 1f)) })
     }
 
-    private fun decode(bytes: ByteArray): ImageBitmap? =
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+    /** Null when it is no picture. A huge one, as a made-up backup could hold, is read smaller. */
+    private fun decode(bytes: ByteArray): ImageBitmap? {
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
+        var sample = 1
+        while (maxOf(size.outWidth, size.outHeight) / sample > MOST_SIDE) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
+    }
 }

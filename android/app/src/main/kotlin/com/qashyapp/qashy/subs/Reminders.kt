@@ -1,13 +1,11 @@
 package com.qashyapp.qashy.subs
 
-import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import com.qashyapp.qashy.MainActivity
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.Ledger
@@ -49,18 +47,32 @@ class Reminders(
     /** Books the next reminder, or takes the alarm down when there is none to come. */
     suspend fun schedule() = turn.withLock { book(reminding()) }
 
-    /** Shows what is to be said today, then books the next. */
+    /** Shows what is to be said today and hasn't been, then books the next. */
     suspend fun fire() = turn.withLock {
         val subscriptions = reminding()
         val day = today()
-        if ((settings.settings.first().remindedDay ?: Long.MIN_VALUE) < day.toEpochDay()) {
-            val now = subscriptions.filter { day in it.reminderDays() }
-            if (now.isNotEmpty()) {
-                now.forEach { show(it, day) }
-                settings.setRemindedDay(day.toEpochDay())
-            }
-        }
+        val said = said(subscriptions, day)
+        val shown = subscriptions.filter { day in it.reminderDays() && key(it, day) !in said && show(it, day) }
+        if (shown.isNotEmpty()) settings.setReminded(said + shown.map { key(it, day) })
         book(subscriptions)
+    }
+
+    /**
+     * What names one reminder: the day it goes out, and the charge it is about. The charge is only
+     * hashed, as settings are not under the password.
+     */
+    private fun key(subscription: Subscription, day: LocalDate) =
+        "${day.toEpochDay()}:${"${subscription.id}:${subscription.due.toEpochDay()}".hashCode()}"
+
+    /** The reminders that have gone out on [day]. Older ones are of no more use. */
+    private suspend fun said(subscriptions: List<Subscription>, day: LocalDate): Set<String> {
+        val current = settings.settings.first()
+        val said = current.reminded.filterTo(HashSet()) { it.substringBefore(':') == day.toEpochDay().toString() }
+        // Versions before 0.2.2 noted only the day, for everything said on it.
+        if (current.remindedDay == day.toEpochDay()) {
+            subscriptions.filter { day in it.reminderDays() }.forEach { said += key(it, day) }
+        }
+        return said
     }
 
     /**
@@ -105,9 +117,11 @@ class Reminders(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val day = today()
-        val reminded = settings.settings.first().remindedDay
-        val from = if (reminded != null && reminded >= day.toEpochDay()) day.plusDays(1) else day
-        val next = subscriptions.nextReminder(from)
+        // Today's still go out while one is unsaid and can be shown: else an alarm would ring for
+        // nothing, over and over.
+        val said = said(subscriptions, day)
+        val unsaid = canShow() && subscriptions.any { day in it.reminderDays() && key(it, day) !in said }
+        val next = subscriptions.nextReminder(if (unsaid) day else day.plusDays(1))
         if (next == null) {
             alarms.cancel(operation)
         } else {
@@ -117,8 +131,13 @@ class Reminders(
         }
     }
 
-    private suspend fun show(subscription: Subscription, day: LocalDate) {
-        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+    /** False while notifications are off, for Qashy or for reminders. */
+    private fun canShow() = notifications.areNotificationsEnabled() &&
+        notifications.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+
+    /** False when it could not be shown, so that it is not counted as said. */
+    private fun show(subscription: Subscription, day: LocalDate): Boolean {
+        if (!canShow()) return false
         notifications.createNotificationChannel(
             NotificationChannel(CHANNEL, context.getString(R.string.reminders), NotificationManager.IMPORTANCE_DEFAULT),
         )
@@ -147,5 +166,6 @@ class Reminders(
                 .setVisibility(android.app.Notification.VISIBILITY_PRIVATE)
                 .build(),
         )
+        return true
     }
 }

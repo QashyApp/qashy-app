@@ -85,6 +85,33 @@ class RemindersTest {
         assertFalse(copy.exists())
     }
 
+    @Test
+    fun aReminderAlreadyOutDoesNotHoldBackAnother() = runBlocking {
+        settings.finishSetup("ILS", biometricLock = false, lockedReminders = true, lockedWidgets = false)
+        ledger.open(listOf("Food" to "icon:restaurant"))
+        val food = ledger.categories.first().single().id
+        val today = LocalDate.now().toEpochDay()
+        fun sub(name: String) =
+            Subscription(name, food, name, null, "ILS", 5_000, "month", 1, today, 0, false, 3, null, 1, 1)
+        ledger.saveSubscription(sub("First"))
+        reminders.fire()
+        assertEquals(listOf("First"), shown())
+        clear()
+
+        // Added later the same day, after the first has gone out.
+        ledger.saveSubscription(sub("Second"))
+        reminders.fire()
+        assertEquals(listOf("Second"), shown())
+        clear()
+        reminders.fire()
+        assertEquals(emptyList<String>(), shown(wait = false))
+    }
+
+    private suspend fun clear() {
+        notifications.cancelAll()
+        while (notifications.activeNotifications.isNotEmpty()) delay(100)
+    }
+
     /** The titles of what is showing. Posting takes a moment, more on a slow phone. */
     private suspend fun shown(wait: Boolean = true): List<String> {
         var tries = if (wait) 300 else 10

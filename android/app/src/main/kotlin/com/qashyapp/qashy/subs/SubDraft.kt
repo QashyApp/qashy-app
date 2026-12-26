@@ -32,6 +32,9 @@ class SubDraft(val editing: Subscription?, home: String, today: LocalDate) {
     /** A picture picked for [logo] that isn't saved yet. */
     var picture: PickedImage? = null
 
+    /** How often saving has failed: the sheet comes back anew each time, and says so. */
+    var failures by mutableIntStateOf(0)
+
     var cycle by mutableStateOf(editing?.cycle ?: Cycle.Month)
     var every by mutableIntStateOf(editing?.takeIf { it.cycle == Cycle.Custom }?.every ?: 2)
     var unit by mutableStateOf(editing?.takeIf { it.cycle == Cycle.Custom }?.unit ?: MONTH)
@@ -74,11 +77,10 @@ class SubDraft(val editing: Subscription?, home: String, today: LocalDate) {
     }
 
     /** The subscription to save, or null while an answer is missing. */
-    suspend fun build(ledger: Ledger): Subscription? {
+    fun build(): Subscription? {
         val categoryId = category ?: return null
         val price = priceMinor
         if (price <= 0 || !named) return null
-        picture?.takeIf { it.id == logo }?.let { ledger.addImage(it.key, it.bytes) }
         // Its charges keep being counted from where they were unless the dates were touched.
         val same = editing?.takeIf { it.unit == chosenUnit && it.every == chosenEvery && it.due == next }
         val now = System.currentTimeMillis()

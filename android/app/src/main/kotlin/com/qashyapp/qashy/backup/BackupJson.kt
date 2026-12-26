@@ -10,12 +10,16 @@ import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.db.Image
 import com.qashyapp.qashy.db.Subscription
+import com.qashyapp.qashy.money.MOST_MINOR
+import java.io.ByteArrayOutputStream
+import java.io.OutputStream
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.Base64
 import java.util.Currency
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 
 /*
  * The backup as JSON, the same for any platform. spec/backup-format.md describes it, and a change
@@ -25,17 +29,40 @@ import org.json.JSONObject
 private const val FORMAT = "qashy-backup"
 private const val VERSION = 1
 
-fun Backup.toJson(): String = JSONObject()
-    .put("format", FORMAT)
-    .put("version", VERSION)
-    .put("createdAt", createdAt)
-    .put("settings", settings.toJson())
-    .put("categories", categories.toJson { it.toJson() })
-    .put("expenses", expenses.toJson { it.toJson() })
-    .put("budgets", budgets.toJson { it.toJson() })
-    .put("subscriptions", subscriptions.toJson { it.toJson() })
-    .put("images", images.toJson { JSONObject().put("id", it.id).put("data", Base64.getEncoder().encodeToString(it.bytes)) })
-    .toString()
+// The most a value may be. Far past any real use, and small enough that the sums and dates worked
+// out from them neither overflow nor run for ever.
+private const val MOST_EVERY = 1200
+private const val MOST_SETTLED = 100_000
+private const val MOST_REMIND_DAYS = 365
+private const val MOST_PERIOD_DAYS = 36_600
+private const val MOST_IMAGE_BYTES = 2 * 1024 * 1024
+private val DAYS = LocalDate.of(1900, 1, 1).toEpochDay()..LocalDate.of(2200, 12, 31).toEpochDay()
+
+fun Backup.toJson(): String = ByteArrayOutputStream().also { writeJson(it) }.toString("UTF-8")
+
+/** The same as [toJson], straight into [out] in UTF-8, one record at a time. */
+fun Backup.writeJson(out: OutputStream) {
+    val writer = out.writer()
+    fun <T> array(name: String, list: List<T>, one: (T) -> JSONObject) {
+        writer.write(",\"$name\":[")
+        list.forEachIndexed { index, item ->
+            if (index > 0) writer.write(",")
+            writer.write(one(item).toString())
+        }
+        writer.write("]")
+    }
+    val head = JSONObject().put("format", FORMAT).put("version", VERSION).put("createdAt", createdAt)
+        .put("settings", settings.toJson()).toString()
+    // The head without its closing brace, for the arrays to go in.
+    writer.write(head.dropLast(1))
+    array("categories", categories) { it.toJson() }
+    array("expenses", expenses) { it.toJson() }
+    array("budgets", budgets) { it.toJson() }
+    array("subscriptions", subscriptions) { it.toJson() }
+    array("images", images) { JSONObject().put("id", it.id).put("data", Base64.getEncoder().encodeToString(it.bytes)) }
+    writer.write("}")
+    writer.flush()
+}
 
 private fun <T> List<T>.toJson(one: (T) -> Any) = JSONArray().also { array -> forEach { array.put(one(it)) } }
 
@@ -105,27 +132,82 @@ internal fun Subscription.toJson() = JSONObject()
 
 /** Reads a whole backup or none of it: anything missing or out of place is [BadBackup]. */
 fun backupFromJson(text: String): Backup = try {
-    val root = JSONObject(text)
+    val readCategories = mutableListOf<Category>()
+    val readExpenses = mutableListOf<Expense>()
+    val readBudgets = mutableListOf<Plan>()
+    val readSubscriptions = mutableListOf<Subscription>()
+    val readImages = mutableListOf<Image>()
+    val root = walk(
+        text,
+        mapOf(
+            "categories" to { it -> readCategories += category(it) },
+            "expenses" to { it -> readExpenses += expense(it) },
+            "budgets" to { it -> readBudgets += plan(it) },
+            "subscriptions" to { it -> readSubscriptions += subscription(it) },
+            "images" to { it -> readImages += image(it) },
+        ),
+    )
     check(root.text("format") == FORMAT)
-    val version = root.int("version")
-    if (version > VERSION) throw NewerBackup()
-    check(version == VERSION)
+    check(root.int("version") == VERSION)
 
-    val categories = root.list("categories") { category(it) }.unique { it.id }
+    val categories = readCategories.unique { it.id }
     val known = categories.mapTo(HashSet()) { it.id }
+    val subscriptions = readSubscriptions.unique { it.id }.onEach { check(it.categoryId in known) }
+    val paying = subscriptions.mapTo(HashSet()) { it.id }
     Backup(
         createdAt = root.long("createdAt"),
         settings = settings(root.getJSONObject("settings")),
         categories = categories,
-        expenses = root.list("expenses") { expense(it) }.unique { it.id }.onEach { check(it.categoryId in known) },
-        budgets = root.list("budgets") { plan(it) }.unique { it.budget.id },
-        subscriptions = root.list("subscriptions") { subscription(it) }.unique { it.id }.onEach { check(it.categoryId in known) },
-        images = root.list("images") { Image(it.text("id"), Base64.getDecoder().decode(it.text("data"))) }.unique { it.id },
+        expenses = readExpenses.unique { it.id }.onEach { check(it.categoryId in known) }
+            // A link to a subscription that isn't there is one to a deleted one.
+            .map { if (it.subscriptionId.isNullOrEmpty() || it.subscriptionId in paying) it else it.copy(subscriptionId = "") },
+        // A budget stops counting a category that is gone, as when one is deleted.
+        budgets = readBudgets.unique { it.budget.id }
+            .map { it.copy(categories = it.categories.filterTo(HashSet()) { id -> id in known }) },
+        subscriptions = subscriptions,
+        images = readImages.unique { it.id },
     )
 } catch (newer: NewerBackup) {
     throw newer
 } catch (error: Exception) {
     throw BadBackup(error)
+}
+
+/**
+ * The file's top object, with the entries of each array in [arrays] handed over one at a time and
+ * let go, so that a large file is never held as one tree. Those arrays must all be there.
+ */
+private fun walk(text: String, arrays: Map<String, (JSONObject) -> Unit>): JSONObject {
+    val tokens = JSONTokener(text)
+    val root = JSONObject()
+    val seen = mutableSetOf<String>()
+    fun more(end: Char): Boolean = tokens.nextClean().let { mark ->
+        check(mark == ',' || mark == end)
+        mark == ','
+    }
+    /** False for a list with nothing in it. */
+    fun begins(end: Char): Boolean = (tokens.nextClean() != end).also { if (it) tokens.back() }
+
+    check(tokens.nextClean() == '{')
+    if (begins('}')) {
+        do {
+            val key = tokens.nextValue() as String
+            check(tokens.nextClean() == ':' && seen.add(key))
+            val each = arrays[key]
+            if (each == null) {
+                root.put(key, tokens.nextValue())
+                // Said at once: a newer file's records need not read at all.
+                if (key == "version" && root.int(key) > VERSION) throw NewerBackup()
+            } else {
+                check(tokens.nextClean() == '[')
+                if (begins(']')) {
+                    do each(tokens.nextValue() as JSONObject) while (more(']'))
+                }
+            }
+        } while (more('}'))
+    }
+    check(seen.containsAll(arrays.keys))
+    return root
 }
 
 private fun <T> JSONObject.list(key: String, one: (JSONObject) -> T): List<T> =
@@ -148,9 +230,17 @@ private fun JSONObject.long(key: String): Long = when (val value = get(key)) {
 private fun JSONObject.int(key: String): Int = Math.toIntExact(long(key))
 
 /** An amount of money, which is never below zero. */
-private fun JSONObject.amount(key: String): Long = long(key).also { check(it >= 0) }
+private fun JSONObject.amount(key: String): Long = long(key).also { check(it in 0..MOST_MINOR) }
 
-private fun JSONObject.day(key: String): Long = LocalDate.parse(text(key)).toEpochDay()
+private fun JSONObject.day(key: String): Long = LocalDate.parse(text(key)).toEpochDay().also { check(it in DAYS) }
+
+private fun JSONObject.count(key: String, range: IntRange): Int = int(key).also { check(it in range) }
+
+private fun JSONObject.rate(key: String): String = text(key).also {
+    val rate = BigDecimal(it)
+    // A number with a huge exponent would take all the memory there is to write out.
+    check(rate.signum() > 0 && rate.precision() <= 40 && rate.scale() in -20..40)
+}
 
 private fun <T> JSONObject.maybe(key: String, read: JSONObject.(String) -> T): T? = if (isNull(key)) null else read(key)
 
@@ -185,7 +275,7 @@ internal fun expense(json: JSONObject) = Expense(
     amountMinor = json.amount("amountMinor"),
     currency = json.currency("currency"),
     originalMinor = json.amount("originalMinor"),
-    rate = json.maybe("rate") { key -> text(key).also { BigDecimal(it) } },
+    rate = json.maybe("rate") { rate(it) },
     ratePending = json.flag("ratePending"),
     day = json.day("day"),
     createdAt = json.long("createdAt"),
@@ -207,7 +297,7 @@ internal fun plan(json: JSONObject): Plan {
         createdAt = json.long("createdAt"),
         updatedAt = json.long("updatedAt"),
     )
-    if (budget.period == "custom") check(budget.firstDay!! <= budget.lastDay!!)
+    if (budget.period == "custom") check(budget.lastDay!! - budget.firstDay!! in 0..<MOST_PERIOD_DAYS)
     val categories = json.getJSONArray("categories").let { array -> List(array.length()) { array.get(it) as String } }
     val limits = json.list("pastAmounts") { BudgetLimit(id, it.day("until"), it.amount("amountMinor")) }
     check(limits.distinctBy { it.until }.size == limits.size)
@@ -222,12 +312,38 @@ internal fun subscription(json: JSONObject) = Subscription(
     currency = json.currency("currency"),
     priceMinor = json.amount("priceMinor"),
     unit = json.text("unit").also { check(it == "week" || it == "month") },
-    every = json.int("every").also { check(it >= 1) },
+    every = json.count("every", 1..MOST_EVERY),
     anchorDay = json.day("anchorDay"),
-    settled = json.int("settled").also { check(it >= 0) },
+    settled = json.count("settled", 0..MOST_SETTLED),
     paused = json.flag("paused"),
-    remindDays = json.maybe("remindDays") { key -> int(key).also { check(it >= 0) } },
-    repeatDays = json.maybe("repeatDays") { key -> int(key).also { check(it >= 1) } },
+    remindDays = json.maybe("remindDays") { count(it, 0..MOST_REMIND_DAYS) },
+    repeatDays = json.maybe("repeatDays") { count(it, 1..MOST_REMIND_DAYS) },
     createdAt = json.long("createdAt"),
     updatedAt = json.long("updatedAt"),
 )
+
+private fun image(json: JSONObject): Image {
+    val bytes = Base64.getDecoder().decode(json.text("data"))
+    check(bytes.size <= MOST_IMAGE_BYTES)
+    return Image(json.text("id"), bytes)
+}
+
+/** A restore's settings as the database keeps them until they are written. */
+internal fun Restoring.toJson(): String = JSONObject()
+    .put("settings", settings.toJson())
+    .putOpt(
+        "lock",
+        lock?.let {
+            JSONObject().put("biometric", it.biometricLock).put("reminders", it.lockedReminders).put("widgets", it.lockedWidgets)
+        },
+    )
+    .toString()
+
+internal fun restoringFromJson(text: String): Restoring {
+    val root = JSONObject(text)
+    val lock = root.optJSONObject("lock")
+    return Restoring(
+        settings(root.getJSONObject("settings")),
+        lock?.let { LockChoices(it.flag("biometric"), it.flag("reminders"), it.flag("widgets")) },
+    )
+}

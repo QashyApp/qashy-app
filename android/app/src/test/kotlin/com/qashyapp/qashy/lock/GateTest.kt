@@ -22,7 +22,7 @@ class GateTest {
     }
 
     private fun awayFor(seconds: Long) {
-        gate.leave()
+        gate.leave(LockDelay.OneMinute)
         time += seconds * 1000
         gate.comeBack(locked)
     }
@@ -54,7 +54,7 @@ class GateTest {
     fun leavingWithAPromptOpenStillLocks() {
         unlocked()
         gate.promptOpened()
-        gate.leave()
+        gate.leave(LockDelay.OneMinute)
         gate.promptClosed(passed = false)
         time += 60_000
         gate.comeBack(locked)
@@ -81,10 +81,63 @@ class GateTest {
         assertFalse(gate.locked!!)
 
         gate.promptOpened()
-        gate.leave()
+        gate.leave(LockDelay.OneMinute)
         time += 90_000
         gate.promptClosed(passed = true)
         gate.comeBack(locked)
         assertFalse(gate.locked!!)
+    }
+
+    @Test
+    fun underAPasswordTheRecordsShutWhenTheTimeRunsOutWithoutAnyoneComingBack() {
+        password = true
+        unlocked()
+        gate.leave(LockDelay.OneMinute)
+        time += 59_000
+        gate.expire()
+        assertEquals(0, closed)
+
+        time += 1_000
+        gate.expire()
+        assertEquals(1, closed)
+        assertTrue(gate.locked!!)
+        gate.comeBack(locked)
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun lockingRightAwayShutsAPasswordsRecordsOnLeaving() {
+        password = true
+        unlocked()
+        gate.leave(LockDelay.Now)
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun withoutAPasswordTheRecordsStayOpenForSync() {
+        unlocked()
+        gate.leave(LockDelay.Now)
+        time += 120_000
+        gate.expire()
+        assertEquals(0, closed)
+    }
+
+    @Test
+    fun theRecordsStayOpenWhileThePhonesPromptIsUp() {
+        password = true
+        unlocked()
+        gate.promptOpened()
+        gate.leave(LockDelay.OneMinute)
+        time += 90_000
+        gate.expire()
+        assertEquals(0, closed)
+    }
+
+    @Test
+    fun recordsWhoseSettingsAreLostAreNotShownWithoutACheck() {
+        Gate({ false }, {}, CoroutineScope(Dispatchers.Unconfined), { time }, unsure = { true }).apply {
+            start(Settings())
+            assertEquals(true, this.locked)
+        }
     }
 }

@@ -45,11 +45,19 @@ private val LOOK = 4.seconds
  * do none of it while a password keeps the records shut.
  */
 @RequiresApi(SYNC_ANDROID)
-class SyncHub(private val context: Context, private val locker: Locker, private val ledger: Ledger) {
+class SyncHub(
+    private val context: Context,
+    private val locker: Locker,
+    private val ledger: Ledger,
+    /** Shuts records whose lock time has run out, before anything is sent or taken in. */
+    private val lockIfDue: suspend () -> Unit,
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val identity = Identity()
     private val nearby by lazy { Nearby(context) }
-    private val channel by lazy { SecureChannel(identity.keyManager(), SSLParameters::postQuantum) }
+
+    /** Made for each use: erasing deletes the key, and the next pairing makes a new one. */
+    private fun channel() = SecureChannel(identity.keyManager(), SSLParameters::postQuantum)
 
     /** One call at a time: two would only send the same things twice. */
     private val calls = Mutex()
@@ -102,7 +110,7 @@ class SyncHub(private val context: Context, private val locker: Locker, private 
         return PairingFlow(
             store,
             nearby,
-            channel,
+            channel(),
             me = { Member(store.phone(), name, identity.publicKey().encoded, locker.passwordOn.value) },
             ownKey = identity::publicKey,
             settings = settings,
@@ -121,7 +129,7 @@ class SyncHub(private val context: Context, private val locker: Locker, private 
             inReach.forEach { seen ->
                 quietly {
                     // Only the phone taken out answers to this key. The rest turn the call down.
-                    channel.connect(seen.address) { it.encoded.contentEquals(member.key) }
+                    channel().connect(seen.address) { it.encoded.contentEquals(member.key) }
                         .use { dismiss(it.inputStream, it.outputStream) }
                 }
             }
@@ -182,8 +190,9 @@ class SyncHub(private val context: Context, private val locker: Locker, private 
     }
 
     private suspend fun answer(store: SyncStore, caller: Socket) = quietly {
+        lockIfDue()
         val members = store.members()
-        channel.answer(caller) { key -> members.any { it.key.contentEquals(key.encoded) } }.use { socket ->
+        channel().answer(caller) { key -> members.any { it.key.contentEquals(key.encoded) } }.use { socket ->
             val peer = members.first { it.key.contentEquals(socket.peerKey.encoded) }.id
             store.exchange(socket.inputStream, socket.outputStream, peer, calling = false)
         }
@@ -193,8 +202,9 @@ class SyncHub(private val context: Context, private val locker: Locker, private 
 
     private suspend fun call(store: SyncStore, phone: Found): Boolean = calls.withLock {
         quietly {
+            lockIfDue()
             val members = store.members()
-            channel.connect(phone.address) { key -> members.any { it.key.contentEquals(key.encoded) } }.use { socket ->
+            channel().connect(phone.address) { key -> members.any { it.key.contentEquals(key.encoded) } }.use { socket ->
                 val peer = members.first { it.key.contentEquals(socket.peerKey.encoded) }.id
                 store.exchange(socket.inputStream, socket.outputStream, peer, calling = true)
             }

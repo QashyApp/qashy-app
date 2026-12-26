@@ -28,6 +28,9 @@ class RatesTest {
 
         /** Never asked for by [Rates]; the ledger's clean-up does that. */
         override suspend fun deleteUnused() = Unit
+
+        /** Only for records whose settings were lost. */
+        override suspend fun lastHome(): String? = null
     }
 
     private val kept = Kept()
@@ -116,5 +119,24 @@ class RatesTest {
         assertNull(
             Frankfurter.parse("""[{"date":"2026-12-18","base":"EUR","quote":"ILS","rate":-1}]""", "EUR", "ILS"),
         )
+    }
+
+    @Test
+    fun aRatePublishedLateIsStillAskedFor() {
+        // Three days behind, as when the source is late.
+        publishedUpTo = today.minusDays(3)
+        assertEquals(false, rate(today.minusDays(1))!!.settled)
+        publishedUpTo = today
+        assertEquals(true, rate(today.minusDays(1))!!.settled)
+        assertEquals(2, asked)
+    }
+
+    @Test
+    fun aWeekendJustPastIsSettledOnlyWithFridaysRate() {
+        val sunday = LocalDate.of(2026, 12, 13)
+        publishedUpTo = LocalDate.of(2026, 12, 10)
+        assertEquals(false, rate(sunday)!!.settled)
+        publishedUpTo = LocalDate.of(2026, 12, 11)
+        assertEquals(true, rate(sunday)!!.settled)
     }
 }

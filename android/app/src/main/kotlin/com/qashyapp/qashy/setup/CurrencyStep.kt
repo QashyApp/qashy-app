@@ -46,31 +46,36 @@ private val featured = listOf(
 
 @Composable
 internal fun CurrencyStep(setup: SetupViewModel, onNext: () -> Unit) {
-    var browsing by rememberSaveable { mutableStateOf(false) }
-
     SetupPage(
         title = stringResource(R.string.currency_title),
         detail = stringResource(R.string.currency_detail),
         actions = { PrimaryButton(stringResource(R.string.next), onNext) },
     ) {
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // A currency picked from the full list sits above the usual four.
-            val chosen = setup.currency
-            if (featured.none { it.first == chosen }) {
-                CurrencyCard(chosen, currencyName(chosen), selected = true, onClick = {})
-            }
-            featured.forEach { (code, name) ->
-                CurrencyCard(code, stringResource(name), selected = chosen == code, onClick = { setup.currency = code })
-            }
-        }
-        QuietButton(stringResource(R.string.currency_more), onClick = { browsing = true })
+        CurrencyChoice(setup.currency) { setup.currency = it }
     }
+}
+
+/** The four usual currencies, and every other one behind a button. */
+@Composable
+internal fun CurrencyChoice(chosen: String, onChoose: (String) -> Unit) {
+    var browsing by rememberSaveable { mutableStateOf(false) }
+
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // A currency picked from the full list sits above the usual four.
+        if (featured.none { it.first == chosen }) {
+            CurrencyCard(chosen, currencyName(chosen), selected = true, onClick = {})
+        }
+        featured.forEach { (code, name) ->
+            CurrencyCard(code, stringResource(name), selected = chosen == code, onClick = { onChoose(code) })
+        }
+    }
+    QuietButton(stringResource(R.string.currency_more), onClick = { browsing = true })
 
     if (browsing) {
         CurrencySheet(
-            selected = setup.currency,
+            selected = chosen,
             onSelect = {
-                setup.currency = it
+                onChoose(it)
                 browsing = false
             },
             onDismiss = { browsing = false },

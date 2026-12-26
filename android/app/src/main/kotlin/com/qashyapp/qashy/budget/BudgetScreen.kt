@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -117,21 +118,29 @@ fun BudgetEditor(model: BudgetViewModel, categories: CategoriesViewModel) {
     val draft = model.draft ?: return
     val all by categories.categories.collectAsStateWithLifecycle(emptyList())
     var making by rememberSaveable { mutableStateOf(false) }
-    BudgetSheet(
-        draft,
-        all,
-        model.today,
-        onNewCategory = { making = true },
-        onSave = { model.save(draft) },
-        onDismiss = model::close,
-    )
+    // A sheet that comes back after a failed save is a new one, ready to be tapped.
+    key(draft.failures) {
+        BudgetSheet(
+            draft,
+            all,
+            model.today,
+            onNewCategory = { making = true },
+            onSave = { model.save(draft) },
+            onDismiss = model::close,
+        )
+    }
     if (making) {
         CategorySheet(
             category = null,
             others = all,
             expenses = 0,
             onSave = { name, logo, picture ->
-                draft.toggle(categories.save(null, name, logo, picture))
+                draft.toggle(
+                    categories.save(null, name, logo, picture) { id ->
+                        draft.categories -= id
+                        draft.failures++
+                    },
+                )
                 making = false
             },
             onDelete = {},

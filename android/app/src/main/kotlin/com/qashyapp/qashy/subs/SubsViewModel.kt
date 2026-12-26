@@ -9,17 +9,23 @@ import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Subscription
+import com.qashyapp.qashy.logo.PickedImage
+import com.qashyapp.qashy.money.addCapped
 import com.qashyapp.qashy.money.convert
+import com.qashyapp.qashy.money.timesCapped
+import com.qashyapp.qashy.rates.Found
 import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.rates.fillPending
 import com.qashyapp.qashy.ui.Notice
 import com.qashyapp.qashy.ui.Notices
+import com.qashyapp.qashy.ui.write
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.roundToLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -27,6 +33,9 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
+
+/** How long before a rate that was not today's own is asked for again. */
+private const val ASK_AGAIN_MILLIS = 15 * 60_000L
 
 /** How many months the comparison shows, this one included. */
 private const val MONTHS = 6
@@ -67,6 +76,12 @@ class SubsViewModel(
     var draft by mutableStateOf<SubDraft?>(null)
         private set
 
+    /** Counts returns to the tab, after which missing rates are worth asking for again. */
+    private val returns = MutableStateFlow(0)
+
+    /** When each currency's rate was last asked for, so that changes on screen don't ask again. */
+    private val asked = mutableMapOf<Pair<String, LocalDate>, Long>()
+
     val notices = Notices(viewModelScope) { ledger.clean() }
 
     /** Those with a payment or a skip on its way, so that a second tap can't count twice. */
@@ -84,32 +99,44 @@ class SubsViewModel(
 
     fun resume() {
         today = LocalDate.now()
+        returns.value++
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun state(today: LocalDate): Flow<SubsState> =
-        combine(ledger.subscriptions, ledger.subscriptionTotals, ledger.categories, ::Triple)
-            .transformLatest { (subscriptions, totals, categories) ->
-                // What is on the phone shows at once, and rates never asked for follow.
-                val kept = subscriptions.map { SubItem(it, inHome(it, today, ask = false)) }
-                emit(summarize(kept, totals.associate { LocalDate.ofEpochDay(it.day) to it.total }, categories, today))
-                if (kept.any { it.home == null }) {
-                    val asked = subscriptions.map { SubItem(it, inHome(it, today, ask = true)) }
-                    emit(summarize(asked, totals.associate { LocalDate.ofEpochDay(it.day) to it.total }, categories, today))
-                }
-            }
+        combine(ledger.subscriptions, ledger.subscriptionTotals, ledger.categories, returns) { subs, totals, categories, _ ->
+            Triple(subs, totals, categories)
+        }.transformLatest { (subscriptions, totals, categories) ->
+            val byDay = totals.associate { LocalDate.ofEpochDay(it.day) to it.total }
+            val currencies = subscriptions.map { it.currency }.distinct()
+            fun summary(found: Map<String, Found?>) = summarize(
+                subscriptions.map { sub ->
+                    SubItem(sub, found[sub.currency]?.let { convert(sub.priceMinor, sub.currency, home, it.rate) })
+                },
+                byDay,
+                categories,
+                today,
+            )
 
-    private suspend fun inHome(sub: Subscription, today: LocalDate, ask: Boolean): Long? {
-        val found = try {
-            if (ask) rates.rate(sub.currency, home, today) else rates.kept(sub.currency, home, today)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            // Locking closes the database, perhaps while a rate was on its way.
-            if (ledger.isOpen) throw error
-            null
+            // What is on the phone shows at once. Rates that are missing or not today's own follow.
+            val kept = currencies.associateWith { rate(it, today, ask = false) }
+            emit(summary(kept))
+            val now = System.currentTimeMillis()
+            val stale = currencies.filter {
+                kept[it]?.settled != true && now - (asked[it to today] ?: 0) >= ASK_AGAIN_MILLIS
+            }
+            if (stale.isEmpty()) return@transformLatest
+            emit(summary(kept + stale.associateWith { rate(it, today, ask = true).also { _ -> asked[it to today] = now } }))
         }
-        return found?.let { convert(sub.priceMinor, sub.currency, home, it.rate) }
+
+    private suspend fun rate(currency: String, day: LocalDate, ask: Boolean): Found? = try {
+        if (ask) rates.rate(currency, home, day) else rates.kept(currency, home, day)
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        // Locking closes the database, perhaps while a rate was on its way.
+        if (ledger.isOpen) throw error
+        null
     }
 
     private fun summarize(
@@ -123,7 +150,9 @@ class SubsViewModel(
         val month = YearMonth.from(today)
         val byMonth = totals.entries.groupBy { YearMonth.from(it.key) }.mapValues { (_, days) -> days.sumOf { it.value } }
         val paid = byMonth[month] ?: 0
-        val toPay = active.sumOf { (it.home ?: 0) * it.sub.chargesThrough(month.atEndOfMonth()) }
+        val toPay = active.fold(0L) { sum, item ->
+            addCapped(sum, timesCapped(item.home ?: 0, item.sub.chargesThrough(month.atEndOfMonth())))
+        }
         val months = (MONTHS - 1 downTo 1).map { back ->
             val past = month.minusMonths(back.toLong())
             past to (byMonth[past] ?: 0)
@@ -149,28 +178,32 @@ class SubsViewModel(
         if (this.draft !== draft) return
         this.draft = null
         viewModelScope.launch {
-            val sub = draft.build(ledger) ?: return@launch
-            ledger.saveSubscription(sub)
-            reminders.dismiss(sub.id)
-            // What an edit replaced is gone for good.
-            ledger.clean()
+            try {
+                val sub = draft.build() ?: return@launch
+                ledger.saveSubscription(sub, draft.picture?.takeIf { it.id == sub.logo })
+                reminders.dismiss(sub.id)
+                // What an edit replaced is gone for good.
+                ledger.clean()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // The sheet comes back with everything in it. A lock that closed the records clears it.
+                if (ledger.isOpen && this@SubsViewModel.draft == null) {
+                    this@SubsViewModel.draft = draft.apply { failures++ }
+                }
+            }
         }
     }
 
     fun delete(sub: Subscription, title: String) {
-        viewModelScope.launch {
+        viewModelScope.write(ledger, notices) {
             // Its picture too: a clean-up before Undo would take that from under it.
             val picture = sub.logo?.takeIf { it.startsWith("image:") }?.substringAfter(':')
-            val bytes = picture?.let { ledger.image(it) }
+            val kept = picture?.let { id -> ledger.image(id)?.let { PickedImage("image:$id", it) } }
             // Gone from the database at once; only this screen keeps it, for as long as Undo shows.
             val payments = ledger.deleteSubscription(sub.id)
             reminders.dismiss(sub.id)
-            notices.show(
-                Notice(R.string.deleted, title, undo = {
-                    if (picture != null && bytes != null) ledger.addImage(picture, bytes)
-                    ledger.restoreSubscription(sub, payments)
-                }),
-            )
+            notices.show(Notice(R.string.deleted, title, undo = { ledger.restoreSubscription(sub, payments, kept) }))
         }
     }
 
@@ -190,7 +223,11 @@ class SubsViewModel(
     fun pay(sub: Subscription, title: String, into: Notices = notices) {
         change(sub) {
             val expense = sub.payment(LocalDate.now(), rates, home)
-            ledger.pay(expense, sub.advanced())
+            if (!ledger.pay(expense, sub.advanced())) {
+                // Paid before, as after moving the dates back: Undo must leave that expense be.
+                into.show(Notice(R.string.paid_before_notice, title, undo = { ledger.saveSubscription(sub) }))
+                return@change
+            }
             into.show(
                 Notice(R.string.paid_notice, title, undo = {
                     ledger.unpay(expense.id, sub)
@@ -217,7 +254,7 @@ class SubsViewModel(
     /** One change to a subscription at a time, after which a reminder that is showing goes. */
     private fun change(sub: Subscription, work: suspend () -> Unit) {
         if (!busy.add(sub.id)) return
-        viewModelScope.launch {
+        viewModelScope.write(ledger, notices) {
             try {
                 work()
                 reminders.dismiss(sub.id)

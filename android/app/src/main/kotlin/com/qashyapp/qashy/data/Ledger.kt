@@ -15,6 +15,7 @@ import com.qashyapp.qashy.db.Member
 import com.qashyapp.qashy.db.Peer
 import com.qashyapp.qashy.db.Shared
 import com.qashyapp.qashy.db.Subscription
+import com.qashyapp.qashy.logo.PickedImage
 import com.qashyapp.qashy.lock.Locker
 import java.util.UUID
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,6 +28,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 /** The names of the settings a sync group holds in common. */
 const val SHARED_CURRENCY = "currency"
 const val SHARED_HISTORY = "preserveHistory"
+
+/** The number of the last restore: nothing made before it belongs to the group's records. */
+const val SHARED_RESTORED = "restored"
 
 /** Reading and changing what the user has logged. */
 class Ledger(private val locker: Locker) {
@@ -95,11 +99,29 @@ class Ledger(private val locker: Locker) {
 
     suspend fun pendingExpenses(): List<Expense> = locker.database().expenses().pending()
 
-    suspend fun save(expense: Expense) = locker.database().expenses().save(expense)
+    suspend fun save(expense: Expense, picture: PickedImage? = null) =
+        keeping(picture) { expenses().save(expense) }
+
+    /** Fills in the rate of [old] if it is still just as it was. It never adds or brings back one. */
+    suspend fun fillRate(old: Expense, amountMinor: Long, rate: String, pending: Boolean) {
+        locker.database().expenses().fillRate(
+            old.id,
+            amountMinor,
+            rate,
+            pending,
+            now = System.currentTimeMillis(),
+            was = old.amountMinor,
+            wasRate = old.rate,
+            currency = old.currency,
+            originalMinor = old.originalMinor,
+            day = old.day,
+        )
+    }
 
     suspend fun delete(id: String) = locker.database().expenses().delete(id)
 
-    suspend fun saveCategory(category: Category) = locker.database().categories().save(category)
+    suspend fun saveCategory(category: Category, picture: PickedImage? = null) =
+        keeping(picture) { categories().save(category) }
 
     suspend fun nextPosition(): Int = locker.database().categories().lastPosition() + 1
 
@@ -136,8 +158,10 @@ class Ledger(private val locker: Locker) {
 
     suspend fun allSubscriptions(): List<Subscription> = locker.database().subscriptions().all()
 
-    suspend fun saveSubscription(subscription: Subscription) = locker.database().subscriptions().save(subscription)
+    suspend fun saveSubscription(subscription: Subscription, picture: PickedImage? = null) =
+        keeping(picture) { subscriptions().save(subscription) }
 
+    /** True when the charge made a new expense: false when it had one already, which is left alone. */
     suspend fun pay(expense: Expense, next: Subscription) = locker.database().subscriptions().pay(expense, next)
 
     suspend fun unpay(expenseId: String, previous: Subscription) =
@@ -151,12 +175,23 @@ class Ledger(private val locker: Locker) {
         return payments
     }
 
-    suspend fun restoreSubscription(subscription: Subscription, payments: List<String>) =
-        locker.database().subscriptions().restore(subscription, payments)
+    suspend fun restoreSubscription(subscription: Subscription, payments: List<String>, picture: PickedImage? = null) =
+        keeping(picture) { subscriptions().restore(subscription, payments) }
 
     suspend fun image(id: String): ByteArray? = locker.database().images().find(id)?.bytes
 
-    suspend fun addImage(id: String, bytes: ByteArray) = locker.database().images().insert(Image(id, bytes))
+    /**
+     * Saves a record with the picture of its own, if it has a new one: both or neither, and no
+     * clean-up can come between and find the picture unused.
+     */
+    private suspend fun keeping(picture: PickedImage?, save: suspend QashyDatabase.() -> Unit) {
+        val database = locker.database()
+        if (picture == null) return database.save()
+        database.withWriteTransaction {
+            database.images().insert(Image(picture.key, picture.bytes))
+            database.save()
+        }
+    }
 
     /**
      * Makes deletes and changes final: drops pictures and rates nothing uses any more, and empties
@@ -164,8 +199,7 @@ class Ledger(private val locker: Locker) {
      * rows with zeros.
      * A locked database is left alone: it gets this the next time it opens.
      *
-     * [pictures] is false after a sync, which drops the ones it replaces itself: a picture just
-     * picked, whose record is not saved yet, would look unused.
+     * [pictures] is false after a sync, which drops the ones it replaces itself.
      */
     suspend fun clean(pictures: Boolean = true) {
         val database = locker.opened.value ?: return
