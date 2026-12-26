@@ -194,6 +194,9 @@ interface CategoryDao {
     @Query("SELECT * FROM category ORDER BY position, createdAt")
     fun watch(): Flow<List<Category>>
 
+    @Query("SELECT * FROM category")
+    suspend fun all(): List<Category>
+
     @Query("SELECT name FROM category WHERE id = :id")
     suspend fun name(id: String): String?
 
@@ -243,6 +246,9 @@ interface ExpenseDao {
     /** What every budget is worked out from. */
     @Query("SELECT day, categoryId, SUM(amountMinor) AS total FROM expense GROUP BY day, categoryId")
     fun watchTotals(): Flow<List<DayTotal>>
+
+    @Query("SELECT day, categoryId, SUM(amountMinor) AS total FROM expense GROUP BY day, categoryId")
+    suspend fun totals(): List<DayTotal>
 
     /** What was paid towards subscriptions each day. */
     @Query("SELECT day, SUM(amountMinor) AS total FROM expense WHERE subscriptionId IS NOT NULL GROUP BY day")

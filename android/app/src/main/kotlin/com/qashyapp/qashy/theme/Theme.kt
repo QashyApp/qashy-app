@@ -50,7 +50,7 @@ private val Accent.onColor: Color
         Accent.Orchid -> Color(0xFF2C0A3D)
     }
 
-private fun colorsFor(theme: ThemeMode, accent: Accent): QashyColors = when (theme) {
+internal fun colorsFor(theme: ThemeMode, accent: Accent): QashyColors = when (theme) {
     ThemeMode.Dark -> QashyColors(
         background = Color(0xFF0B2130),
         card = Color(0xFF133144),

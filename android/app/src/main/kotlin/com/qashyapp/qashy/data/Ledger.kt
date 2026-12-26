@@ -97,6 +97,17 @@ class Ledger(private val locker: Locker) {
 
     suspend fun categoryName(id: String): String = locker.database().categories().name(id).orEmpty()
 
+    suspend fun allPlans(): List<Plan> {
+        val dao = locker.database().budgets()
+        return dao.all().map { budget ->
+            Plan(budget, dao.categoriesOf(budget.id).map { it.categoryId }.toSet(), dao.limitsOf(budget.id))
+        }
+    }
+
+    suspend fun allTotals(): List<DayTotal> = locker.database().expenses().totals()
+
+    suspend fun allCategories(): List<Category> = locker.database().categories().all()
+
     suspend fun allSubscriptions(): List<Subscription> = locker.database().subscriptions().all()
 
     suspend fun saveSubscription(subscription: Subscription) = locker.database().subscriptions().save(subscription)
