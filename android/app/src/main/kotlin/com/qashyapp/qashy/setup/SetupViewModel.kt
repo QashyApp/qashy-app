@@ -37,6 +37,7 @@ class SetupViewModel(
     var biometricLock by mutableStateOf(false)
     var biometricUnlock by mutableStateOf(false)
     var lockedReminders by mutableStateOf(true)
+    var lockedWidgets by mutableStateOf(false)
     val password = TextFieldState()
     val repeated = TextFieldState()
 
@@ -97,6 +98,7 @@ class SetupViewModel(
             currency,
             biometricLock = lock == LockChoice.Standard && biometricLock && biometrics.hasScreenLock,
             lockedReminders = lockedReminders,
+            lockedWidgets = lockedWidgets,
         )
     }
 }

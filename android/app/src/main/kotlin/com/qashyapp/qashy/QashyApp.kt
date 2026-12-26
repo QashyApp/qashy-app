@@ -14,9 +14,11 @@ import com.qashyapp.qashy.logo.LogoLibrary
 import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.subs.ReminderCopy
 import com.qashyapp.qashy.subs.Reminders
+import com.qashyapp.qashy.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -35,6 +37,7 @@ class AppContainer(context: Context) {
     val art = Art(LogoLibrary { context.assets.open("logos.bin") }, ledger::image)
     val rates = Rates({ locker.database().rates() })
     val reminders = Reminders(context, ledger, settings, ReminderCopy(context), { locker.passwordOn.value })
+    val widgets = Widgets(context, ledger, settings, rates, art, { locker.passwordOn.value })
 
     init {
         scope.launch { locker.opened.collect { if (it == null) art.forgetOwn() } }
@@ -48,6 +51,19 @@ class AppContainer(context: Context) {
                 ledger.categories,
             ).conflate().collect { reminders.schedule() }
         }
+        // Widgets follow what they show in the same way.
+        scope.launch {
+            merge(
+                locker.passwordOn,
+                settings.settings.map {
+                    listOf(it.setupDone, it.currency, it.theme, it.accent, it.homeBudget, it.budgetLook, it.lockedWidgets, it.widgetLooks)
+                }.distinctUntilChanged(),
+                ledger.budgets,
+                ledger.totals,
+                ledger.subscriptions,
+                ledger.categories,
+            ).conflate().collect { widgets.refresh() }
+        }
     }
 
     /** For work that must finish though no screen is there, as when Android wakes a receiver. */
@@ -57,6 +73,9 @@ class AppContainer(context: Context) {
 
     /** Set when setup ends on "Add your first expense", and read once by Home. */
     var addFirstExpense = false
+
+    /** What a widget's tap asked for, until the app has shown it. */
+    val request = MutableStateFlow<AppRequest?>(null)
 }
 
 class QashyApp : Application() {

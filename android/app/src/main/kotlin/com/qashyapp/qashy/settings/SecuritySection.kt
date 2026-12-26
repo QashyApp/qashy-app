@@ -92,11 +92,20 @@ fun SecuritySection(settings: Settings, security: SecurityViewModel, biometrics:
                 checked = settings.lockedReminders,
                 onChange = security::setLockedReminders,
             )
+            SwitchRow(
+                title = stringResource(R.string.locked_widgets),
+                detail = stringResource(R.string.locked_widgets_detail),
+                checked = settings.lockedWidgets,
+                onChange = security::setLockedWidgets,
+            )
             Warning(
                 stringResource(if (settings.lockedReminders) R.string.kept_outside else R.string.no_locked_reminders),
                 Modifier.padding(bottom = 12.dp),
                 if (settings.lockedReminders) Icons.warning else Icons.bellOff,
             )
+            AnimatedVisibility(settings.lockedWidgets) {
+                Warning(stringResource(R.string.widgets_show_locked), Modifier.padding(bottom = 12.dp))
+            }
         } else {
             SwitchRow(
                 title = stringResource(R.string.biometric_lock),

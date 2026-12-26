@@ -1,72 +1,27 @@
 package com.qashyapp.qashy.subs
 
 import android.content.Context
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
-import android.util.AtomicFile
-import com.qashyapp.qashy.data.write
+import com.qashyapp.qashy.data.SealedFile
 import com.qashyapp.qashy.db.Subscription
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.io.File
-import java.security.KeyStore
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
-
-private const val PROVIDER = "AndroidKeyStore"
-private const val TRANSFORMATION = "AES/GCM/NoPadding"
-private const val IV_BYTES = 12
 
 /**
  * What reminders need while a password keeps the database closed: the name, price and dates of each
- * subscription that has one, and nothing else. It is encrypted with a key that stays in the phone's
- * security hardware, so a copy of the file is useless, and it is left out of backups. Every write
- * makes a new key, which leaves nothing that could read what an earlier copy held.
+ * subscription that has one, and nothing else.
  */
-class ReminderCopy(context: Context, private val alias: String = "qashy-reminders") {
-    private val file = AtomicFile(File(context.noBackupFilesDir, "reminders"))
-    private val keys by lazy { KeyStore.getInstance(PROVIDER).apply { load(null) } }
+class ReminderCopy(context: Context, alias: String = "qashy-reminders") {
+    private val file = SealedFile(context, "reminders", alias)
 
-    fun write(subscriptions: List<Subscription>) {
-        if (subscriptions.isEmpty()) return erase()
-        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, newKey()) }
-        val sealed = cipher.doFinal(encode(subscriptions))
-        file.write {
-            it.write(cipher.iv)
-            it.write(sealed)
-        }
-    }
+    fun write(subscriptions: List<Subscription>) =
+        if (subscriptions.isEmpty()) file.erase() else file.write(encode(subscriptions))
 
     /** Empty when there is no copy, or none that can still be read. */
-    fun read(): List<Subscription> = runCatching {
-        val bytes = file.readFully()
-        val key = keys.getKey(alias, null) as SecretKey
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes, 0, IV_BYTES))
-        decode(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES))
-    }.getOrDefault(emptyList())
+    fun read(): List<Subscription> = file.read()?.let { runCatching { decode(it) }.getOrNull() }.orEmpty()
 
-    fun erase() {
-        file.delete()
-        keys.deleteEntry(alias)
-    }
-
-    /** Usable while the phone is locked, as a reminder may come due then. */
-    private fun newKey(): SecretKey {
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, PROVIDER)
-        generator.init(
-            KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build(),
-        )
-        return generator.generateKey()
-    }
+    fun erase() = file.erase()
 }
 
 /** What of a subscription a reminder is made from, under the [title] it is shown by. */

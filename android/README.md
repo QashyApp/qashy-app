@@ -2,7 +2,7 @@
 
 ## Where it stands
 
-The app shell, first setup, the database and the lock, expenses, categories, Home, budgets, and subscriptions with reminders. Still to come, in this order: widgets, then export, then sync.
+The app shell, first setup, the database and the lock, expenses, categories, Home, budgets, subscriptions with reminders, and widgets. Still to come, in this order: export, then sync.
 
 ## Build
 
@@ -18,7 +18,7 @@ The version name comes from [`../VERSION`](../VERSION). To sign with the release
 
 ```bash
 ./gradlew :app:testDebugUnitTest   # on the computer
-./gradlew :app:phoneDebugAndroidTest   # encryption and database upgrades, on a virtual phone that Gradle sets up
+./gradlew :app:phoneDebugAndroidTest   # encryption, database upgrades, reminders and widgets, on a virtual phone that Gradle sets up
 ```
 
 GitHub runs only the first. Run the second before opening a pull request that touches the database, the lock or their libraries. It works best with hardware virtualization (KVM).
@@ -42,7 +42,7 @@ The key file holds three keys, all under the same password:
 
 ## Code
 
-In `app/src/main/kotlin/com/qashyapp/qashy/`: `data` (settings and what the user logged), `db` (the database), `lock` (keys and the lock screen), `money`, `rates`, `logo`, `theme`, `ui` (shared pieces), `shell` (tabs), and a folder per feature (`setup`, `home`, `expense`, `category`, `budget`, `subs`, `settings`).
+In `app/src/main/kotlin/com/qashyapp/qashy/`: `data` (settings and what the user logged), `db` (the database), `lock` (keys and the lock screen), `money`, `rates`, `logo`, `widget`, `theme`, `ui` (shared pieces), `shell` (tabs), and a folder per feature (`setup`, `home`, `expense`, `category`, `budget`, `subs`, `settings`).
 
 The logo library is one file, `app/src/main/assets/logos.bin`, committed to the repository. `node android/tools/pack-logos.mjs`, run from the repository root, rebuilds it from pinned packages.
 
@@ -68,4 +68,7 @@ The logo library is one file, `app/src/main/assets/logos.bin`, committed to the 
 - Pictures the user adds are stored in the database, so they are encrypted and deleted with it.
 - Reminders use Android's `AlarmManager`: one alarm at a time, for about 9:00, booked again after a restart, an update or a clock change. No library and nothing running in between.
 - While a password keeps the database closed, reminders are made from a separate copy, encrypted with AES-256-GCM under an Android Keystore key and kept where backups don't look. Each write makes a new key.
+- Widgets use Android's own `RemoteViews`, with no library. The home screen can't load the app's fonts, so each widget is drawn as one picture, with a touch area over its add button and a description for screen readers.
+- While a password keeps the database closed, widgets are drawn from a copy of their own, protected like the reminders' one. It is written only while "Widgets while locked" is on.
+- One inexact alarm redraws widgets after midnight. It doesn't wake the phone.
 - Fonts are bundled with the app. Their licences are in `app/src/main/assets/licenses/`.
