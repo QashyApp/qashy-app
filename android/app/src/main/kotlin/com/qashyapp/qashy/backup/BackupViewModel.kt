@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -30,6 +31,10 @@ class BackupViewModel(private val backups: Backups, private val documents: Docum
 
     /** The file is being made, or a backup is being put back. */
     var busy by mutableStateOf(false)
+        private set
+
+    /** How many backups have been saved, for whoever asked for one to see it happen. */
+    var saves by mutableIntStateOf(0)
         private set
 
     /** Set once the file is ready, for the screen to open the picker with. */
@@ -97,6 +102,7 @@ class BackupViewModel(private val backups: Backups, private val documents: Docum
         viewModelScope.launch {
             try {
                 documents.write(uri, checkNotNull(bytes))
+                if (kind == ExportKind.Backup) saves++
                 val saved = if (kind == ExportKind.Spreadsheet) R.string.spreadsheet_saved else R.string.backup_saved
                 closeExport()
                 notices.show(Notice(saved))
@@ -110,6 +116,8 @@ class BackupViewModel(private val backups: Backups, private val documents: Docum
     }
 
     suspend fun onPhone(): Counts = backups.onPhone()
+
+    suspend fun others(): List<String> = backups.others()
 
     fun keep() {
         found = null

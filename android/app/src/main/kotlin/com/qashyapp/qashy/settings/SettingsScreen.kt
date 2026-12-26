@@ -51,6 +51,8 @@ import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.lock.Biometrics
+import com.qashyapp.qashy.sync.SyncSection
+import com.qashyapp.qashy.sync.SyncViewModel
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.color
 import com.qashyapp.qashy.ui.Icons
@@ -69,6 +71,8 @@ fun SettingsScreen(
     categories: CategoriesViewModel,
     budgets: BudgetViewModel,
     backup: BackupViewModel,
+    sync: SyncViewModel?,
+    passwordOn: Boolean,
     onCategories: () -> Unit,
 ) {
     val all by categories.categories.collectAsStateWithLifecycle(null)
@@ -116,6 +120,7 @@ fun SettingsScreen(
             HistoryCard(settings.preserveHistory, budgets)
             LinkRow(stringResource(R.string.categories), all?.size?.toString().orEmpty(), onCategories)
             SecuritySection(settings, security, biometrics)
+            SyncSection(sync, backup, settings.backgroundSync, settings.instantSync, passwordOn)
             DataSection(backup)
             LinkRow(stringResource(R.string.credits), "", { credits = true })
         }

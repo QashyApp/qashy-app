@@ -19,7 +19,7 @@ import org.json.JSONObject
 
 /*
  * The backup as JSON, the same for any platform. spec/backup-format.md describes it, and a change
- * here is a change there.
+ * here is a change there. Sync sends single records in the same shapes.
  */
 
 private const val FORMAT = "qashy-backup"
@@ -49,7 +49,7 @@ private fun BackupSettings.toJson() = JSONObject()
     .putOpt("homeBudget", homeBudget)
     .put("preserveHistory", preserveHistory)
 
-private fun Category.toJson() = JSONObject()
+internal fun Category.toJson() = JSONObject()
     .put("id", id)
     .put("name", name)
     .put("logo", logo)
@@ -57,7 +57,7 @@ private fun Category.toJson() = JSONObject()
     .put("createdAt", createdAt)
     .put("updatedAt", updatedAt)
 
-private fun Expense.toJson() = JSONObject()
+internal fun Expense.toJson() = JSONObject()
     .put("id", id)
     .put("categoryId", categoryId)
     .put("name", name)
@@ -72,7 +72,7 @@ private fun Expense.toJson() = JSONObject()
     .put("updatedAt", updatedAt)
     .putOpt("subscriptionId", subscriptionId)
 
-private fun Plan.toJson() = JSONObject()
+internal fun Plan.toJson() = JSONObject()
     .put("id", budget.id)
     .put("name", budget.name)
     .put("amountMinor", budget.amountMinor)
@@ -86,7 +86,7 @@ private fun Plan.toJson() = JSONObject()
     .put("categories", categories.sorted().toJson { it })
     .put("pastAmounts", limits.toJson { JSONObject().put("until", date(it.until)).put("amountMinor", it.amountMinor) })
 
-private fun Subscription.toJson() = JSONObject()
+internal fun Subscription.toJson() = JSONObject()
     .put("id", id)
     .put("categoryId", categoryId)
     .put("name", name)
@@ -168,7 +168,7 @@ private fun settings(json: JSONObject) = BackupSettings(
     preserveHistory = json.flag("preserveHistory"),
 )
 
-private fun category(json: JSONObject) = Category(
+internal fun category(json: JSONObject) = Category(
     id = json.text("id"),
     name = json.text("name"),
     logo = json.logo("logo"),
@@ -177,7 +177,7 @@ private fun category(json: JSONObject) = Category(
     updatedAt = json.long("updatedAt"),
 )
 
-private fun expense(json: JSONObject) = Expense(
+internal fun expense(json: JSONObject) = Expense(
     id = json.text("id"),
     categoryId = json.text("categoryId"),
     name = json.text("name"),
@@ -193,7 +193,7 @@ private fun expense(json: JSONObject) = Expense(
     subscriptionId = json.maybe("subscriptionId") { text(it) },
 )
 
-private fun plan(json: JSONObject): Plan {
+internal fun plan(json: JSONObject): Plan {
     val id = json.text("id")
     val budget = Budget(
         id = id,
@@ -214,7 +214,7 @@ private fun plan(json: JSONObject): Plan {
     return Plan(budget, categories.toSet(), limits)
 }
 
-private fun subscription(json: JSONObject) = Subscription(
+internal fun subscription(json: JSONObject) = Subscription(
     id = json.text("id"),
     categoryId = json.text("categoryId"),
     name = json.text("name"),

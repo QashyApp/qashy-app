@@ -194,13 +194,12 @@ internal fun DoneStep(setup: SetupViewModel, biometrics: Biometrics) {
             ) {
                 SummaryRow(R.string.summary_currency, currencyLabel(setup.currency))
                 SummaryRow(R.string.summary_lock, stringResource(lockSummary(setup)))
-                val restored = setup.restored
-                if (restored == null) {
+                val count = setup.restored?.expenses?.size ?: setup.copied
+                if (count == null) {
                     SummaryRow(R.string.summary_budget, budgetSummary(setup))
                 } else {
-                    val count = restored.expenses.size
                     SummaryRow(
-                        R.string.summary_backup,
+                        if (setup.copied == null) R.string.summary_backup else R.string.summary_copied,
                         if (count == 1) {
                             stringResource(R.string.summary_backup_one)
                         } else {
@@ -217,7 +216,7 @@ internal fun DoneStep(setup: SetupViewModel, biometrics: Biometrics) {
             stringResource(
                 when {
                     setup.saving -> R.string.setting_up
-                    setup.restored != null -> R.string.open_qashy_restored
+                    setup.restored != null || setup.copied != null -> R.string.open_qashy_restored
                     else -> R.string.first_expense
                 },
             ),

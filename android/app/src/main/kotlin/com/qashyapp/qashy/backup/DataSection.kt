@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.db.Counts
+import com.qashyapp.qashy.sync.listed
+import com.qashyapp.qashy.ui.DangerButton
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.ui.Icons
@@ -178,6 +180,8 @@ private val savedAt = DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", Locale.E
 private fun RestoreSheet(backup: BackupViewModel, found: Backup) {
     Sheet(stringResource(R.string.restore_title), backup::keep) { close ->
         val phone by produceState<Counts?>(null, found) { value = backup.onPhone() }
+        // The others of the sync group, who get this backup too.
+        val others by produceState<List<String>?>(null, found) { value = backup.others() }
         val saved = Instant.ofEpochMilli(found.createdAt).atZone(ZoneId.systemDefault()).format(savedAt)
         Text(stringResource(R.string.restore_saved_on, saved), color = Qashy.colors.muted)
         Column(
@@ -193,21 +197,28 @@ private fun RestoreSheet(backup: BackupViewModel, found: Backup) {
             CountRow(stringResource(R.string.restore_subscriptions), "${theirs.subscriptions}", phone?.subscriptions?.toString())
             CountRow(stringResource(R.string.categories), "${theirs.categories}", phone?.categories?.toString())
         }
-        Warning(stringResource(R.string.restore_warning))
+        val group = others.orEmpty()
+        Warning(
+            if (group.isEmpty()) {
+                stringResource(R.string.restore_warning)
+            } else {
+                val two = group.size == 1
+                stringResource(
+                    if (two) R.string.restore_group_warning_two else R.string.restore_group_warning,
+                    listed(listOf(stringResource(R.string.pair_this)) + group),
+                )
+            },
+        )
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            val ready = !backup.busy && phone != null
-            Text(
-                stringResource(if (backup.busy) R.string.restoring else R.string.restore_confirm),
-                Modifier
-                    .fillMaxWidth()
-                    .alpha(if (ready) 1f else 0.4f)
-                    .clickable(enabled = ready, role = Role.Button, onClick = backup::restore)
-                    .background(Qashy.colors.over, RoundedCornerShape(28.dp))
-                    .padding(vertical = 17.dp),
-                color = Qashy.colors.background,
-                fontWeight = FontWeight.Bold,
-                fontSize = 17.sp,
-                textAlign = TextAlign.Center,
+            DangerButton(
+                when {
+                    backup.busy -> stringResource(R.string.restoring)
+                    group.isEmpty() -> stringResource(R.string.restore_confirm)
+                    group.size == 1 -> stringResource(R.string.restore_group_confirm_two)
+                    else -> stringResource(R.string.restore_group_confirm, group.size + 1)
+                },
+                backup::restore,
+                enabled = !backup.busy && phone != null && others != null,
             )
             QuietButton(stringResource(R.string.cancel), onClick = { close(backup::keep) })
         }

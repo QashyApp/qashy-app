@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.setup
 
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -34,7 +35,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSerializable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -52,9 +56,13 @@ import androidx.navigation3.ui.NavDisplay
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.backup.OpenBackupSheet
 import com.qashyapp.qashy.lock.Biometrics
+import com.qashyapp.qashy.sync.PairingSheet
+import com.qashyapp.qashy.sync.SYNC_ANDROID
+import com.qashyapp.qashy.sync.rememberNearby
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.ui.Icons
+import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -82,6 +90,32 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics) {
 
     val back: AnimatedContentTransitionScope<*>.() -> ContentTransform = { slide(-1) }
 
+    var note by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(note) {
+        if (note != null) {
+            delay(3500)
+            note = null
+        }
+    }
+    val copy: () -> Unit
+    if (Build.VERSION.SDK_INT >= SYNC_ANDROID) {
+        val nearby = rememberNearby(onGranted = {}, onDenied = { note = R.string.sync_permission })
+        copy = {
+            setup.startFresh()
+            setup.opener.problem = null
+            nearby { setup.openPairing() }
+        }
+    } else {
+        copy = { note = R.string.copy_needs_android }
+    }
+    // Once copied there is no way back: the records are here, and only the lock is left to choose.
+    LaunchedEffect(setup.copied, setup.pairing) {
+        if (setup.copied != null && setup.pairing == null && backStack.first() == Step.Welcome) {
+            backStack.add(Step.Lock)
+            while (backStack.size > 1) backStack.removeAt(0)
+        }
+    }
+
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { setup.opener.picked(it) }
     // A backup that has just been opened takes setup straight to the lock: it brings the rest.
     LaunchedEffect(setup.restored) {
@@ -99,7 +133,7 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics) {
                 entry<Step> { step ->
                     when (step) {
                         Step.Welcome -> WelcomeStep(
-                            problem = setup.opener.problem,
+                            problem = note ?: setup.opener.problem,
                             onStart = {
                                 setup.startFresh()
                                 go(Step.Currency)
@@ -109,19 +143,20 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics) {
                                 setup.opener.problem = null
                                 pick.launch(arrayOf("*/*"))
                             },
+                            onCopy = copy,
                         )
                         Step.Currency -> CurrencyStep(setup, onNext = { go(Step.Lock) })
                         Step.Lock -> LockStep(setup, onNext = {
                             go(
                                 when {
                                     setup.lock == LockChoice.Password -> Step.Password
-                                    setup.restored != null -> Step.Done
+                                    setup.restored != null || setup.copied != null -> Step.Done
                                     else -> Step.Budget
                                 },
                             )
                         })
                         Step.Password -> PasswordStep(setup, onNext = {
-                            go(if (setup.restored != null) Step.Done else Step.Budget)
+                            go(if (setup.restored != null || setup.copied != null) Step.Done else Step.Budget)
                         })
                         Step.Budget -> BudgetStep(setup, onNext = { go(Step.Done) })
                         Step.Done -> DoneStep(setup, biometrics)
@@ -130,15 +165,19 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics) {
             },
         )
         if (current.progress > 0) {
-            Header(current.progress, onBack = { backStack.removeLastOrNull() })
+            val goBack: () -> Unit = { backStack.removeLastOrNull() }
+            Header(current.progress, onBack = goBack.takeIf { backStack.size > 1 })
         }
     }
     OpenBackupSheet(setup.opener)
+    if (Build.VERSION.SDK_INT >= SYNC_ANDROID) {
+        setup.pairing?.let { PairingSheet(it, setup::closePairing) }
+    }
 }
 
 /** Back button and three progress segments, staying put while the steps slide. */
 @Composable
-private fun Header(progress: Int, onBack: () -> Unit) {
+private fun Header(progress: Int, onBack: (() -> Unit)?) {
     val backLabel = stringResource(R.string.back)
     val progressLabel = stringResource(R.string.setup_progress, progress)
     Row(
@@ -146,14 +185,18 @@ private fun Header(progress: Int, onBack: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            Modifier
-                .size(48.dp)
-                .clickable(role = Role.Button, onClick = onBack)
-                .semantics { contentDescription = backLabel },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.back, contentDescription = null)
+        if (onBack == null) {
+            Box(Modifier.size(48.dp))
+        } else {
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clickable(role = Role.Button, onClick = onBack)
+                    .semantics { contentDescription = backLabel },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.back, contentDescription = null)
+            }
         }
         Row(
             Modifier.weight(1f).semantics { contentDescription = progressLabel },

@@ -2,7 +2,7 @@
 
 ## Where it stands
 
-The app shell, first setup, the database and the lock, expenses, categories, Home, budgets, subscriptions with reminders, widgets, and backup and export. Still to come: sync.
+The app shell, first setup, the database and the lock, expenses, categories, Home, budgets, subscriptions with reminders, widgets, backup and export, and sync.
 
 ## Build
 
@@ -42,7 +42,7 @@ The key file holds three keys, all under the same password:
 
 ## Code
 
-In `app/src/main/kotlin/com/qashyapp/qashy/`: `data` (settings and what the user logged), `db` (the database), `lock` (keys and the lock screen), `money`, `rates`, `logo`, `widget`, `backup`, `theme`, `ui` (shared pieces), `shell` (tabs), and a folder per feature (`setup`, `home`, `expense`, `category`, `budget`, `subs`, `settings`).
+In `app/src/main/kotlin/com/qashyapp/qashy/`: `data` (settings and what the user logged), `db` (the database), `lock` (keys and the lock screen), `money`, `rates`, `logo`, `widget`, `backup`, `sync`, `theme`, `ui` (shared pieces), `shell` (tabs), and a folder per feature (`setup`, `home`, `expense`, `category`, `budget`, `subs`, `settings`).
 
 The logo library is one file, `app/src/main/assets/logos.bin`, committed to the repository. `node android/tools/pack-logos.mjs`, run from the repository root, rebuilds it from pinned packages.
 
@@ -72,4 +72,8 @@ The logo library is one file, `app/src/main/assets/logos.bin`, committed to the 
 - While a password keeps the database closed, widgets are drawn from a copy of their own, protected like the reminders' one. It is written only while "Widgets while locked" is on.
 - One inexact alarm redraws widgets after midnight. It doesn't wake the phone.
 - A backup is JSON in [the shared format](../spec/backup-format.md), built and read with Android's own `org.json`, not a copy of the database. Files are picked and saved through Android's file picker, with no storage permission.
+- Sync is Android's own TLS 1.3, offering only X25519MLKEM768, with each side checking the other against the key it learned when pairing. That key is an EC P-256 key in the Android Keystore. A handshake has 20 seconds, and only a few callers are answered at once. No sync library.
+- Devices find each other with Android's network service discovery, under a made-up name each time. A device gives its own name only while pairing.
+- SQL triggers note every change in the database, so no write can be missed. A deleted record leaves a marker with only its ID, until every device in the group has it, and none at all without a group.
+- The background check is a `JobScheduler` job and instant sync a `connectedDevice` foreground service. No WorkManager.
 - Fonts are bundled with the app. Their licences are in `app/src/main/assets/licenses/`.
