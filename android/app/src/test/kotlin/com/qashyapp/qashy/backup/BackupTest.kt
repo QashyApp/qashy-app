@@ -1,0 +1,189 @@
+package com.qashyapp.qashy.backup
+
+import com.qashyapp.qashy.budget.Plan
+import com.qashyapp.qashy.data.Accent
+import com.qashyapp.qashy.data.BudgetLook
+import com.qashyapp.qashy.data.ThemeMode
+import com.qashyapp.qashy.db.Budget
+import com.qashyapp.qashy.db.BudgetLimit
+import com.qashyapp.qashy.db.Category
+import com.qashyapp.qashy.db.Expense
+import com.qashyapp.qashy.db.Image
+import com.qashyapp.qashy.db.Subscription
+import com.qashyapp.qashy.lock.HashCost
+import java.security.MessageDigest
+import org.json.JSONObject
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private val groceries = Category("c1", "Groceries", "icon:cart", 0, 10, 11)
+
+private val coffee = Expense(
+    id = "e1",
+    categoryId = "c1",
+    name = "Coffee, \"large\"",
+    logo = "image:i1",
+    amountMinor = 1250,
+    currency = "USD",
+    originalMinor = 340,
+    rate = "3.6765",
+    ratePending = false,
+    day = 20_813,
+    createdAt = 20,
+    updatedAt = 21,
+    subscriptionId = "s1",
+)
+
+private val plain = Expense("e2", "c1", "", null, 500, "ILS", 500, null, false, 20_812, 30, 30)
+
+private val backup = Backup(
+    createdAt = 1_798_000_000_000,
+    settings = BackupSettings("ILS", ThemeMode.Light, Accent.Jade, BudgetLook.Days, "b1", preserveHistory = false),
+    categories = listOf(groceries),
+    expenses = listOf(plain, coffee),
+    budgets = listOf(
+        Plan(
+            Budget("b1", 300_000, "custom", 1, 2, "Trip", 20_800, 20_820, repeats = true, carryFrom = 20_801),
+            setOf("c1"),
+            listOf(BudgetLimit("b1", 20_805, 250_000)),
+        ),
+        Plan(Budget("b2", 100, "month", 3, 4)),
+    ),
+    subscriptions = listOf(
+        Subscription("s1", "c1", "Netflix", null, "ILS", 5000, "month", 12, 20_820, 2, true, 3, null, 5, 6),
+    ),
+    images = listOf(Image("i1", byteArrayOf(0, 1, -1, 127))),
+)
+
+/** Argon2 only runs on Android, so a fast stand-in takes its place here. */
+private val files = BackupFile({ password, salt, cost ->
+    MessageDigest.getInstance("SHA-256").run {
+        update(salt)
+        update(cost.memoryKib.toString().toByteArray())
+        digest(password)
+    }
+})
+
+/** Images hold bytes, which data classes compare by identity, so the text is compared instead. */
+private fun assertSame(expected: Backup, actual: Backup) {
+    assertEquals(expected.copy(images = emptyList()), actual.copy(images = emptyList()))
+    assertEquals(expected.images.map { it.id }, actual.images.map { it.id })
+    expected.images.zip(actual.images).forEach { (a, b) -> assertArrayEquals(a.bytes, b.bytes) }
+}
+
+private fun changed(change: JSONObject.() -> Unit) = JSONObject(backup.toJson()).apply(change).toString()
+
+private fun JSONObject.first(key: String) = getJSONArray(key).getJSONObject(0)
+
+class BackupTest {
+
+    @Test
+    fun `everything comes back as it was`() {
+        assertSame(backup, backupFromJson(backup.toJson()))
+    }
+
+    @Test
+    fun `an unprotected file is the JSON itself`() {
+        val file = files.write(backup, null)
+        assertFalse(files.isProtected(file))
+        assertEquals("qashy-backup", JSONObject(file.decodeToString()).getString("format"))
+        assertSame(backup, files.read(file, null)!!)
+    }
+
+    @Test
+    fun `a protected file opens with its password and shows nothing without`() {
+        val file = files.write(backup, "maple river 42")
+        assertTrue(files.isProtected(file))
+        assertFalse(file.decodeToString().contains("Netflix"))
+        assertNull(files.read(file, null))
+        assertNull(files.read(file, "maple river 43"))
+        assertSame(backup, files.read(file, "maple river 42")!!)
+    }
+
+    @Test
+    fun `the same letters typed another way still open it`() {
+        val file = files.write(backup, "caf\u00e9 river 42")
+        assertSame(backup, files.read(file, "cafe\u0301 river 42")!!)
+    }
+
+    @Test
+    fun `a changed byte anywhere keeps it shut`() {
+        val file = files.write(backup, "maple river 42")
+        // The salt, the nonce and the data.
+        for (at in listOf(22, 40, file.size - 1)) {
+            val damaged = file.copyOf().also { it[at] = (it[at] + 1).toByte() }
+            assertNull(files.read(damaged, "maple river 42"))
+        }
+    }
+
+    @Test
+    fun `a file asking for too much memory is refused`() {
+        val file = files.write(backup, "maple river 42", HashCost(memoryKib = 512 * 1024))
+        assertThrows(BadBackup::class.java) { files.read(file, "maple river 42") }
+    }
+
+    @Test
+    fun `other files and cut off ones are refused`() {
+        for (file in listOf("", "Date,Name", "{}", "{\"format\":\"other\"}", "QASHYBK1")) {
+            val bytes = file.toByteArray()
+            if (files.isProtected(bytes)) {
+                assertThrows(BadBackup::class.java) { files.read(bytes, "maple river 42") }
+            } else {
+                assertThrows(BadBackup::class.java) { files.read(bytes, null) }
+            }
+        }
+        val whole = backup.toJson()
+        assertThrows(BadBackup::class.java) { backupFromJson(whole.dropLast(20)) }
+    }
+
+    @Test
+    fun `a newer backup says so`() {
+        assertThrows(NewerBackup::class.java) { backupFromJson(changed { put("version", 2) }) }
+    }
+
+    @Test
+    fun `one bad value refuses the whole backup`() {
+        val bad = listOf(
+            changed { first("expenses").put("amountMinor", "1250") },
+            changed { first("expenses").put("amountMinor", 12.5) },
+            changed { first("expenses").put("amountMinor", -1) },
+            changed { first("expenses").put("day", "26/12/2026") },
+            changed { first("expenses").put("currency", "shekels") },
+            changed { first("expenses").put("categoryId", "gone") },
+            changed { first("expenses").remove("ratePending") },
+            changed { first("expenses").put("id", "e1"); getJSONArray("expenses").getJSONObject(1).put("id", "e1") },
+            changed { first("budgets").put("period", "year") },
+            changed { first("budgets").remove("firstDay") },
+            changed { first("subscriptions").put("every", 0) },
+            changed { getJSONObject("settings").put("theme", "Sepia") },
+            changed { remove("images") },
+        )
+        bad.forEachIndexed { index, text ->
+            assertThrows("case $index", BadBackup::class.java) { backupFromJson(text) }
+        }
+    }
+
+    @Test
+    fun `the spreadsheet lists expenses oldest first`() {
+        val text = spreadsheet(backup.expenses.reversed(), backup.categories, "ILS").decodeToString()
+        assertEquals(
+            "\uFEFFDate,Name,Category,Amount,Currency,Original amount,Original currency,Rate\r\n" +
+                "2026-12-25,,Groceries,5.00,ILS,5.00,ILS,\r\n" +
+                "2026-12-26,\"Coffee, \"\"large\"\"\",Groceries,12.50,ILS,3.40,USD,3.6765\r\n",
+            text,
+        )
+    }
+
+    @Test
+    fun `a name can't become a spreadsheet formula`() {
+        val named = listOf("=1+1", "+972", "-5", "@all").mapIndexed { at, name -> plain.copy(id = "$at", name = name) }
+        val names = spreadsheet(named, backup.categories, "ILS").decodeToString()
+            .trim().lines().drop(1).map { it.split(",")[1] }
+        assertEquals(listOf("'=1+1", "'+972", "'-5", "'@all"), names)
+    }
+}

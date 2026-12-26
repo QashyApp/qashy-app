@@ -8,6 +8,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.qashyapp.qashy.backup.Backup
+import com.qashyapp.qashy.backup.BackupOpener
+import com.qashyapp.qashy.backup.Backups
+import com.qashyapp.qashy.backup.Documents
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.db.Budget
@@ -29,9 +33,25 @@ enum class BudgetPeriod(val step: Int, val presets: List<Int>, val start: Int) {
 class SetupViewModel(
     private val store: SettingsStore,
     private val locker: Locker,
+    private val backups: Backups,
+    documents: Documents,
     private val onFinishing: () -> Unit = {},
 ) : ViewModel() {
     var currency by mutableStateOf(Settings().currency)
+
+    /** A backup to start from, in place of an empty app. Its currency and budgets come with it. */
+    var restored by mutableStateOf<Backup?>(null)
+        private set
+    val opener = BackupOpener(backups, documents, viewModelScope) {
+        restored = it
+        currency = it.settings.currency
+    }
+
+    /** Starting empty after all. */
+    fun startFresh() {
+        if (restored != null) currency = Settings().currency
+        restored = null
+    }
 
     var lock by mutableStateOf(LockChoice.Standard)
     var biometricLock by mutableStateOf(false)
@@ -85,7 +105,10 @@ class SetupViewModel(
                 biometrics.unlock(promptTitle, dismiss, locker.newShortcutCipher())?.let { locker.saveShortcut(it) }
             }
         }
-        if (hasBudget) {
+        val backup = restored
+        if (backup != null) {
+            backups.restore(backup)
+        } else if (hasBudget) {
             val now = System.currentTimeMillis()
             locker.database().budgets().insert(
                 Budget(UUID.randomUUID().toString(), toMinor(amount, currency), period.name.lowercase(), now, now),
@@ -93,7 +116,8 @@ class SetupViewModel(
         }
         password.clearText()
         repeated.clearText()
-        onFinishing()
+        // A restored app already has its expenses, so it just opens.
+        if (backup == null) onFinishing()
         store.finishSetup(
             currency,
             biometricLock = lock == LockChoice.Standard && biometricLock && biometrics.hasScreenLock,

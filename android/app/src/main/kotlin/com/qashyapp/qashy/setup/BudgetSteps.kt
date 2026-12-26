@@ -194,14 +194,33 @@ internal fun DoneStep(setup: SetupViewModel, biometrics: Biometrics) {
             ) {
                 SummaryRow(R.string.summary_currency, currencyLabel(setup.currency))
                 SummaryRow(R.string.summary_lock, stringResource(lockSummary(setup)))
-                SummaryRow(R.string.summary_budget, budgetSummary(setup))
+                val restored = setup.restored
+                if (restored == null) {
+                    SummaryRow(R.string.summary_budget, budgetSummary(setup))
+                } else {
+                    val count = restored.expenses.size
+                    SummaryRow(
+                        R.string.summary_backup,
+                        if (count == 1) {
+                            stringResource(R.string.summary_backup_one)
+                        } else {
+                            stringResource(R.string.summary_backup_many, count.toString())
+                        },
+                    )
+                }
             }
         }
         if (setup.failed) {
             Text(stringResource(R.string.failed), color = Qashy.colors.over, fontWeight = FontWeight.SemiBold)
         }
         PrimaryButton(
-            stringResource(if (setup.saving) R.string.setting_up else R.string.first_expense),
+            stringResource(
+                when {
+                    setup.saving -> R.string.setting_up
+                    setup.restored != null -> R.string.open_qashy_restored
+                    else -> R.string.first_expense
+                },
+            ),
             onClick = { setup.finish(biometrics, promptTitle, usePassword) },
             enabled = !setup.saving,
         )
