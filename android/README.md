@@ -38,7 +38,7 @@ The key file holds three keys, all under the same password:
 ## GitHub
 
 - **Pull requests** ([`check.yml`](../.github/workflows/check.yml)): no build. It checks the dependencies, compiles and runs the lint checks that can block a release.
-- **Pushes to `main`** ([`build.yml`](../.github/workflows/build.yml)): the quick tests, then a signed APK to install and a signed bundle for production. It needs the repository secrets `QASHY_KEYSTORE_BASE64` and `QASHY_KEYSTORE_PASSWORD`.
+- **Pushes to `main`** ([`build.yml`](../.github/workflows/build.yml)): the quick tests, then a signed APK to install and a signed bundle for production. A version with no release yet is then tagged and drafted as a GitHub Release with the APK and its notes from [`../release-notes/`](../release-notes/), for the owner to publish. It needs the repository secrets `QASHY_KEYSTORE_BASE64` and `QASHY_KEYSTORE_PASSWORD`.
 
 ## Code
 

@@ -1,10 +1,11 @@
-# Every change on main: tests, then an APK to install on a phone and a signed bundle for production.
+# Every change on main: tests, then an APK to install on a phone and a signed bundle for production,
+# then a draft release for a version that has none yet.
 name: Build
 
 on:
   push:
     branches: [main]
-    paths: ["android/**", "VERSION", ".github/workflows/build.yml", ".github/scripts/**"]
+    paths: ["android/**", "VERSION", "release-notes/**", ".github/workflows/build.yml", ".github/scripts/**"]
 
 permissions:
   contents: read
@@ -17,6 +18,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      apk: ${{ steps.apk.outputs.artifact-id }}
+      name: ${{ steps.files.outputs.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6
@@ -72,6 +76,7 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - name: Upload the APK
+        id: apk
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           path: ${{ steps.files.outputs.name }}.apk
@@ -83,3 +88,20 @@ jobs:
           path: ${{ steps.files.outputs.name }}.aab
           archive: false
           retention-days: 14
+
+  # A job of its own, so that nothing that builds the app holds a token that can write here.
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Tag the version and draft its release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK: ${{ needs.build.outputs.apk }}
+          NAME: ${{ needs.build.outputs.name }}
+        run: bash .github/scripts/draft-release.sh "$APK" "$NAME"
