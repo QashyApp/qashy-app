@@ -6,7 +6,6 @@ import com.qashyapp.qashy.data.write
 import com.qashyapp.qashy.db.DatabaseFile
 import com.qashyapp.qashy.db.QashyDatabase
 import java.io.File
-import java.nio.CharBuffer
 import javax.crypto.Cipher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -191,18 +190,6 @@ class Locker(
             } finally {
                 _passwordOn.value = file.isEncrypted()
             }
-        }
-    }
-
-    /** The password as bytes, wiped as soon as it has been used. */
-    private inline fun <T> withBytes(password: CharSequence, use: (ByteArray) -> T): T {
-        val buffer = Charsets.UTF_8.encode(CharBuffer.wrap(password))
-        val bytes = ByteArray(buffer.remaining()).also { buffer.get(it) }
-        return try {
-            use(bytes)
-        } finally {
-            bytes.fill(0)
-            buffer.array().fill(0)
         }
     }
 }

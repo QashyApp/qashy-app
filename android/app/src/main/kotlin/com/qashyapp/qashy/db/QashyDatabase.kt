@@ -374,6 +374,121 @@ interface RateDao {
     suspend fun deleteUnused()
 }
 
+/** Every table at once, for a backup. */
+data class Tables(
+    val categories: List<Category> = emptyList(),
+    val expenses: List<Expense> = emptyList(),
+    val budgets: List<Budget> = emptyList(),
+    val budgetCategories: List<BudgetCategory> = emptyList(),
+    val budgetLimits: List<BudgetLimit> = emptyList(),
+    val subscriptions: List<Subscription> = emptyList(),
+    val images: List<Image> = emptyList(),
+)
+
+/** How much there is of each thing, to compare a backup with what is on the phone. */
+data class Counts(val expenses: Int, val budgets: Int, val subscriptions: Int, val categories: Int)
+
+@Dao
+interface BackupDao {
+    @Query(
+        "SELECT (SELECT COUNT(*) FROM expense) AS expenses, (SELECT COUNT(*) FROM budget) AS budgets, " +
+            "(SELECT COUNT(*) FROM subscription) AS subscriptions, (SELECT COUNT(*) FROM category) AS categories",
+    )
+    suspend fun counts(): Counts
+
+    @Query("SELECT * FROM category ORDER BY position, createdAt")
+    suspend fun categories(): List<Category>
+
+    @Query("SELECT * FROM expense ORDER BY day, createdAt")
+    suspend fun expenses(): List<Expense>
+
+    @Query("SELECT * FROM budget ORDER BY createdAt")
+    suspend fun budgets(): List<Budget>
+
+    @Query("SELECT * FROM budget_category")
+    suspend fun budgetCategories(): List<BudgetCategory>
+
+    @Query("SELECT * FROM budget_limit ORDER BY until")
+    suspend fun budgetLimits(): List<BudgetLimit>
+
+    @Query("SELECT * FROM subscription ORDER BY createdAt")
+    suspend fun subscriptions(): List<Subscription>
+
+    @Query("SELECT * FROM image")
+    suspend fun images(): List<Image>
+
+    @Query("DELETE FROM category")
+    suspend fun deleteCategories()
+
+    @Query("DELETE FROM expense")
+    suspend fun deleteExpenses()
+
+    @Query("DELETE FROM budget")
+    suspend fun deleteBudgets()
+
+    @Query("DELETE FROM budget_category")
+    suspend fun deleteBudgetCategories()
+
+    @Query("DELETE FROM budget_limit")
+    suspend fun deleteBudgetLimits()
+
+    @Query("DELETE FROM subscription")
+    suspend fun deleteSubscriptions()
+
+    @Query("DELETE FROM image")
+    suspend fun deleteImages()
+
+    @Query("DELETE FROM rate")
+    suspend fun deleteRates()
+
+    @Insert
+    suspend fun insertCategories(rows: List<Category>)
+
+    @Insert
+    suspend fun insertExpenses(rows: List<Expense>)
+
+    @Insert
+    suspend fun insertBudgets(rows: List<Budget>)
+
+    @Insert
+    suspend fun insertBudgetCategories(rows: List<BudgetCategory>)
+
+    @Insert
+    suspend fun insertBudgetLimits(rows: List<BudgetLimit>)
+
+    @Insert
+    suspend fun insertSubscriptions(rows: List<Subscription>)
+
+    @Insert
+    suspend fun insertImages(rows: List<Image>)
+
+    /** All of it as it was at one moment. */
+    @Transaction
+    suspend fun read() = Tables(
+        categories(), expenses(), budgets(), budgetCategories(), budgetLimits(), subscriptions(), images(),
+    )
+
+    /** Deletes everything and puts [tables] in its place, or changes nothing. */
+    @Transaction
+    suspend fun replace(tables: Tables) {
+        deleteCategories()
+        deleteExpenses()
+        deleteBudgets()
+        deleteBudgetCategories()
+        deleteBudgetLimits()
+        deleteSubscriptions()
+        deleteImages()
+        deleteRates()
+        insertCategories(tables.categories)
+        insertExpenses(tables.expenses)
+        insertBudgets(tables.budgets)
+        insertBudgetCategories(tables.budgetCategories)
+        insertBudgetLimits(tables.budgetLimits)
+        insertSubscriptions(tables.subscriptions)
+        insertImages(tables.images)
+    }
+}
+
 @Database(
     entities = [
         Budget::class,
@@ -389,6 +504,7 @@ interface RateDao {
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 abstract class QashyDatabase : RoomDatabase() {
+    abstract fun backup(): BackupDao
     abstract fun budgets(): BudgetDao
     abstract fun categories(): CategoryDao
     abstract fun expenses(): ExpenseDao
