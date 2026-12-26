@@ -134,6 +134,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - Two widgets: the budget Home shows, with an add button, and upcoming subscriptions.
 - Each budget widget has its own look, picked by long-pressing it: ring, number, filled with the accent, tank or day bars. A new one follows the budget look picked for Home.
 - They go on the home screen, and on the lock screen of phones that allow it.
+- Its bar and ring fill with what is spent, with a mark at an even pace: past the mark is spending too fast.
 - The budget widget opens Home, its add button a new expense, and the subscriptions widget Subs.
 - They use the app's theme, accent and fonts.
 - Without Password lock they show amounts, with or without the biometric lock.
