@@ -37,6 +37,8 @@ class Reminders(
     private val copy: ReminderCopy,
     private val passwordOn: () -> Boolean,
     private val today: () -> LocalDate = LocalDate::now,
+    /** A test's way to stand for notifications being off, which it can't switch off itself. */
+    private val allowed: () -> Boolean = { true },
 ) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
     private val notifications = context.getSystemService(NotificationManager::class.java)
@@ -132,7 +134,7 @@ class Reminders(
     }
 
     /** False while notifications are off, for Qashy or for reminders. */
-    private fun canShow() = notifications.areNotificationsEnabled() &&
+    private fun canShow() = allowed() && notifications.areNotificationsEnabled() &&
         notifications.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
 
     /** False when it could not be shown, so that it is not counted as said. */

@@ -4,6 +4,7 @@ import com.qashyapp.qashy.db.Rate
 import com.qashyapp.qashy.db.RateDao
 import java.math.BigDecimal
 import java.time.LocalDate
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -25,6 +26,9 @@ class RatesTest {
             rates.removeAll { it.currency == rate.currency && it.home == rate.home && it.day == rate.day }
             rates.add(rate)
         }
+
+        /** Only the widgets follow these. */
+        override fun watchAll() = emptyFlow<List<String>>()
 
         /** Never asked for by [Rates]; the ledger's clean-up does that. */
         override suspend fun deleteUnused() = Unit

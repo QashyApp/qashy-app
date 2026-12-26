@@ -90,6 +90,14 @@ class BackupTest {
     }
 
     @Test
+    fun `the newer themes and accents come back`() {
+        for (accent in listOf(Accent.Sand, Accent.Wallpaper)) {
+            val chosen = backup.copy(settings = backup.settings.copy(theme = ThemeMode.System, accent = accent))
+            assertSame(chosen, backupFromJson(chosen.toJson()))
+        }
+    }
+
+    @Test
     fun `an unprotected file is the JSON itself`() {
         val file = files.write(backup, null)
         assertFalse(files.isProtected(file))

@@ -36,8 +36,15 @@ class RemindersTest {
     private val settings = SettingsStore(context)
     private val locker = Locker(context, DatabaseFile(context), KeyVault(Argon2Hasher()), DeviceKey("test"))
     private val ledger = Ledger(locker)
-    private val reminders =
-        Reminders(context, ledger, settings, ReminderCopy(context, "test-reminders"), { locker.passwordOn.value })
+    private var allowed = true
+    private val reminders = Reminders(
+        context,
+        ledger,
+        settings,
+        ReminderCopy(context, "test-reminders"),
+        { locker.passwordOn.value },
+        allowed = { allowed },
+    )
     private val copy = File(context.noBackupFilesDir, "reminders")
 
     @Before
@@ -105,6 +112,26 @@ class RemindersTest {
         clear()
         reminders.fire()
         assertEquals(emptyList<String>(), shown(wait = false))
+    }
+
+    @Test
+    fun aReminderThatCannotBeShownIsNotCountedAsSaid() = runBlocking {
+        settings.finishSetup("ILS", biometricLock = false, lockedReminders = true, lockedWidgets = false)
+        ledger.open(listOf("Food" to "icon:restaurant"))
+        val food = ledger.categories.first().single().id
+        val today = LocalDate.now().toEpochDay()
+        ledger.saveSubscription(Subscription("s", food, "Rent", null, "ILS", 5_000, "month", 1, today, 0, false, 3, null, 1, 1))
+
+        // Notifications are off.
+        allowed = false
+        reminders.fire()
+        assertEquals(emptyList<String>(), shown(wait = false))
+        assertEquals(emptySet<String>(), settings.settings.first().reminded)
+
+        // Turned on later the same day, it still comes.
+        allowed = true
+        reminders.fire()
+        assertEquals(listOf("Rent"), shown())
     }
 
     private suspend fun clear() {

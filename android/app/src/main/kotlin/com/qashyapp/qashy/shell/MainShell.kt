@@ -222,8 +222,9 @@ fun MainShell(
         val top = backStack.lastOrNull()
         AnimatedVisibility(
             visible = top is Route.Of,
-            enter = expandVertically(),
-            exit = shrinkVertically(),
+            // The bar slides away below the screen, whole. Held by its bottom it would be sliced.
+            enter = expandVertically(expandFrom = Alignment.Top),
+            exit = shrinkVertically(shrinkTowards = Alignment.Top),
         ) {
             NavBar(backStack.filterIsInstance<Route.Of>().last().tab, ::select)
         }

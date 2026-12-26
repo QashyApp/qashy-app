@@ -26,6 +26,7 @@ import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.QuietButton
 import com.qashyapp.qashy.ui.Sheet
 import com.qashyapp.qashy.ui.StrengthMeter
+import com.qashyapp.qashy.ui.Warning
 
 /** Which password change is being made. */
 enum class PasswordChange(val title: Int, val action: Int, val asksCurrent: Boolean, val asksNew: Boolean) {
@@ -87,7 +88,10 @@ fun PasswordSheet(change: PasswordChange, security: SecurityViewModel, onDismiss
                 modifier = Modifier.width(88.dp),
             )
         }
-        if (change == PasswordChange.Add) NoResetWarning()
+        if (change == PasswordChange.Add) {
+            NoResetWarning()
+            Warning(stringResource(R.string.kept_outside_offer))
+        }
         PrimaryButton(stringResource(if (security.busy) R.string.working else change.action), ::submit, enabled = ready)
     }
 }

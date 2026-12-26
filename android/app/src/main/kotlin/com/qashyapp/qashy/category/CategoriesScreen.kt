@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +41,7 @@ import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.ui.NoticeBar
 import com.qashyapp.qashy.ui.SheetButton
+import com.qashyapp.qashy.ui.fadedEdges
 
 @Composable
 fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
@@ -51,8 +53,15 @@ fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
 
     Box(Modifier.fillMaxSize()) {
+        val list = rememberLazyListState()
         LazyColumn(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp),
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .fadedEdges(list, Qashy.colors.background, bottom = false)
+                .padding(horizontal = 20.dp),
+            list,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {

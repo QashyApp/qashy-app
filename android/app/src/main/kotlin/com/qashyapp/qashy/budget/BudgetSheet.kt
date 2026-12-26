@@ -33,10 +33,10 @@ import com.qashyapp.qashy.expense.Keypad
 import com.qashyapp.qashy.expense.TypedAmount
 import com.qashyapp.qashy.money.fractionDigits
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.ui.AmountSheetBody
 import com.qashyapp.qashy.ui.DayPicker
 import com.qashyapp.qashy.ui.SaveFailed
 import com.qashyapp.qashy.ui.Segmented
-import com.qashyapp.qashy.ui.SheetBody
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetField
 import com.qashyapp.qashy.ui.SwitchRow
@@ -69,7 +69,7 @@ fun BudgetSheet(
         sheetState = sheet,
         containerColor = Qashy.colors.sheet,
     ) {
-        SheetBody(
+        AmountSheetBody(
             button = {
                 val need = when {
                     draft.amountMinor <= 0 ->
@@ -89,10 +89,13 @@ fun BudgetSheet(
                     enabled = need == null,
                 )
             },
+            amount = {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    TypedAmount(draft.expression, draft.currency, draft.amountMinor)
+                }
+            },
+            keys = { compact -> Keypad(fractionDigits(draft.currency), onKey = draft::press, compact = compact) },
         ) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                TypedAmount(draft.expression, draft.currency, draft.amountMinor)
-            }
             val derived = budgetTitle("", draft.counted, draft.kind, categories)
             SheetField(draft.name, stringResource(R.string.name_hint, derived))
             Segmented(
@@ -139,7 +142,6 @@ fun BudgetSheet(
                     enabled = !draft.wasOnHome,
                 )
             }
-            Keypad(fractionDigits(draft.currency), onKey = draft::press)
         }
     }
 

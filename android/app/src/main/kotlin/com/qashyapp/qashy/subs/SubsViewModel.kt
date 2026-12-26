@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.db.Category
+import com.qashyapp.qashy.db.DaySum
 import com.qashyapp.qashy.db.Subscription
 import com.qashyapp.qashy.logo.PickedImage
 import com.qashyapp.qashy.money.addCapped
@@ -19,8 +20,10 @@ import com.qashyapp.qashy.rates.fillPending
 import com.qashyapp.qashy.ui.Notice
 import com.qashyapp.qashy.ui.Notices
 import com.qashyapp.qashy.ui.write
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import kotlin.math.roundToLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,8 +40,8 @@ import kotlinx.coroutines.launch
 /** How long before a rate that was not today's own is asked for again. */
 private const val ASK_AGAIN_MILLIS = 15 * 60_000L
 
-/** How many months the comparison shows, this one included. */
-private const val MONTHS = 6
+/** How many months the comparison shows at most, this one included. */
+internal const val MONTHS = 6
 
 /** A subscription with its price in the home currency, or null while there is no rate for it. */
 class SubItem(val sub: Subscription, val home: Long?)
@@ -58,6 +61,13 @@ class SubsState(
 ) {
     fun due(today: LocalDate): List<SubItem> = items.filter { it.sub.isDue(today) }.sortedBy { it.sub.due }
 }
+
+private data class Stored(
+    val subscriptions: List<Subscription>,
+    val totals: List<DaySum>,
+    val categories: List<Category>,
+    val firstDay: Long?,
+)
 
 class SubsViewModel(
     private val ledger: Ledger,
@@ -104,9 +114,14 @@ class SubsViewModel(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun state(today: LocalDate): Flow<SubsState> =
-        combine(ledger.subscriptions, ledger.subscriptionTotals, ledger.categories, returns) { subs, totals, categories, _ ->
-            Triple(subs, totals, categories)
-        }.transformLatest { (subscriptions, totals, categories) ->
+        combine(
+            ledger.subscriptions,
+            ledger.subscriptionTotals,
+            ledger.categories,
+            ledger.firstDay,
+            returns,
+        ) { subscriptions, totals, categories, firstDay, _ -> Stored(subscriptions, totals, categories, firstDay) }
+        .transformLatest { (subscriptions, totals, categories, firstDay) ->
             val byDay = totals.associate { LocalDate.ofEpochDay(it.day) to it.total }
             val currencies = subscriptions.map { it.currency }.distinct()
             fun summary(found: Map<String, Found?>) = summarize(
@@ -116,6 +131,7 @@ class SubsViewModel(
                 byDay,
                 categories,
                 today,
+                firstDay,
             )
 
             // What is on the phone shows at once. Rates that are missing or not today's own follow.
@@ -144,6 +160,7 @@ class SubsViewModel(
         totals: Map<LocalDate, Long>,
         categories: List<Category>,
         today: LocalDate,
+        firstDay: Long?,
     ): SubsState {
         val active = items.filter { !it.sub.paused }
         val year = active.sumOf { yearly(it.home ?: 0, it.sub.unit, it.sub.every) }
@@ -153,10 +170,13 @@ class SubsViewModel(
         val toPay = active.fold(0L) { sum, item ->
             addCapped(sum, timesCapped(item.home ?: 0, item.sub.chargesThrough(month.atEndOfMonth())))
         }
-        val months = (MONTHS - 1 downTo 1).map { back ->
-            val past = month.minusMonths(back.toLong())
-            past to (byMonth[past] ?: 0)
-        } + (month to paid + toPay)
+        // From the first month the app was used: months of nothing before it say nothing.
+        val used = items.map { Instant.ofEpochMilli(it.sub.createdAt).atZone(ZoneId.systemDefault()).toLocalDate() } +
+            listOfNotNull(firstDay?.let(LocalDate::ofEpochDay))
+        val start = used.minOrNull()?.let(YearMonth::from) ?: month
+        val months = (MONTHS - 1 downTo 1).map { month.minusMonths(it.toLong()) }
+            .filter { it >= start }
+            .map { it to (byMonth[it] ?: 0) } + (month to paid + toPay)
         return SubsState(items, categories, (year / 12).roundToLong(), year.roundToLong(), paid, toPay, months)
     }
 

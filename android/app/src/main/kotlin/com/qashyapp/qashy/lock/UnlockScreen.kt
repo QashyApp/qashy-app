@@ -41,10 +41,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -55,13 +58,16 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.withResumed
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.ui.PasswordField
 import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.QuietButton
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private val overshoot = CubicBezierEasing(0.2f, 1.4f, 0.3f, 1f)
@@ -132,6 +138,13 @@ private fun DeviceUnlock(biometrics: Biometrics, onOpen: () -> Unit) {
     val accent = Qashy.colors.accent
     val beat by rememberInfiniteTransition(label = "beat")
         .animateFloat(0f, 1f, infiniteRepeatable(tween(2400), RepeatMode.Restart), label = "beat")
+
+    // The prompt comes up by itself. Dismissed, it stays away, and the button brings it back.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(Unit) {
+        lifecycle.withResumed {}
+        if (biometrics.hasScreenLock && biometrics.confirm(title)) onOpen()
+    }
 
     Box(
         Modifier
@@ -210,6 +223,24 @@ private fun PasswordUnlock(locker: Locker, biometrics: Biometrics, onOpen: () ->
         }
     }
 
+    suspend fun fingerprint(): Boolean {
+        val cipher = locker.shortcutCipher() ?: return false
+        val ready = biometrics.unlock(title, usePassword, cipher) ?: return false
+        return locker.unlock(ready).also { if (it) onOpen() }
+    }
+
+    // Ready without a tap: the fingerprint prompt where there is one, else the keyboard.
+    val field = remember { FocusRequester() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val window = LocalWindowInfo.current
+    LaunchedEffect(Unit) {
+        lifecycle.withResumed {}
+        if (shortcut && fingerprint()) return@LaunchedEffect
+        // The keyboard only opens for a window that has focus again.
+        snapshotFlow { window.isWindowFocused }.first { it }
+        field.requestFocus()
+    }
+
     val hint = stringResource(R.string.password_hint)
     // Typing again takes the error away.
     LaunchedEffect(password) { snapshotFlow { password.text }.collect { wrong = 0 } }
@@ -219,7 +250,7 @@ private fun PasswordUnlock(locker: Locker, biometrics: Biometrics, onOpen: () ->
         hint,
         show = false,
         ImeAction.Done,
-        modifier = Modifier.graphicsLayer { translationX = shake.value.dp.toPx() },
+        modifier = Modifier.focusRequester(field).graphicsLayer { translationX = shake.value.dp.toPx() },
         error = wrong > 0,
         onDone = ::submit,
     )
@@ -239,13 +270,7 @@ private fun PasswordUnlock(locker: Locker, biometrics: Biometrics, onOpen: () ->
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .clickable(role = Role.Button) {
-                    scope.launch {
-                        val cipher = locker.shortcutCipher() ?: return@launch
-                        val ready = biometrics.unlock(title, usePassword, cipher) ?: return@launch
-                        if (locker.unlock(ready)) onOpen()
-                    }
-                },
+                .clickable(role = Role.Button) { scope.launch { fingerprint() } },
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {

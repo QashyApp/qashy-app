@@ -109,6 +109,17 @@ class WidgetContentTest {
         assertNull(decodeContent(encode(WidgetContent("ILS", null, emptyList())))!!.budget)
     }
 
+    /** Version 0.2.2 wrote one picture for each charge, not two. A locked widget keeps its copy. */
+    @Test
+    fun aCopyWrittenByTheLastVersionIsStillRead() {
+        val charge = SubFigure("Netflix", "₪54.90", today, tile = null)
+        val now = encode(WidgetContent("ILS", null, listOf(charge)))
+        // Without the second picture's empty length, and marked as the first format.
+        val old = now.copyOf(now.size - Int.SIZE_BYTES).also { it[0] = 1 }
+
+        assertEquals("Netflix", decodeContent(old)!!.subs.single().name)
+    }
+
     @Test
     fun aCopyInAnotherFormatIsDropped() {
         val bytes = encode(WidgetContent("ILS", null, emptyList()))

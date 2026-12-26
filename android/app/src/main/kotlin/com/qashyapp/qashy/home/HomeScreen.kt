@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -53,7 +54,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.budget.BudgetEditor
 import com.qashyapp.qashy.budget.BudgetKind
+import com.qashyapp.qashy.budget.BudgetRow
 import com.qashyapp.qashy.budget.BudgetViewModel
+import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.budget.Standing
 import com.qashyapp.qashy.budget.budgetTitle
 import com.qashyapp.qashy.category.CategoriesViewModel
@@ -78,6 +81,7 @@ import com.qashyapp.qashy.ui.NoticeBar
 import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.SwipeAction
 import com.qashyapp.qashy.ui.SwipeRow
+import com.qashyapp.qashy.ui.fadedEdges
 import com.qashyapp.qashy.ui.regionWeekStart
 import com.qashyapp.qashy.ui.rolling
 import com.qashyapp.qashy.ui.shortDate
@@ -156,6 +160,8 @@ fun HomeScreen(
                 due = if (page == 0) subscriptions?.due(today).orEmpty() else emptyList(),
                 subs = subs,
                 onNewBudget = budgets::add,
+                // The card is about the budget that is on Home.
+                onBudget = { plan, standing -> budgets.edit(BudgetRow(plan, standing, onHome = true)) },
                 older = if (page < back) ({ go(page + 1) }) else null,
                 newer = if (page > 0) ({ go(page - 1) }) else null,
                 thisMonth = if (page > 0) ({ go(0) }) else null,
@@ -217,6 +223,7 @@ private fun MonthPage(
     due: List<SubItem>,
     subs: SubsViewModel,
     onNewBudget: () -> Unit,
+    onBudget: (Plan, Standing) -> Unit,
     older: (() -> Unit)?,
     newer: (() -> Unit)?,
     thisMonth: (() -> Unit)?,
@@ -225,8 +232,10 @@ private fun MonthPage(
     val past = month != current
     val name = month.format(if (month.year == today.year) monthName else monthAndYear)
 
+    val list = rememberLazyListState()
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxSize().fadedEdges(list, Qashy.colors.background, bottom = false),
+        list,
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 104.dp),
     ) {
         item(key = "header") {
@@ -261,7 +270,8 @@ private fun MonthPage(
         val shown = state ?: return@LazyColumn
         item(key = "summary") {
             val title = shown.plan?.let { budgetTitle(it, shown.categories) }.orEmpty()
-            Summary(shown.summary, title, model.home, name, today, past, look, onNewBudget)
+            val open = shown.plan?.let { plan -> shown.summary.standing?.let { { onBudget(plan, it) } } }
+            Summary(shown.summary, title, model.home, name, today, past, look, onNewBudget, open)
         }
 
         if (due.isNotEmpty()) {
@@ -350,6 +360,7 @@ private fun Summary(
     past: Boolean,
     look: BudgetLook,
     onNewBudget: () -> Unit,
+    onOpen: (() -> Unit)?,
 ) {
     val standing = summary.standing
     val left = standing?.takeIf { !past }?.left
@@ -382,10 +393,17 @@ private fun Summary(
             val name = stringResource(R.string.budget_named, title)
             val words = verdict(standing, home, today, past)
             val spoken = "$name. ${words.spoken}"
-            when (look) {
-                BudgetLook.Ring -> RingCard(standing, name, words.note, spoken)
-                BudgetLook.Tank -> TankCard(standing, past, words.line, spoken)
-                BudgetLook.Days -> DaysCard(standing, today, past, words.line, spoken)
+            val edit = stringResource(R.string.edit)
+            Box(
+                Modifier.then(
+                    if (onOpen == null) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = edit, onClick = onOpen),
+                ),
+            ) {
+                when (look) {
+                    BudgetLook.Ring -> RingCard(standing, name, words.note, spoken)
+                    BudgetLook.Tank -> TankCard(standing, past, words.line, spoken)
+                    BudgetLook.Days -> DaysCard(standing, today, past, words.line, spoken)
+                }
             }
         } else if (!past) {
             Column(

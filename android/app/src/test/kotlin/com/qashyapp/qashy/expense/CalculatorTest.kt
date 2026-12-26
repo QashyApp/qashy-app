@@ -19,6 +19,18 @@ class CalculatorTest {
     }
 
     @Test
+    fun thousandsAreMarkedButNeverWhatFollowsAPoint() {
+        assertEquals("800,000", Calculator.grouped("800000"))
+        assertEquals("999", Calculator.grouped("999"))
+        assertEquals("1,234.5678+1,000-999,999.%", Calculator.grouped("1234.5678+1000-999999.%"))
+    }
+
+    @Test
+    fun clearingTakesTheWholeExpression() {
+        assertEquals("", Calculator.press("12.5+3", Calculator.CLEAR, 2))
+    }
+
+    @Test
     fun addsExactlyWhereBinaryFractionsWouldNot() {
         assertEquals("0.30", total("0.1+0.2"))
         assertEquals("10.01", total("10.004+0.001"))

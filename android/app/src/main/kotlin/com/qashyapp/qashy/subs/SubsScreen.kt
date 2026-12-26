@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -77,6 +78,7 @@ import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.NoticeBar
 import com.qashyapp.qashy.ui.SwipeAction
 import com.qashyapp.qashy.ui.SwipeRow
+import com.qashyapp.qashy.ui.fadedEdges
 import com.qashyapp.qashy.ui.rememberConfirm
 import com.qashyapp.qashy.ui.rolling
 import java.time.LocalDate
@@ -101,19 +103,21 @@ fun SubsScreen(model: SubsViewModel, categories: CategoriesViewModel, rates: Rat
     val all by categories.categories.collectAsStateWithLifecycle(emptyList())
     val passwordOn by model.passwordOn.collectAsStateWithLifecycle()
     var yearly by rememberSaveable { mutableStateOf(false) }
-    // Counted from the oldest month shown. The last is this one, so the one before is compared first.
-    var compared by rememberSaveable { mutableIntStateOf(4) }
+    // How many months back is compared with this one.
+    var back by rememberSaveable { mutableIntStateOf(1) }
 
     Box(Modifier.fillMaxSize()) {
+        val list = rememberLazyListState()
         LazyColumn(
-            Modifier.fillMaxSize().statusBarsPadding(),
+            Modifier.fillMaxSize().statusBarsPadding().fadedEdges(list, Qashy.colors.background, bottom = false),
+            list,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 104.dp),
         ) {
             item(key = "header") { Header(yearly) { yearly = it } }
             val shown = state ?: return@LazyColumn
             if (shown.items.isNotEmpty() || shown.months.any { it.second != 0L }) {
                 item(key = "total") { Total(shown, yearly, model.home, today) }
-                item(key = "months") { Months(shown.months, compared, model.home) { compared = it } }
+                item(key = "months") { Months(shown.months, back, model.home) { back = it } }
             }
             if (shown.items.isEmpty()) {
                 item(key = "empty") {
@@ -262,7 +266,8 @@ private fun Total(state: SubsState, yearly: Boolean, home: String, today: LocalD
 
 /** Six months side by side. Tapping an earlier one compares this month with it. */
 @Composable
-private fun Months(months: List<Pair<YearMonth, Long>>, compared: Int, home: String, onCompare: (Int) -> Unit) {
+private fun Months(months: List<Pair<YearMonth, Long>>, back: Int, home: String, onCompare: (Int) -> Unit) {
+    val compared = (months.lastIndex - back).coerceAtLeast(0)
     val top = months.maxOf { it.second }.coerceAtLeast(1)
     Column(
         Modifier
@@ -272,12 +277,15 @@ private fun Months(months: List<Pair<YearMonth, Long>>, compared: Int, home: Str
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(
-            Modifier.fillMaxWidth().height(96.dp).selectableGroup(),
+            Modifier.fillMaxWidth().selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.Bottom,
         ) {
+            // Months from before the app was used are left empty, so this one stays where it is.
+            repeat(MONTHS - months.size) { Spacer(Modifier.weight(1f)) }
             months.forEachIndexed { index, (month, total) ->
                 val current = index == months.lastIndex
-                val picked = index == compared
+                val picked = index == compared && !current
                 val label = stringResource(R.string.compare_with, month.format(monthName))
                 val height by animateDpAsState((total.toFloat() / top * 52).coerceAtLeast(6f).dp, label = "bar")
                 val ink = if (current || picked) Qashy.colors.ink else Qashy.colors.muted
@@ -285,28 +293,32 @@ private fun Months(months: List<Pair<YearMonth, Long>>, compared: Int, home: Str
                     Modifier
                 } else {
                     Modifier
-                        .selectable(picked, role = Role.RadioButton) { onCompare(index) }
+                        .selectable(picked, role = Role.RadioButton) { onCompare(months.lastIndex - index) }
                         .semantics { contentDescription = label }
                 }
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().then(choose),
+                    Modifier.weight(1f).then(choose),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Bottom),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(formatRounded(total, home), color = ink, style = QashyText.number, fontSize = 11.sp, maxLines = 1)
                     val shape = RoundedCornerShape(8.dp)
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(height)
-                            .background(if (current) Qashy.colors.accent else Qashy.colors.pill, shape)
-                            .then(if (picked) Modifier.border(2.dp, Qashy.colors.ink, shape) else Modifier),
-                    )
+                    Box(Modifier.fillMaxWidth().height(52.dp), contentAlignment = Alignment.BottomCenter) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(height)
+                                .background(if (current) Qashy.colors.accent else Qashy.colors.pill, shape)
+                                .then(if (picked) Modifier.border(2.dp, Qashy.colors.ink, shape) else Modifier),
+                        )
+                    }
                     Text(month.format(monthShort), color = ink, fontSize = 12.sp)
                 }
             }
         }
 
+        // A first month has nothing to be compared with.
+        if (months.size < 2) return@Column
         val (month, total) = months[compared]
         val difference = months.last().second - total
         val margin = formatRounded(abs(difference), home)
@@ -389,7 +401,7 @@ private fun DueEntry(model: SubsViewModel, item: SubItem, category: Category?, m
     val sub = item.sub
     val title = item.title(category)
     Timeline(sub.due, filled = true, modifier) {
-        SlideAway { leave ->
+        SlideAway(Modifier.clip(CARD)) { leave ->
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -435,6 +447,8 @@ private fun SubRow(model: SubsViewModel, item: SubItem, category: Category?, tod
 
     Timeline(sub.due, filled = false, modifier) {
         SwipeRow(
+            // The swipe stays in the card's own space, off the date and its line.
+            modifier = Modifier.clip(CARD),
             toLeft = SwipeAction(stringResource(R.string.delete), destructive = true) { model.delete(sub, title) },
             toRight = SwipeAction(stringResource(if (sub.paused) R.string.resume else R.string.pause)) {
                 model.togglePause(sub, title)

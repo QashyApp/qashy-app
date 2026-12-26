@@ -57,13 +57,13 @@ import com.qashyapp.qashy.money.fractionDigits
 import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.ui.AmountSheetBody
 import com.qashyapp.qashy.ui.CurrencyPills
 import com.qashyapp.qashy.ui.CurrencySheet
 import com.qashyapp.qashy.ui.DayPicker
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.SaveFailed
 import com.qashyapp.qashy.ui.Segmented
-import com.qashyapp.qashy.ui.SheetBody
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetTitle
 import com.qashyapp.qashy.ui.SwitchRow
@@ -108,7 +108,7 @@ fun SubSheet(
     val confirm = rememberConfirm()
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = Qashy.colors.sheet) {
-        SheetBody(
+        AmountSheetBody(
             button = {
                 val need = when {
                     draft.priceMinor <= 0 -> if (draft.expression.isEmpty()) R.string.need_amount else R.string.need_positive
@@ -128,16 +128,23 @@ fun SubSheet(
                     enabled = need == null,
                 )
             },
+            amount = {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    TypedAmount(draft.expression, draft.currency, draft.priceMinor)
+                }
+            },
+            keys = { compact -> Keypad(fractionDigits(draft.currency), onKey = draft::press, compact = compact) },
+            title = {
+                SheetTitle(
+                    stringResource(if (draft.editing == null) R.string.new_sub else R.string.edit_sub),
+                    Modifier.align(Alignment.CenterHorizontally),
+                    size = 17.sp,
+                )
+            },
+            head = { CurrencyPills(home, draft.currency, draft::chooseCurrency, onMore = { currencies = true }) },
         ) {
-            SheetTitle(
-                stringResource(if (draft.editing == null) R.string.new_sub else R.string.edit_sub),
-                Modifier.align(Alignment.CenterHorizontally),
-                size = 17.sp,
-            )
-            CurrencyPills(home, draft.currency, draft::chooseCurrency, onMore = { currencies = true })
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                TypedAmount(draft.expression, draft.currency, draft.priceMinor)
-                if (draft.currency != home) AtTodaysRate(draft, home, today, rates)
+            if (draft.currency != home) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { AtTodaysRate(draft, home, today, rates) }
             }
             LogoAndName(
                 draft.logo ?: category?.logo,
@@ -173,7 +180,6 @@ fun SubSheet(
             Reminder(draft, lock)
 
             CategoryChips(categories, setOfNotNull(draft.category), onPick = { draft.category = it }, onNew = onNewCategory)
-            Keypad(fractionDigits(draft.currency), onKey = draft::press)
         }
     }
 

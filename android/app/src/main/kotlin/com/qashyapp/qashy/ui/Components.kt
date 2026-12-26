@@ -19,8 +19,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -37,6 +39,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.theme.Qashy
@@ -48,13 +51,13 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
         modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .alpha(if (enabled) 1f else 0.4f)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .background(Qashy.colors.accent, RoundedCornerShape(28.dp))
+            .background(if (enabled) Qashy.colors.accent else Qashy.colors.well, RoundedCornerShape(28.dp))
             .padding(horizontal = 20.dp, vertical = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = Qashy.colors.onAccent, fontWeight = FontWeight.Bold, fontSize = 17.sp, textAlign = TextAlign.Center)
+        val ink = if (enabled) Qashy.colors.onAccent else Qashy.colors.muted
+        Text(text, color = ink, fontWeight = FontWeight.Bold, fontSize = 17.sp, textAlign = TextAlign.Center)
     }
 }
 
@@ -80,6 +83,8 @@ fun <T> Segmented(
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    /** How much of the width each takes, against the others. */
+    weight: (T) -> Float = { 1f },
 ) {
     Row(
         modifier
@@ -94,13 +99,23 @@ fun <T> Segmented(
             val fill by animateColorAsState(if (on) Qashy.colors.accent else Color.Transparent, label = "segment")
             Box(
                 Modifier
-                    .weight(1f)
+                    .weight(weight(option))
                     .heightIn(min = 44.dp)
                     .selectable(on, role = Role.RadioButton) { onSelect(option) }
                     .background(fill, RoundedCornerShape(20.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label(option), color = if (on) Qashy.colors.onAccent else Qashy.colors.ink, fontWeight = FontWeight.Bold)
+                // A long word in large text shrinks to fit: it never breaks in the middle.
+                Text(
+                    label(option),
+                    Modifier.padding(horizontal = 2.dp),
+                    color = if (on) Qashy.colors.onAccent else Qashy.colors.ink,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = LocalTextStyle.current.fontSize),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
@@ -136,9 +151,9 @@ fun SwitchRow(
             checked = checked,
             onCheckedChange = null,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Qashy.colors.onAccent,
+                checkedThumbColor = Color.White,
                 checkedTrackColor = Qashy.colors.accent,
-                uncheckedThumbColor = Qashy.colors.ink,
+                uncheckedThumbColor = Qashy.colors.muted,
                 uncheckedTrackColor = Qashy.colors.line,
                 uncheckedBorderColor = Color.Transparent,
             ),
@@ -149,11 +164,14 @@ fun SwitchRow(
 /** The frame shared by the four tabs: a large title above scrolling content. */
 @Composable
 fun TabScreen(title: String, content: @Composable ColumnScope.() -> Unit) {
+    val scroll = rememberScrollState()
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            // Below the status bar, with a fade where content leaves the top.
             .statusBarsPadding()
+            .fadedEdges(scroll, Qashy.colors.background, bottom = false)
+            .verticalScroll(scroll)
             .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 32.dp),
     ) {
         Text(title, style = QashyText.title, modifier = Modifier.padding(bottom = 18.dp).semantics { heading() })

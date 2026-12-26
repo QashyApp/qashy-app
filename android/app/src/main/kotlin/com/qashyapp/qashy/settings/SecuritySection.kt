@@ -1,6 +1,5 @@
 package com.qashyapp.qashy.settings
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -103,7 +102,7 @@ fun SecuritySection(settings: Settings, security: SecurityViewModel, biometrics:
                 Modifier.padding(bottom = 12.dp),
                 if (settings.lockedReminders) Icons.warning else Icons.bellOff,
             )
-            AnimatedVisibility(settings.lockedWidgets) {
+            if (settings.lockedWidgets) {
                 Warning(stringResource(R.string.widgets_show_locked), Modifier.padding(bottom = 12.dp))
             }
         } else {
@@ -113,7 +112,13 @@ fun SecuritySection(settings: Settings, security: SecurityViewModel, biometrics:
                 checked = settings.biometricLock,
                 onChange = { security.setBiometricLock(it, biometrics, confirmTitle) },
             )
-            Warning(stringResource(R.string.kept_outside_offer), Modifier.padding(bottom = 12.dp))
+            // Only something to know here; it warns in red when Password lock is being chosen.
+            Text(
+                stringResource(R.string.kept_outside_offer),
+                color = Qashy.colors.muted,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 2.dp, bottom = 12.dp),
+            )
         }
         // A sheet shows its own problems; these are the ones the switches can run into.
         val problem = when (security.problem) {
@@ -139,7 +144,8 @@ fun SecuritySection(settings: Settings, security: SecurityViewModel, biometrics:
                 Icon(Icons.forward, contentDescription = null)
             }
         }
-        AnimatedVisibility(passwordOn || settings.biometricLock) {
+        // The card's own change of size is the one animation here; a second would fight it.
+        if (passwordOn || settings.biometricLock) {
             Column {
                 HorizontalDivider()
                 Text(

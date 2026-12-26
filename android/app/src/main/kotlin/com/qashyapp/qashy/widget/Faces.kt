@@ -268,7 +268,8 @@ internal fun Painter.subscriptions(subs: List<SubFigure>, today: LocalDate): Str
     val muted = colors.muted.toArgb()
     val spoken = rows.mapIndexed { i, sub ->
         val y = start + i * step
-        sub.tile?.let { canvas.drawBitmap(it, null, RectF(pad, y, pad + tile, y + tile), null) }
+        val mark = if (night) sub.night ?: sub.tile else sub.tile
+        mark?.let { canvas.drawBitmap(it, null, RectF(pad, y, pad + tile, y + tile), null) }
         val x = pad + tile + 10
         val narrow = width < 230f
         val due = resources.dueWords(sub.due, today, withYear = !narrow)
