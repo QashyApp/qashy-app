@@ -74,6 +74,9 @@ With either lock on:
 - Qashy locks after it has been left for one minute. Right away and five minutes are the other choices.
 - The Standard lock also accepts the phone's PIN.
 - A forgotten password: the lock screen offers to erase everything and start over, after typing a confirmation.
+- Under Password lock the records are closed when the time away runs out, not only on the next visit.
+- If the settings are lost or damaged while the records are there, nothing shows before the phone's fingerprint or PIN (on a phone with a screen lock), or the password. Qashy then asks for the home currency. The Standard lock comes back on, and reminders and widgets past a password stay off until chosen again.
+- Erasing also drops everything that was open or half typed.
 
 Two switches work with or without a lock: hide Qashy's preview among recent apps (on whenever a lock is on) and block screenshots (off).
 
@@ -127,6 +130,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - A subscription has a price, a currency, a category, an optional name and logo, a next charge, and a cycle: weekly, monthly, yearly, or every so many weeks or months. A charge on the 31st falls on the last day of shorter months.
 - A charge becomes an expense only when marked paid. Mark paid also works before the due date. Skip drops that one charge. Missed charges come up one at a time, oldest first.
 - The expense is dated the due date, or today when paid early, and remembers which subscription it came from. Deleting a subscription keeps its expenses and forgets the link.
+- A charge that has an expense already, as after moving the dates back, keeps that expense as it is: marking it paid only moves to the next date, and says so.
 - Tapping one edits it, swiping left deletes it and swiping right pauses or resumes it.
 - The tab is a timeline: the monthly or yearly total, a bar of paid against still to pay, a six-month comparison, then charges by date (due now, next 7 days, later this month, next month, paused).
 - The comparison covers subscription spending only. Tapping a month compares this month with it.
@@ -136,6 +140,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - A notification, chosen per subscription and off to start with. It goes out a set number of days before the charge (1 to 30), and again on the due day if still unpaid. It shows the name and amount.
 - "Repeat Alert" sends it again in between: daily, every 2 or 3 days, or weekly, offering only what is shorter than the number of days. Repeats stop on the due day.
 - Sent at about 9:00.
+- Each reminder goes out once. One held back because notifications were off goes out if they are allowed again that day.
 - With Password lock, "Reminders while locked" (on to start with) keeps a copy of what reminders need outside the password: the name, price and dates of each subscription that has one. The copy is encrypted with a key that stays in the phone's security hardware and is left out of backups. Switched off, the copy is deleted and there are no reminders while Password lock is on. Each subscription keeps its reminder setting.
 - First setup and Settings say this where the lock is chosen.
 
@@ -159,6 +164,8 @@ Settings, under Your data.
 - **Spreadsheet**: the expenses as CSV. It isn't protected and can't be restored.
 - The file is saved where you pick. Nothing exports on its own, and Qashy asks for no storage permission.
 - **Restore** replaces everything on the phone with what the backup holds, after showing both side by side. It can't be undone.
+- A restore happens whole or not at all. One cut off finishes before anything is shown.
+- A file with values no real use would produce is refused whole. The limits are in [`backup-format.md`](backup-format.md).
 - Importing from other apps is not part of this design.
 
 ## Sync
@@ -171,7 +178,8 @@ Settings, under Your data.
 - That question comes up only while a group is being formed. From then on the group's records are the correct ones: a device that joins takes them, after a warning and a backup offer.
 - A device that joins gets the full history and the pictures added to it, then only changes.
 - The latest change wins, for the record as a whole. A delete beats an edit. Changes are ordered by UTC time, with a counter for when a clock is behind.
-- Restoring a backup in a group reaches every device, so what was added since the backup is deleted on all of them. It says so clearly first.
+- Restoring a backup in a group reaches every device, so what was added since the backup is deleted on all of them, also on one that was away and syncs later. It says so clearly first. What is added after the restore stays.
+- A phone filled from a backup of a whole other phone has that phone's records and not its key. It leaves the group and asks to be paired again.
 - Settings that change the numbers are shared: the home currency and "Preserve budget limit history". The look, the budget on Home and the lock stay on each device.
 - While Qashy is open, a change goes out a moment after it is made. Closed, it checks about every 30 minutes, which is on once paired. "Instant sync", off to start with, stays ready under a permanent notification.
 - A device with Password lock syncs only while unlocked. A device on Standard holds the same records with less protection.

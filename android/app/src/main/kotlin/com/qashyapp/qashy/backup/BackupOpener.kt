@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import com.qashyapp.qashy.R
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Opening a picked backup file, asking for its password if it has one. */
@@ -29,6 +30,7 @@ class BackupOpener(
     /** Why the last file couldn't be opened, as a line to show. */
     var problem by mutableStateOf<Int?>(null)
     val password = TextFieldState()
+    private var job: Job? = null
 
     fun picked(uri: Uri?) {
         if (uri == null) return
@@ -58,6 +60,12 @@ class BackupOpener(
         wrong = false
     }
 
+    /** Drops the file, and whatever is still being done with it. */
+    fun forget() {
+        job?.cancel()
+        cancel()
+    }
+
     fun cancel() {
         waiting = null
         wrong = false
@@ -68,7 +76,7 @@ class BackupOpener(
     private fun attempt(work: suspend () -> Unit) {
         if (busy) return
         busy = true
-        scope.launch {
+        job = scope.launch {
             try {
                 work()
             } catch (error: CancellationException) {

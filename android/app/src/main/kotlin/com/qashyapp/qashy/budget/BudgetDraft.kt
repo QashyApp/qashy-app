@@ -2,6 +2,7 @@ package com.qashyapp.qashy.budget
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.qashyapp.qashy.data.Ledger
@@ -30,6 +31,9 @@ class BudgetDraft(val editing: Plan?, val currency: String, today: LocalDate, va
     var categories by mutableStateOf(editing?.categories.orEmpty())
     var carries by mutableStateOf(old?.carryFrom != null)
     var onHome by mutableStateOf(wasOnHome)
+
+    /** How often saving has failed: the sheet comes back anew each time, and says so. */
+    var failures by mutableIntStateOf(0)
 
     val amountMinor: Long
         get() = toMinor(Calculator.total(expression, fractionDigits(currency)), currency)

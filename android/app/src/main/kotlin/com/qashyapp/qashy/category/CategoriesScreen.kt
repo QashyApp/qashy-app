@@ -3,6 +3,7 @@ package com.qashyapp.qashy.category
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +38,7 @@ import com.qashyapp.qashy.R
 import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.ui.NoticeBar
 import com.qashyapp.qashy.ui.SheetButton
 
 @Composable
@@ -44,63 +46,67 @@ fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
     val categories by model.categories.collectAsStateWithLifecycle(emptyList())
     val counts by model.counts.collectAsStateWithLifecycle(emptyList())
     val used = counts.associate { it.categoryId to it.count }
+    val subscribed by model.subscriptionCounts.collectAsStateWithLifecycle(emptyMap())
     // The id of the category being changed, or "" for a new one.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
 
-    LazyColumn(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.categories),
-                    Modifier.weight(1f).semantics { heading() },
-                    style = QashyText.title,
-                )
-                SheetButton(stringResource(R.string.done), onDone)
-            }
-        }
-        items(categories, key = { it.id }) { category ->
-            val count = used[category.id] ?: 0
-            Row(
-                Modifier
-                    .animateItem()
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .clickable(role = Role.Button) { editing = category.id }
-                    .background(Qashy.colors.card)
-                    .heightIn(min = 68.dp)
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                LogoTile(category.logo, category.name, 42.dp, radius = 15.dp)
-                Column {
-                    Text(category.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        if (count == 0) {
-                            stringResource(R.string.expenses_none)
-                        } else {
-                            pluralStringResource(R.plurals.expenses, count, count)
-                        },
-                        color = Qashy.colors.muted,
-                        fontSize = 13.sp,
+                        stringResource(R.string.categories),
+                        Modifier.weight(1f).semantics { heading() },
+                        style = QashyText.title,
                     )
+                    SheetButton(stringResource(R.string.done), onDone)
                 }
             }
+            items(categories, key = { it.id }) { category ->
+                val count = used[category.id] ?: 0
+                Row(
+                    Modifier
+                        .animateItem()
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .clickable(role = Role.Button) { editing = category.id }
+                        .background(Qashy.colors.card)
+                        .heightIn(min = 68.dp)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    LogoTile(category.logo, category.name, 42.dp, radius = 15.dp)
+                    Column {
+                        Text(category.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            if (count == 0) {
+                                stringResource(R.string.expenses_none)
+                            } else {
+                                pluralStringResource(R.plurals.expenses, count, count)
+                            },
+                            color = Qashy.colors.muted,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+            }
+            item {
+                SheetButton(
+                    stringResource(R.string.category_new),
+                    onClick = { editing = "" },
+                    Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 24.dp),
+                    filled = true,
+                )
+            }
         }
-        item {
-            SheetButton(
-                stringResource(R.string.category_new),
-                onClick = { editing = "" },
-                Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 24.dp),
-                filled = true,
-            )
-        }
+        NoticeBar(model.notices, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
     }
 
     editing?.let { id ->
@@ -111,6 +117,7 @@ fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
             category = category,
             others = categories.filter { it.id != id },
             expenses = used[id] ?: 0,
+            subscriptions = subscribed[id] ?: 0,
             onSave = { name, logo, picture ->
                 model.save(category, name, logo, picture)
                 editing = null

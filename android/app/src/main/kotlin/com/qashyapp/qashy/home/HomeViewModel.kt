@@ -15,6 +15,8 @@ import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.expense.ExpenseDraft
+import com.qashyapp.qashy.logo.PickedImage
+import com.qashyapp.qashy.ui.write
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.rates.fillPending
@@ -23,6 +25,7 @@ import com.qashyapp.qashy.ui.Notices
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -118,8 +121,17 @@ class HomeViewModel(
         this.draft = null
         viewModelScope.launch {
             val editing = draft.editing
-            val expense = draft.build(ledger, rates) ?: return@launch
-            ledger.save(expense)
+            val expense = try {
+                draft.build(rates)?.also { ledger.save(it, draft.picture?.takeIf { picture -> picture.id == it.logo }) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // The sheet comes back with everything in it. A lock that closed the records clears it.
+                if (ledger.isOpen && this@HomeViewModel.draft == null) {
+                    this@HomeViewModel.draft = draft.apply { failures++ }
+                }
+                null
+            } ?: return@launch
             shown = YearMonth.from(LocalDate.ofEpochDay(expense.day))
             if (editing == null) {
                 val amount = formatMoney(expense.amountMinor, home)
@@ -132,18 +144,13 @@ class HomeViewModel(
     }
 
     fun delete(expense: Expense, name: String) {
-        viewModelScope.launch {
+        viewModelScope.write(ledger, notices) {
             // Its picture too: a clean-up before Undo would take that from under it.
             val picture = expense.logo?.takeIf { it.startsWith("image:") }?.substringAfter(':')
-            val bytes = picture?.let { ledger.image(it) }
+            val kept = picture?.let { id -> ledger.image(id)?.let { PickedImage("image:$id", it) } }
             // Gone from the database at once; only this screen keeps it, for as long as Undo shows.
             ledger.delete(expense.id)
-            notices.show(
-                Notice(R.string.deleted, name, undo = {
-                    if (picture != null && bytes != null) ledger.addImage(picture, bytes)
-                    ledger.save(expense)
-                }),
-            )
+            notices.show(Notice(R.string.deleted, name, undo = { ledger.save(expense, kept) }))
         }
     }
 

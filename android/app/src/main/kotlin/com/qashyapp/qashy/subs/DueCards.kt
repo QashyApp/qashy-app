@@ -38,10 +38,12 @@ import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.ui.STILL_HERE_MILLIS
 import com.qashyapp.qashy.ui.rememberConfirm
 import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val CARD = RoundedCornerShape(22.dp)
@@ -148,6 +150,10 @@ internal fun SlideAway(
                 scope.launch {
                     gone.animateTo(direction.toFloat(), tween(260))
                     then()
+                    // Still here a moment later: it didn't work after all, so it comes back.
+                    delay(STILL_HERE_MILLIS)
+                    gone.animateTo(0f)
+                    leaving = false
                 }
             }
         }

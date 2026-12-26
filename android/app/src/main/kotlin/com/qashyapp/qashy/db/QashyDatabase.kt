@@ -276,6 +276,25 @@ interface ExpenseDao {
     @Upsert
     suspend fun save(expense: Expense)
 
+    /** Only the rate's fields, and only while everything they come from is as it was. */
+    @Query(
+        "UPDATE expense SET amountMinor = :amountMinor, rate = :rate, ratePending = :pending, updatedAt = :now " +
+            "WHERE id = :id AND ratePending AND amountMinor = :was AND rate IS :wasRate " +
+            "AND currency = :currency AND originalMinor = :originalMinor AND day = :day",
+    )
+    suspend fun fillRate(
+        id: String,
+        amountMinor: Long,
+        rate: String,
+        pending: Boolean,
+        now: Long,
+        was: Long,
+        wasRate: String?,
+        currency: String,
+        originalMinor: Long,
+        day: Long,
+    ): Int
+
     @Query("DELETE FROM expense WHERE id = :id")
     suspend fun delete(id: String)
 }
@@ -318,11 +337,20 @@ interface SubscriptionDao {
     @Query("UPDATE expense SET subscriptionId = :id WHERE id IN (:expenses)")
     suspend fun linkPayments(id: String, expenses: List<String>)
 
-    /** A charge paid: the expense and the next due day are saved together or not at all. */
+    @Query("SELECT EXISTS (SELECT 1 FROM expense WHERE id = :id)")
+    suspend fun hasExpense(id: String): Boolean
+
+    /**
+     * A charge paid: the expense and the next due day are saved together or not at all. A charge
+     * that was paid before keeps the expense it made then, edits and all, and only the due day moves
+     * on. True when the expense is new.
+     */
     @Transaction
-    suspend fun pay(expense: Expense, next: Subscription) {
-        saveExpense(expense)
+    suspend fun pay(expense: Expense, next: Subscription): Boolean {
+        val paid = hasExpense(expense.id)
+        if (!paid) saveExpense(expense)
         save(next)
+        return !paid
     }
 
     @Transaction
@@ -381,6 +409,10 @@ interface RateDao {
     @Query("SELECT * FROM rate WHERE currency = :currency AND home = :home ORDER BY day DESC LIMIT 1")
     suspend fun latest(currency: String, home: String): Rate?
 
+    /** The home currency of the newest rate, a fair guess at the one amounts are in. */
+    @Query("SELECT home FROM rate ORDER BY day DESC LIMIT 1")
+    suspend fun lastHome(): String?
+
     @Upsert
     suspend fun save(rate: Rate)
 
@@ -395,6 +427,13 @@ interface RateDao {
     )
     suspend fun deleteUnused()
 }
+
+/**
+ * A restore's settings, written with its records so that neither can be had without the other, and
+ * kept until they are in the settings. At most one row.
+ */
+@Entity(tableName = "restoring")
+data class PendingRestore(@PrimaryKey val one: Int, val settings: String)
 
 /** Every table at once, for a backup. */
 data class Tables(
@@ -412,6 +451,15 @@ data class Counts(val expenses: Int, val budgets: Int, val subscriptions: Int, v
 
 @Dao
 interface BackupDao {
+    @Query("SELECT settings FROM restoring")
+    suspend fun pending(): String?
+
+    @Upsert
+    suspend fun keep(restore: PendingRestore)
+
+    @Query("DELETE FROM restoring")
+    suspend fun finished()
+
     @Query(
         "SELECT (SELECT COUNT(*) FROM expense) AS expenses, (SELECT COUNT(*) FROM budget) AS budgets, " +
             "(SELECT COUNT(*) FROM subscription) AS subscriptions, (SELECT COUNT(*) FROM category) AS categories",
@@ -522,17 +570,19 @@ interface BackupDao {
         Image::class,
         Member::class,
         Peer::class,
+        PendingRestore::class,
         Rate::class,
         Shared::class,
         Subscription::class,
         SyncState::class,
     ],
-    version = 5,
+    version = 6,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
     ],
 )
 abstract class QashyDatabase : RoomDatabase() {

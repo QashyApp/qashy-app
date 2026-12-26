@@ -12,8 +12,10 @@ import com.qashyapp.qashy.data.SHARED_HISTORY
 import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.ui.Notice
 import com.qashyapp.qashy.ui.Notices
+import com.qashyapp.qashy.ui.write
 import java.time.DayOfWeek
 import java.time.LocalDate
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -84,16 +86,25 @@ class BudgetViewModel(
         if (this.draft !== draft) return
         this.draft = null
         viewModelScope.launch {
-            val plan = draft.build(today, settings.settings.first().preserveHistory)
-            ledger.saveBudget(plan)
-            if (draft.onHome) settings.setHomeBudget(plan.budget.id)
-            // What an edit replaced is gone for good.
-            ledger.clean()
+            try {
+                val plan = draft.build(today, settings.settings.first().preserveHistory)
+                ledger.saveBudget(plan)
+                if (draft.onHome) settings.setHomeBudget(plan.budget.id)
+                // What an edit replaced is gone for good.
+                ledger.clean()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // The sheet comes back with everything in it. A lock that closed the records clears it.
+                if (ledger.isOpen && this@BudgetViewModel.draft == null) {
+                    this@BudgetViewModel.draft = draft.apply { failures++ }
+                }
+            }
         }
     }
 
     fun delete(plan: Plan, title: String) {
-        viewModelScope.launch {
+        viewModelScope.write(ledger, notices) {
             // Gone from the database at once; only this screen keeps it, for as long as Undo shows.
             ledger.deleteBudget(plan.budget.id)
             notices.show(Notice(R.string.deleted, title, undo = { ledger.saveBudget(plan) }))

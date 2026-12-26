@@ -18,8 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,7 +38,11 @@ import androidx.compose.ui.unit.dp
 import com.qashyapp.qashy.theme.Qashy
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** How long a row that was sent away may take to go. */
+internal const val STILL_HERE_MILLIS = 1_000L
 
 /** What a swipe one way does. A [destructive] one takes the row away with it. */
 class SwipeAction(val label: String, val destructive: Boolean = false, val run: () -> Unit)
@@ -124,6 +128,9 @@ fun SwipeRow(
                                     drag = value
                                 }
                                 action.run()
+                                // Still here a moment later: it wasn't deleted after all, so it comes back.
+                                delay(STILL_HERE_MILLIS)
+                                animate(drag, 0f) { value, _ -> drag = value }
                             } else {
                                 action?.run?.invoke()
                                 animate(drag, 0f, animationSpec = spring(dampingRatio = 0.7f)) { value, _ ->

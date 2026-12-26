@@ -1,11 +1,13 @@
 package com.qashyapp.qashy.expense
 
+import java.math.BigDecimal
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CalculatorTest {
-    private fun type(keys: String, decimals: Int = 2) =
-        keys.fold("") { typed, key -> Calculator.press(typed, key, decimals) }
+    private fun type(keys: String, decimals: Int = 2, from: String = "") =
+        keys.fold(from) { typed, key -> Calculator.press(typed, key, decimals) }
 
     private fun total(expression: String) = Calculator.total(expression, 2).toPlainString()
 
@@ -61,5 +63,13 @@ class CalculatorTest {
     @Test
     fun deleteTakesBackOneKey() {
         assertEquals("50+", type("50+3<"))
+    }
+
+    @Test
+    fun percentagesCantRunPastTheMost() {
+        val typed = type("9999999+9999999%=+9999999%")
+        assertTrue(Calculator.total(typed, 2) <= BigDecimal(999_999_999))
+        // What is there can still be taken back, key by key.
+        assertEquals("", type("<".repeat(typed.length), from = typed))
     }
 }

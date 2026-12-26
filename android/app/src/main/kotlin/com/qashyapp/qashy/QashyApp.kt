@@ -3,14 +3,19 @@ package com.qashyapp.qashy
 import android.app.Application
 import android.content.Context
 import androidx.annotation.RequiresApi
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.qashyapp.qashy.backup.BackupFile
 import com.qashyapp.qashy.backup.Backups
 import com.qashyapp.qashy.backup.Documents
+import com.qashyapp.qashy.backup.finishRestore
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.data.SHARED_CURRENCY
 import com.qashyapp.qashy.data.SHARED_HISTORY
 import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.db.DatabaseFile
+import com.qashyapp.qashy.db.QashyDatabase
 import com.qashyapp.qashy.lock.Argon2Hasher
 import com.qashyapp.qashy.lock.Gate
 import com.qashyapp.qashy.lock.KeyVault
@@ -20,10 +25,12 @@ import com.qashyapp.qashy.logo.LogoLibrary
 import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.subs.ReminderCopy
 import com.qashyapp.qashy.subs.Reminders
+import com.qashyapp.qashy.sync.Identity
 import com.qashyapp.qashy.sync.SYNC_ANDROID
 import com.qashyapp.qashy.sync.SyncHub
 import com.qashyapp.qashy.sync.SyncJob
 import com.qashyapp.qashy.sync.SyncService
+import com.qashyapp.qashy.sync.SyncStore
 import com.qashyapp.qashy.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +43,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Every shared part of the app is created here and handed to whoever needs it. */
 class AppContainer(context: Context) {
@@ -43,8 +51,13 @@ class AppContainer(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val settings = SettingsStore(context)
-    val locker = Locker(context, DatabaseFile(context), KeyVault(Argon2Hasher()))
-    val gate = Gate({ locker.passwordOn.value }, locker::lock, scope)
+    val locker = Locker(context, DatabaseFile(context), KeyVault(Argon2Hasher()), opening = ::opening)
+
+    /** True while records are here without the settings they were kept with: see [prepare]. */
+    var damaged by mutableStateOf(false)
+        private set
+
+    val gate = Gate({ locker.passwordOn.value }, locker::lock, scope, unsure = { damaged })
     val ledger = Ledger(locker)
     val backups = Backups(locker, ledger, settings, BackupFile(Argon2Hasher()))
     val documents = Documents(context.contentResolver)
@@ -55,7 +68,7 @@ class AppContainer(context: Context) {
 
     /** Only used where Android is new enough to sync. */
     @delegate:RequiresApi(SYNC_ANDROID)
-    val sync by lazy { SyncHub(context, locker, ledger) }
+    val sync by lazy { SyncHub(context, locker, ledger, ::lockIfDue) }
 
     init {
         scope.launch { locker.opened.collect { if (it == null) art.forgetOwn() } }
@@ -88,11 +101,16 @@ class AppContainer(context: Context) {
         scope.launch {
             settings.settings.map { it.instantSync }.distinctUntilChanged().collect { if (!it) SyncService.set(context, false) }
         }
-        // A group that has ended leaves nothing to stay ready for.
+        // A group that has ended leaves nothing to stay ready for, and a new one ends the reminder
+        // that this phone had left one behind.
         scope.launch {
-            ledger.members.map { it.isEmpty() }.distinctUntilChanged().filter { it }.collect {
-                settings.setBackgroundSync(false)
-                settings.setInstantSync(false)
+            ledger.members.map { it.isEmpty() }.distinctUntilChanged().collect { alone ->
+                if (alone) {
+                    settings.setBackgroundSync(false)
+                    settings.setInstantSync(false)
+                } else {
+                    settings.setPairAgain(false)
+                }
             }
         }
         // What the sync group holds in common wins over what this phone had.
@@ -110,8 +128,57 @@ class AppContainer(context: Context) {
         }
     }
 
+    /** Run on every opening of the records, before anything sees them. */
+    private suspend fun opening(database: QashyDatabase) {
+        finishRestore(database, settings)
+        // Records moved over from another phone keep its group, but not the key it was joined with.
+        if (database.sync().members().isNotEmpty()) {
+            // A key store that can't answer now proves nothing.
+            val key = runCatching { Identity().publicKey().encoded }.getOrNull() ?: return
+            if (SyncStore(database, "").forgetUnlessMine(key)) settings.setPairAgain(true)
+        }
+    }
+
+    /**
+     * Run before anything is shown. It tells a new install apart from one whose settings are lost,
+     * so that records are never shown, or set up over, without a check.
+     */
+    suspend fun prepare() {
+        if (settings.settings.first().setupDone) {
+            settings.noteSetUp()
+            return
+        }
+        // A restore cut off during setup finishes as the records open, and finishes setup with it.
+        if (!locker.passwordOn.value && locker.hasRecords) runCatching { locker.database() }
+        damaged = !settings.settings.first().setupDone && (settings.wasSetUp || locker.passwordOn.value)
+    }
+
+    /** Lost settings have been replaced. */
+    fun recovered() {
+        damaged = false
+    }
+
+    /** Everything goes, so that the app starts as on a new phone. */
+    suspend fun erase() {
+        // Settings first: with setup undone, nothing reads or remakes the data.
+        settings.clear()
+        locker.erase()
+        settings.forgetSetUp()
+        // The key this phone synced with goes too.
+        Identity().erase()
+        damaged = false
+        addFirstExpense = false
+        request.value = null
+    }
+
+    /** Shuts a password's records once their time is up, which a frozen app's timer may miss. */
+    suspend fun lockIfDue() {
+        withContext(Dispatchers.Main.immediate) { gate.expire() }?.join()
+    }
+
     /** Opens the records for a sync in the background. A password keeps them shut. */
     suspend fun openForSync(): Boolean {
+        lockIfDue()
         if (locker.opened.value != null) return true
         if (locker.passwordOn.value || !settings.settings.first().setupDone) return false
         locker.database()
@@ -120,7 +187,10 @@ class AppContainer(context: Context) {
 
     /** For work that must finish though no screen is there, as when Android wakes a receiver. */
     fun inBackground(work: suspend () -> Unit) {
-        scope.launch { work() }
+        scope.launch {
+            lockIfDue()
+            work()
+        }
     }
 
     /** Set when setup ends on "Add your first expense", and read once by Home. */

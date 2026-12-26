@@ -11,9 +11,40 @@ fun fractionDigits(code: String): Int = Currency.getInstance(code).defaultFracti
 
 fun currencySymbol(code: String): String = Currency.getInstance(code).getSymbol(Locale.US)
 
-/** Money is stored as a whole number of the currency's smallest unit: ₪12.50 is 1250, ¥12 is 12. */
-fun toMinor(amount: BigDecimal, code: String): Long =
-    amount.movePointRight(fractionDigits(code)).setScale(0, RoundingMode.HALF_UP).longValueExact()
+/**
+ * The most one amount may come to, in the currency's smallest unit: far past any real one, and small
+ * enough that the sums worked out from amounts stay numbers.
+ */
+const val MOST_MINOR = 1_000_000_000_000_000L
+
+/**
+ * Money is stored as a whole number of the currency's smallest unit: ₪12.50 is 1250, ¥12 is 12.
+ * Past [MOST_MINOR] it gives one step beyond it, so that too much can be told and never wraps round.
+ */
+fun toMinor(amount: BigDecimal, code: String): Long {
+    val beyond = (MOST_MINOR + 1) * amount.signum()
+    // Told by its size before it is moved or rounded, either of which writes a huge exponent out in full.
+    val digits = amount.precision().toLong() - amount.scale() + fractionDigits(code)
+    if (digits > 19) return beyond
+    if (digits < 0) return 0
+    val minor = amount.movePointRight(fractionDigits(code)).setScale(0, RoundingMode.HALF_UP)
+    return if (minor.abs() <= BigDecimal.valueOf(MOST_MINOR)) minor.longValueExact() else beyond
+}
+
+/** A sum that stops at the end of what a number holds rather than wrap round to the other. */
+fun addCapped(a: Long, b: Long): Long {
+    val sum = a + b
+    return if ((a xor sum) and (b xor sum) < 0) if (a < 0) Long.MIN_VALUE else Long.MAX_VALUE else sum
+}
+
+fun timesCapped(amount: Long, count: Int): Long =
+    if (Math.multiplyHigh(amount, count.toLong()) == (amount * count shr 63)) {
+        amount * count
+    } else if ((amount < 0) == (count < 0)) {
+        Long.MAX_VALUE
+    } else {
+        Long.MIN_VALUE
+    }
 
 fun toMinor(whole: Int, code: String): Long = toMinor(BigDecimal(whole), code)
 

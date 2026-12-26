@@ -37,4 +37,25 @@ class MoneyTest {
         assertEquals("¥1,200", formatMoney(1_200, "JPY"))
         assertEquals("₪12", formatRounded(1_249, "ILS"))
     }
+
+    @Test
+    fun pastTheMostItStopsRatherThanThrows() {
+        assertEquals(MOST_MINOR, toMinor(BigDecimal("10000000000000"), "ILS"))
+        for (huge in listOf("10000000000000.01", "1e30", "1e999999999")) {
+            assertEquals(huge, MOST_MINOR + 1, toMinor(BigDecimal(huge), "ILS"))
+            assertEquals(huge, -(MOST_MINOR + 1), toMinor(BigDecimal("-$huge"), "ILS"))
+        }
+        assertEquals(0, toMinor(BigDecimal("1e-999999999"), "ILS"))
+        assertEquals(1, toMinor(BigDecimal("0.005"), "ILS"))
+    }
+
+    @Test
+    fun totalsStopRatherThanWrapRound() {
+        assertEquals(Long.MAX_VALUE, addCapped(Long.MAX_VALUE, 1))
+        assertEquals(Long.MIN_VALUE, addCapped(Long.MIN_VALUE, -1))
+        assertEquals(3, addCapped(1, 2))
+        assertEquals(Long.MAX_VALUE, timesCapped(MOST_MINOR, 100_000))
+        assertEquals(Long.MIN_VALUE, timesCapped(-MOST_MINOR, 100_000))
+        assertEquals(-6, timesCapped(-2, 3))
+    }
 }

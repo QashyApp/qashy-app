@@ -71,7 +71,12 @@ The logo library is one file, `app/src/main/assets/logos.bin`, committed to the 
 - Widgets use Android's own `RemoteViews`, with no library. The home screen can't load the app's fonts, so each widget is drawn as one picture, with a touch area over its add button and a description for screen readers.
 - While a password keeps the database closed, widgets are drawn from a copy of their own, protected like the reminders' one. It is written only while "Widgets while locked" is on.
 - One inexact alarm redraws widgets after midnight. It doesn't wake the phone.
-- A backup is JSON in [the shared format](../spec/backup-format.md), built and read with Android's own `org.json`, not a copy of the database. Files are picked and saved through Android's file picker, with no storage permission.
+- A backup is JSON in [the shared format](../spec/backup-format.md), built and read with Android's own `org.json`, not a copy of the database. It is written and read one record at a time, so a large one is never held twice. Files are picked and saved through Android's file picker, with no storage permission.
+- A restore writes the records, and the settings still to be written, in one transaction. The settings follow, on the next opening if need be.
+- A restore in a sync group notes its time. Records made before it are dropped wherever they are, however late they arrive.
+- An empty file beside the settings notes that setup finished, to tell lost settings from a new install.
+- Screens keep their state in a store of their own, which erasing replaces.
+- A password's database is closed by a timer in the running app when the lock delay runs out, and background work checks the time before it reads.
 - Sync is Android's own TLS 1.3, offering only X25519MLKEM768, with each side checking the other against the key it learned when pairing. That key is an EC P-256 key in the Android Keystore. A handshake has 20 seconds, and only a few callers are answered at once. No sync library.
 - Devices find each other with Android's network service discovery, under a made-up name each time. A device gives its own name only while pairing.
 - SQL triggers note every change in the database, so no write can be missed. A deleted record leaves a marker with only its ID, until every device in the group has it, and none at all without a group.

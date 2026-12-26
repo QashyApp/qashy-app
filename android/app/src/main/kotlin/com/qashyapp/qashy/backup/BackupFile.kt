@@ -21,8 +21,8 @@ import javax.crypto.spec.SecretKeySpec
 class BackupFile(private val hasher: PasswordHasher, private val random: SecureRandom = SecureRandom()) {
 
     fun write(backup: Backup, password: CharSequence?, cost: HashCost = HashCost()): ByteArray {
-        val plain = backup.toJson().toByteArray()
-        if (password == null) return plain
+        val plain = Plain().also { backup.writeJson(it) }
+        if (password == null) return plain.toByteArray().also { plain.wipe() }
         val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
         val iv = ByteArray(IV_BYTES).also(random::nextBytes)
         val header = ByteArrayOutputStream().also { bytes ->
@@ -36,10 +36,22 @@ class BackupFile(private val hasher: PasswordHasher, private val random: SecureR
             }
         }.toByteArray()
         return try {
-            header + withKey(password, salt, cost) { cipher(Cipher.ENCRYPT_MODE, it, iv, header).doFinal(plain) }
+            // Encrypted straight into the file's own bytes, so there is never a second copy of them.
+            header.copyOf(header.size + plain.size() + TAG_BITS / 8).also { file ->
+                withKey(password, salt, cost) {
+                    cipher(Cipher.ENCRYPT_MODE, it, iv, header).doFinal(plain.bytes, 0, plain.size(), file, header.size)
+                }
+            }
         } finally {
-            plain.fill(0)
+            plain.wipe()
         }
+    }
+
+    /** Gives at the bytes written so far without copying them, and can blank them. */
+    private class Plain : ByteArrayOutputStream() {
+        val bytes: ByteArray get() = buf
+
+        fun wipe() = buf.fill(0)
     }
 
     fun isProtected(file: ByteArray): Boolean = file.size >= MAGIC.size && MAGIC.indices.all { file[it] == MAGIC[it] }

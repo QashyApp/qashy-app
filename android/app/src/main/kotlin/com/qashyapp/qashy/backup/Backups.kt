@@ -1,5 +1,7 @@
 package com.qashyapp.qashy.backup
 
+import android.util.Log
+import androidx.room3.withWriteTransaction
 import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.data.SHARED_CURRENCY
@@ -8,8 +10,12 @@ import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.db.BudgetCategory
 import com.qashyapp.qashy.db.Counts
+import com.qashyapp.qashy.db.PendingRestore
+import com.qashyapp.qashy.db.QashyDatabase
 import com.qashyapp.qashy.db.Tables
 import com.qashyapp.qashy.lock.Locker
+import com.qashyapp.qashy.sync.SyncStore
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -27,10 +33,16 @@ class Backups(
      * that could not be restored is never saved.
      */
     suspend fun export(password: CharSequence?): ByteArray {
+        // A function of its own, so that the records are let go before the file is read back.
+        val bytes = written(password)
+        if (bytes.size > MOST_BACKUP_BYTES) throw BackupTooLarge()
+        withContext(Dispatchers.Default) { checkNotNull(file.read(bytes, password)) }
+        return bytes
+    }
+
+    private suspend fun written(password: CharSequence?): ByteArray {
         val backup = gather()
-        return withContext(Dispatchers.Default) {
-            file.write(backup, password).also { checkNotNull(file.read(it, password)) }
-        }
+        return withContext(Dispatchers.Default) { file.write(backup, password) }
     }
 
     suspend fun spreadsheetExport(): ByteArray {
@@ -47,7 +59,6 @@ class Backups(
 
     suspend fun onPhone(): Counts = locker.database().backup().counts()
 
-    /** Replaces everything with what [backup] holds. Lock settings stay as they are. */
     /** The names of the other phones in the sync group, which a restore reaches as well. */
     suspend fun others(): List<String> {
         val dao = locker.database().sync()
@@ -55,14 +66,32 @@ class Backups(
         return dao.members().filter { it.id != self }.map { it.name }
     }
 
-    suspend fun restore(backup: Backup) {
-        locker.database().backup().replace(backup.tables())
-        // Amounts are in the backup's currency, so its settings come in right behind its data.
-        settings.restore(backup.settings)
-        ledger.share(SHARED_CURRENCY, backup.settings.currency)
-        ledger.share(SHARED_HISTORY, backup.settings.preserveHistory.toString())
-        // What was replaced is deleted, so it must not linger in the write-ahead log.
-        ledger.clean()
+    /**
+     * Replaces everything with what [backup] holds. Lock settings stay as they are, unless [lock] says
+     * what first setup chose, which then finishes setup too.
+     *
+     * The records, what the sync group is told and the settings still to be written go in together or
+     * not at all. Once they are in, the restore has happened, and nothing after that reports otherwise.
+     */
+    suspend fun restore(backup: Backup, lock: LockChoices? = null) {
+        val database = locker.database()
+        val from = backup.settings
+        database.withWriteTransaction {
+            SyncStore(database, "").restoring(
+                mapOf(SHARED_CURRENCY to from.currency, SHARED_HISTORY to from.preserveHistory.toString()),
+            )
+            database.backup().replace(backup.tables())
+            database.backup().keep(PendingRestore(0, Restoring(from, lock).toJson()))
+        }
+        finishRestore(database, settings)
+        try {
+            // What was replaced is deleted, so it must not linger in the write-ahead log.
+            ledger.clean()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // The next opening cleans up.
+        }
     }
 
     private suspend fun gather(): Backup {
@@ -93,3 +122,21 @@ internal fun Backup.tables() = Tables(
     subscriptions = subscriptions,
     images = images,
 )
+
+/**
+ * Writes the settings of a restore whose records are in [database]. It runs after a restore and on
+ * every opening, so that one that was cut off in between is finished before anything is shown.
+ */
+suspend fun finishRestore(database: QashyDatabase, settings: SettingsStore) {
+    val kept = database.backup().pending() ?: return
+    try {
+        settings.restore(restoringFromJson(kept))
+        database.backup().finished()
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        // The settings show what was restored already, and the next opening writes them.
+        Log.w("Qashy", "A restore's settings are still to be written: ${error.javaClass.name}")
+    }
+}
+

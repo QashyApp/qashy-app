@@ -5,30 +5,50 @@ import androidx.lifecycle.viewModelScope
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.logo.PickedImage
-import kotlinx.coroutines.launch
+import com.qashyapp.qashy.ui.Notices
+import com.qashyapp.qashy.ui.write
+import kotlinx.coroutines.flow.map
 
 /** Adding, changing and deleting categories, from here or from the add sheet. */
 class CategoriesViewModel(private val ledger: Ledger) : ViewModel() {
     val categories = ledger.categories
     val counts = ledger.categoryCounts
 
-    /** Saves a change to [existing], or a new category. Returns its id at once. */
-    fun save(existing: Category?, name: String, logo: String, picture: PickedImage?): String {
+    /** How many subscriptions each category has, which move with its expenses. */
+    val subscriptionCounts = ledger.subscriptions.map { subs -> subs.groupingBy { it.categoryId }.eachCount() }
+
+    val notices = Notices(viewModelScope) {}
+
+    /**
+     * Saves a change to [existing], or a new category. Returns its id at once, and calls [failed]
+     * should it not be saved after all, for whoever chose it already.
+     */
+    fun save(
+        existing: Category?,
+        name: String,
+        logo: String,
+        picture: PickedImage?,
+        failed: (id: String) -> Unit = {},
+    ): String {
         val id = existing?.id ?: Ledger.newId()
-        viewModelScope.launch {
-            picture?.takeIf { it.id == logo }?.let { ledger.addImage(it.key, it.bytes) }
-            val now = System.currentTimeMillis()
-            ledger.saveCategory(
-                existing?.copy(name = name.trim(), logo = logo, updatedAt = now)
-                    ?: Category(id, name.trim(), logo, ledger.nextPosition(), now, now),
-            )
-            if (existing != null) ledger.clean()
+        viewModelScope.write(ledger, notices) {
+            var saved = false
+            try {
+                val now = System.currentTimeMillis()
+                val category = existing?.copy(name = name.trim(), logo = logo, updatedAt = now)
+                    ?: Category(id, name.trim(), logo, ledger.nextPosition(), now, now)
+                ledger.saveCategory(category, picture?.takeIf { it.id == logo })
+                saved = true
+                if (existing != null) ledger.clean()
+            } finally {
+                if (!saved) failed(id)
+            }
         }
         return id
     }
 
     /** Its expenses move to [moveTo] first, so none is left without a category. */
     fun delete(id: String, moveTo: String) {
-        viewModelScope.launch { ledger.deleteCategory(id, moveTo) }
+        viewModelScope.write(ledger, notices) { ledger.deleteCategory(id, moveTo) }
     }
 }

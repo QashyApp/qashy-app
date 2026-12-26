@@ -16,6 +16,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.qashyapp.qashy.lock.Biometrics
+import com.qashyapp.qashy.lock.LockDelay
 import com.qashyapp.qashy.sync.SYNC_ANDROID
 import com.qashyapp.qashy.sync.SyncService
 import kotlinx.coroutines.flow.first
@@ -26,7 +27,9 @@ class MainActivity : ComponentActivity() {
     private val container get() = (application as QashyApp).container
 
     private val viewModel: AppViewModel by viewModels {
-        viewModelFactory { initializer { AppViewModel(container.settings, container.gate) } }
+        viewModelFactory {
+            initializer { AppViewModel(container.settings, container.gate, container::prepare, container::erase) }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,12 +67,14 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         viewModel.settings.value?.let(container.gate::comeBack)
+        // Notifications may just have been allowed, which brings today's reminders out.
+        container.inBackground { container.reminders.schedule() }
     }
 
     override fun onStop() {
         // Turning the phone rebuilds the screen without anyone leaving.
         if (!isChangingConfigurations) {
-            container.gate.leave()
+            container.gate.leave(viewModel.settings.value?.lockDelay ?: LockDelay.OneMinute)
             // Catches what nothing else announces, such as an exchange rate that has just arrived.
             container.inBackground { container.widgets.refresh() }
         }

@@ -1,10 +1,14 @@
 package com.qashyapp.qashy.expense
 
 import com.qashyapp.qashy.db.Expense
+import com.qashyapp.qashy.money.MOST_MINOR
 import com.qashyapp.qashy.rates.Found
+import com.qashyapp.qashy.rates.Rates
 import java.math.BigDecimal
 import java.time.LocalDate
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ExpenseDraftTest {
@@ -70,5 +74,29 @@ class ExpenseDraftTest {
         draft.type("12.50")
         draft.chooseCurrency("JPY")
         assertEquals("13", draft.expression)
+    }
+
+    @Test
+    fun aCorrectionIsJudgedByWhatItComesTo() {
+        assertEquals(3_742L, typedMinor(" 37,42 ", "ILS"))
+        assertEquals(1L, typedMinor("0.005", "ILS"))
+        // Positive as typed, and nothing in the currency.
+        assertEquals(0L, typedMinor("0.001", "ILS"))
+        assertEquals(0L, typedMinor("0.4", "JPY"))
+        assertEquals(400L, typedMinor("0.4", "KWD"))
+        assertEquals(MOST_MINOR + 1, typedMinor("1e999999999", "ILS"))
+        assertNull(typedMinor("-3", "ILS"))
+        assertNull(typedMinor("three", "ILS"))
+    }
+
+    @Test
+    fun whatComesToMoreThanCanBeHeldIsNotSaved() = runBlocking {
+        val draft = draft()
+        draft.category = "c"
+        draft.chooseCurrency("USD")
+        draft.type("999999999")
+        draft.found = Found(BigDecimal("1000000000000"), settled = true)
+        assertEquals(MOST_MINOR + 1, draft.conversion().amount)
+        assertNull(draft.build(Rates({ error("No rate is looked up") })))
     }
 }

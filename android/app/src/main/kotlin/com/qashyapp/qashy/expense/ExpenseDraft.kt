@@ -2,11 +2,13 @@ package com.qashyapp.qashy.expense
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.logo.PickedImage
+import com.qashyapp.qashy.money.MOST_MINOR
 import com.qashyapp.qashy.money.convert
 import com.qashyapp.qashy.money.fractionDigits
 import com.qashyapp.qashy.money.fromMinor
@@ -22,6 +24,13 @@ enum class Source { Home, Typed, Kept, Rate, Waiting }
 
 /** What an expense comes to in the home currency. */
 data class Conversion(val amount: Long, val rate: String?, val pending: Boolean, val source: Source)
+
+/**
+ * What a correction as typed comes to in [home]'s smallest unit, which is what gets saved: zero for
+ * one too small for the currency, and null where it is no amount at all.
+ */
+fun typedMinor(text: String, home: String): Long? =
+    text.trim().replace(',', '.').toBigDecimalOrNull()?.takeIf { it.signum() > 0 }?.let { toMinor(it, home) }
 
 /** The add sheet's answers so far. A new one, or [editing] one that is there. */
 class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
@@ -46,6 +55,9 @@ class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
 
     /** A picture picked for [logo] that isn't saved yet. */
     var picture: PickedImage? = null
+
+    /** How often saving has failed: the sheet comes back anew each time, and says so. */
+    var failures by mutableIntStateOf(0)
 
     val total: BigDecimal get() = Calculator.total(expression, fractionDigits(currency))
     val originalMinor: Long get() = toMinor(total, currency)
@@ -106,13 +118,13 @@ class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
     }
 
     /** The expense to save, or null while an answer is missing. */
-    suspend fun build(ledger: Ledger, rates: Rates): Expense? {
+    suspend fun build(rates: Rates): Expense? {
         val categoryId = category ?: return null
         val original = originalMinor
         if (original <= 0) return null
         // Saving never waits for the network: what is on the phone will do until it answers.
         val conversion = conversion(found ?: rates.kept(currency, home, day))
-        picture?.takeIf { it.id == logo }?.let { ledger.addImage(it.key, it.bytes) }
+        if (conversion.amount > MOST_MINOR) return null
         val now = System.currentTimeMillis()
         return Expense(
             id = editing?.id ?: Ledger.newId(),

@@ -2,6 +2,7 @@ package com.qashyapp.qashy.sync
 
 import androidx.room3.withWriteTransaction
 import com.qashyapp.qashy.budget.Plan
+import com.qashyapp.qashy.data.SHARED_RESTORED
 import com.qashyapp.qashy.db.BudgetCategory
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Change
@@ -13,6 +14,10 @@ import com.qashyapp.qashy.db.QashyDatabase
 import com.qashyapp.qashy.db.Shared
 import com.qashyapp.qashy.db.Subscription
 import com.qashyapp.qashy.db.Tables
+import java.util.UUID
+
+/** The kinds that are the user's records, which a restore replaces. */
+private val RECORDS = setOf("category", "expense", "budget", "subscription")
 
 /**
  * The sync side of the database: what there is to send, taking in what arrives, and who is in the
@@ -104,11 +109,39 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
         if (me != null && me.guarded != on) dao.save(Member(me.id, me.name, me.key, on))
     }
 
+    /**
+     * Marks a restore, inside its transaction and before the records go in: what was made before this
+     * moment is over on every phone of the group, whether or not this one has ever seen it. [settings]
+     * are the shared ones the restore brings. Without a group there is nothing to mark.
+     */
+    suspend fun restoring(settings: Map<String, String>) = database.withWriteTransaction {
+        if (dao.members().isEmpty()) return@withWriteTransaction
+        val state = dao.state()
+        val number = nextNumber(System.currentTimeMillis(), state.seen)
+        dao.save(state.copy(seen = number))
+        dao.save(Shared(SHARED_RESTORED, number.toString()))
+        settings.forEach { (name, value) -> dao.save(Shared(name, value)) }
+    }
+
     /** Takes [phone] out of the group. The others learn of it as they sync. */
     suspend fun remove(phone: String) = database.withWriteTransaction {
         dao.deleteMember(phone)
         dao.deletePeer(phone)
         settle(dao.state().phone)
+    }
+
+    /**
+     * Forgets a group this phone can't prove itself to any more: its records came over in a backup of
+     * the whole phone, and [key] is not the one they list. It takes a new id, so as not to pose as
+     * the old phone. True if it did.
+     */
+    suspend fun forgetUnlessMine(key: ByteArray): Boolean = database.withWriteTransaction {
+        val self = dao.state().phone
+        val me = dao.members().firstOrNull { it.id == self }
+        if (me == null || me.key.contentEquals(key)) return@withWriteTransaction false
+        forgetGroup()
+        dao.save(dao.state().copy(phone = UUID.randomUUID().toString().replace("-", "")))
+        true
     }
 
     /** Forgets the group and keeps the records. */
@@ -136,8 +169,18 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
         // Pictures that arrive or lose their record here: any that nothing ends up showing go at once.
         val pictures = batch.images.mapTo(HashSet()) { it.id }
         batch.images.forEach { database.images().insert(it) }
+        // What a restore replaced neither stays here nor comes back in, whichever phone made it.
+        val restored = restoredAt(batch)
+        if (restored > 0) {
+            dao.madeBefore(restored).forEach { old ->
+                picture(read(old.kind, old.id))?.let(pictures::add)
+                erase(old.kind, old.id)
+                dao.forget(old.kind, old.id)
+            }
+        }
         for ((change, record) in batch.entries) {
             seen = maxOf(seen, change.number, change.born)
+            if (change.born < restored && change.kind in RECORDS) continue
             val here = dao.change(change.kind, change.id)
             // Who is known to have deleted it, this phone and the sender among them.
             val knows = if (!change.deleted) {
@@ -158,6 +201,15 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
         dao.save(state.copy(seen = seen, seq = seq, applying = false))
         if (dao.members().any { it.id == from }) dao.save(Peer(from, batch.upto, System.currentTimeMillis()))
         settle(state.phone)
+    }
+
+    /** The number of the last restore this phone or the sender knows of, or zero. */
+    private suspend fun restoredAt(batch: Batch): Long {
+        val here = dao.shared().firstOrNull { it.name == SHARED_RESTORED }?.value
+        val there = batch.entries.firstNotNullOfOrNull { entry ->
+            (entry.record as? Shared)?.takeIf { it.name == SHARED_RESTORED }?.value
+        }
+        return maxOf(here?.toLongOrNull() ?: 0, there?.toLongOrNull() ?: 0)
     }
 
     /** A group this phone was taken out of, or is now alone in, is over. */

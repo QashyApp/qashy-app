@@ -3,6 +3,7 @@ package com.qashyapp.qashy.budget
 import com.qashyapp.qashy.db.Budget
 import com.qashyapp.qashy.db.BudgetLimit
 import com.qashyapp.qashy.db.DayTotal
+import com.qashyapp.qashy.money.addCapped
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -87,7 +88,7 @@ fun Plan.carriedInto(period: Days, spending: Spending, weekStart: DayOfWeek): Lo
     var earlier = budget.periodOn(LocalDate.ofEpochDay(since), weekStart)
     var carried = 0L
     while (earlier.last.isBefore(period.first)) {
-        carried += amountFor(earlier) - spending.over(earlier, categories)
+        carried = addCapped(carried, amountFor(earlier) - spending.over(earlier, categories))
         earlier = budget.periodOn(earlier.last.plusDays(1), weekStart)
     }
     return carried

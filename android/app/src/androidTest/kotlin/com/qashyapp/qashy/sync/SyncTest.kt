@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.sync
 
+import androidx.room3.withWriteTransaction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.qashyapp.qashy.Sandbox
@@ -50,6 +51,14 @@ class SyncTest {
     }
 
     private fun phone(name: String) = Phone(name).also { phones += it }
+
+    private suspend fun Phone.ids() = database.backup().expenses().mapTo(HashSet()) { it.id }
+
+    /** What a restore does to the records of a phone in a group. */
+    private suspend fun Phone.restores(saved: Tables) = database.withWriteTransaction {
+        store.restoring(mapOf("currency" to "ILS"))
+        database.backup().replace(saved)
+    }
 
     @After
     fun cleanUp() {
@@ -449,5 +458,75 @@ class SyncTest {
         assertEquals("Coffee", c.expense("e1")?.name)
         sync(a, b)
         assertEquals(setOf(a.id, b.id), b.store.members().map { it.id }.toSet())
+    }
+
+    @Test
+    fun aRestoreAlsoRemovesWhatPhonesThatWereAwayAddedBefore() = runBlocking {
+        val a = phone("a")
+        val b = phone("b")
+        val c = phone("c")
+        a.starts()
+        a.database.expenses().save(expense("kept", "In the backup"))
+        join(a, b)
+        join(a, c)
+        sync(a, b)
+        sync(a, c)
+        val saved = Tables(categories = a.database.categories().all(), expenses = listOf(expense("kept", "In the backup")))
+        // Both are away, and log things the restoring phone never hears of.
+        b.database.expenses().save(expense("onB"))
+        c.database.expenses().save(expense("onC"))
+        Thread.sleep(5)
+        a.restores(saved)
+        Thread.sleep(5)
+        // Added after the restore, by a phone yet to hear of it.
+        b.database.expenses().save(expense("later"))
+        sync(a, b)
+        // The third only meets the second.
+        sync(c, b)
+        sync(a, b)
+
+        listOf(a, b, c).forEach { assertEquals(it.member.name, setOf("kept", "later"), it.ids()) }
+
+        // And a second restore on top of the first.
+        Thread.sleep(5)
+        b.restores(saved)
+        sync(b, a)
+        sync(a, c)
+        listOf(a, b, c).forEach { assertEquals(it.member.name, setOf("kept"), it.ids()) }
+    }
+
+    @Test
+    fun aHandCorrectedAmountReachesTheOtherPhone() = runBlocking {
+        val a = phone("a")
+        val b = phone("b")
+        a.starts()
+        val waiting = expense("e1").copy(currency = "USD", amountMinor = 3000, rate = "3", ratePending = true)
+        a.database.expenses().save(waiting)
+        join(a, b)
+
+        // What the sheet saves for "the bank took 37.42": a figure with no rate, waiting for none.
+        a.database.expenses().save(waiting.copy(amountMinor = 3742, rate = null, ratePending = false, updatedAt = 9))
+        sync(a, b)
+
+        assertEquals(3742L, b.expense("e1")?.amountMinor)
+        assertEquals(false, b.expense("e1")?.ratePending)
+    }
+
+    @Test
+    fun aPhoneThatLostItsKeyLeavesTheGroupItCanNoLongerProveItselfTo() = runBlocking {
+        val a = phone("a")
+        val b = phone("b")
+        a.starts()
+        a.database.expenses().save(expense("e1"))
+        join(a, b)
+
+        assertEquals(false, b.store.forgetUnlessMine(b.member.key))
+        assertEquals(2, b.store.members().size)
+        // As on a phone filled from a backup of the whole of another.
+        assertEquals(true, b.store.forgetUnlessMine("a new key".toByteArray()))
+
+        assertTrue(b.store.members().isEmpty())
+        assertEquals("Coffee", b.expense("e1")?.name)
+        assertTrue(b.store.phone() != b.id)
     }
 }

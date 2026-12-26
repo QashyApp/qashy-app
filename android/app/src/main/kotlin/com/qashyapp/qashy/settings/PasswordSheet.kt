@@ -3,7 +3,7 @@ package com.qashyapp.qashy.settings
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,9 +38,9 @@ enum class PasswordChange(val title: Int, val action: Int, val asksCurrent: Bool
 fun PasswordSheet(change: PasswordChange, security: SecurityViewModel, onDismiss: () -> Unit) {
     Sheet(stringResource(change.title), onDismiss) {
         // Plain remembered state, so locking the app or closing the sheet forgets what was typed.
-        val current = rememberTextFieldState()
-        val new = rememberTextFieldState()
-        val repeated = rememberTextFieldState()
+        val current = remember { TextFieldState() }
+        val new = remember { TextFieldState() }
+        val repeated = remember { TextFieldState() }
         var show by remember { mutableStateOf(false) }
         val matches = new.text.length >= MIN_PASSWORD && new.text.contentEquals(repeated.text)
         val ready = !security.busy &&

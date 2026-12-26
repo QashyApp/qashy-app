@@ -34,9 +34,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -46,6 +49,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.qashyapp.qashy.R
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import kotlinx.coroutines.launch
@@ -178,3 +182,17 @@ fun SheetBody(button: @Composable () -> Unit, content: @Composable ColumnScope.(
         button()
     }
 }
+
+/** Said above the button of a sheet that came back because saving didn't work. */
+@Composable
+fun SaveFailed(failed: Boolean) {
+    if (!failed) return
+    Text(
+        stringResource(R.string.failed),
+        Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        color = Qashy.colors.over,
+        fontWeight = FontWeight.SemiBold,
+        textAlign = TextAlign.Center,
+    )
+}
+

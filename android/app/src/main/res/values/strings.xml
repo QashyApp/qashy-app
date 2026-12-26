@@ -28,6 +28,11 @@
     <string name="summary_copied">From your other phone</string>
 
     <string name="currency_title">What do you spend in?</string>
+    <string name="recover_title">Check your currency</string>
+    <string name="recover_detail">Qashy couldn\'t read its settings, so they are back to how they started. Your records are safe. Which currency are they in?</string>
+    <string name="recover_setup_detail">Setup didn\'t finish. Your records are safe. Which currency are they in?</string>
+    <string name="recover_lock">The screen lock is on. You can change it in Settings.</string>
+    <string name="recover_password">Reminders and widgets stay hidden while locked. You can change that in Settings.</string>
     <string name="currency_detail">You can log other currencies too. Totals show in this one.</string>
     <string name="currency_ils">Israeli shekel</string>
     <string name="currency_usd">US dollar</string>
@@ -188,6 +193,8 @@
     <string name="correct_title">What did it cost in %1$s?</string>
     <string name="correct_detail">Use the figure your bank charged.</string>
     <string name="use_rate">Use the rate</string>
+    <string name="correct_too_small">That rounds to nothing in %1$s.</string>
+    <string name="too_much">That\'s more than Qashy can hold</string>
     <string name="key_delete">Delete digit</string>
     <string name="key_equals">Equals</string>
     <string name="key_point">Decimal point</string>
@@ -250,6 +257,8 @@
     <string name="category_delete">Delete category</string>
     <string name="category_delete_confirm">Delete %1$s</string>
     <string name="category_move">Move its expenses to</string>
+    <string name="category_move_subscriptions">Move its subscriptions to</string>
+    <string name="category_move_both">Move its expenses and subscriptions to</string>
     <string name="expenses_none">No expenses</string>
     <plurals name="expenses">
         <item quantity="one">%1$d expense</item>
@@ -318,6 +327,7 @@
     <string name="paused_notice">%1$s paused</string>
     <string name="resumed_notice">%1$s resumed</string>
     <string name="paid_notice">%1$s added to expenses</string>
+    <string name="paid_before_notice">%1$s was paid already. Moved to the next date.</string>
     <string name="skipped_notice">%1$s skipped</string>
     <string name="new_sub">New sub</string>
     <string name="edit_sub">Edit sub</string>
@@ -395,6 +405,7 @@
     <string name="backup_saved">Backup saved.</string>
     <string name="spreadsheet_saved">Spreadsheet saved.</string>
     <string name="export_failed">Couldn\'t save the file. Try again.</string>
+    <string name="backup_too_large">This backup would be over 64 MB, too large to restore. Remove some of your own pictures and try again.</string>
     <string name="restore_password_detail">This backup is protected. Type the password it was saved with.</string>
     <string name="open_backup">Open backup</string>
     <string name="restore_not_backup">That isn\'t a Qashy backup, or it\'s damaged.</string>
@@ -422,6 +433,7 @@
     <string name="sync_group">Sync group</string>
     <string name="sync_start">Sync with another device</string>
     <string name="sync_start_detail">Over your Wi-Fi. Nothing goes to a server.</string>
+    <string name="sync_pair_again">This phone was moved or restored. Pair it again to keep syncing.</string>
     <string name="sync_needs_android">Needs Android 17 or newer</string>
     <string name="sync_now">Sync now</string>
     <string name="sync_now_detail">Check for changes right away</string>

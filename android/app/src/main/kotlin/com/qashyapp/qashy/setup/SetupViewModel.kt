@@ -4,15 +4,18 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.navigation3.runtime.NavKey
 import com.qashyapp.qashy.backup.Backup
 import com.qashyapp.qashy.backup.BackupOpener
 import com.qashyapp.qashy.backup.Backups
 import com.qashyapp.qashy.backup.Documents
+import com.qashyapp.qashy.backup.LockChoices
 import com.qashyapp.qashy.data.SHARED_CURRENCY
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.SettingsStore
@@ -31,6 +34,11 @@ import kotlinx.coroutines.launch
 
 enum class LockChoice { Standard, Password }
 
+/** The screens of first setup. [progress] is how far along the bar at the top is. */
+enum class Step(val progress: Int) : NavKey {
+    Welcome(0), Currency(1), Lock(2), Password(2), Budget(3), Done(0)
+}
+
 enum class BudgetPeriod(val step: Int, val presets: List<Int>, val start: Int) {
     Week(step = 50, presets = listOf(500, 800, 1200), start = 800),
     Month(step = 250, presets = listOf(2000, 3500, 5000), start = 3500),
@@ -46,6 +54,17 @@ class SetupViewModel(
     private val pairUp: (suspend () -> PairingFlow)? = null,
     private val onFinishing: () -> Unit = {},
 ) : ViewModel() {
+    /**
+     * Where setup stands. It lives beside the answers, so that neither outlasts the other: were the
+     * screen kept and the answers lost, setup could finish with a lock nobody chose.
+     */
+    val steps = mutableStateListOf(Step.Welcome)
+
+    fun go(next: Step) {
+        // A second tap while the screen is still sliding must not add the step twice.
+        if (next != steps.last()) steps.add(next)
+    }
+
     var currency by mutableStateOf(Settings().currency)
 
     /** A backup to start from, in place of an empty app. Its currency and budgets come with it. */
@@ -91,6 +110,20 @@ class SetupViewModel(
         }
     }
 
+    init {
+        // Cut off after copying from another phone: its records are here, so setup carries on from them.
+        viewModelScope.launch {
+            if (locker.passwordOn.value || !locker.hasRecords) return@launch
+            try {
+                if (locker.database().sync().members().isNotEmpty()) takeCopy()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Setup goes on from the start, and copying again picks the group up.
+            }
+        }
+    }
+
     fun closePairing() {
         pairingJob?.cancel()
         pairing = null
@@ -123,7 +156,7 @@ class SetupViewModel(
     }
 
     fun step(direction: Int) {
-        amount = (amount + direction * period.step).coerceAtLeast(period.step)
+        amount = (amount + direction * period.step).coerceIn(period.step, 999_999_999)
     }
 
     var saving by mutableStateOf(false)
@@ -156,23 +189,52 @@ class SetupViewModel(
             }
         }
         val backup = restored
-        if (backup != null) {
-            backups.restore(backup)
-        } else if (hasBudget && copied == null) {
-            val now = System.currentTimeMillis()
-            locker.database().budgets().insert(
-                Budget(UUID.randomUUID().toString(), toMinor(amount, currency), period.name.lowercase(), now, now),
-            )
-        }
-        password.clearText()
-        repeated.clearText()
-        // An app restored or copied already has its expenses, so it just opens.
-        if (backup == null && copied == null) onFinishing()
-        store.finishSetup(
-            currency,
+        val lockChoices = LockChoices(
             biometricLock = lock == LockChoice.Standard && biometricLock && biometrics.hasScreenLock,
             lockedReminders = lockedReminders,
             lockedWidgets = lockedWidgets,
+        )
+        if (backup != null) {
+            // The restore finishes setup itself, so that being cut off can't leave one without the other.
+            backups.restore(backup, lockChoices)
+        } else if (copied == null) {
+            firstBudget()
+        }
+        password.clearText()
+        repeated.clearText()
+        // The opened backup is in the database now, and nothing of it stays here.
+        restored = null
+        opener.forget()
+        // An app restored or copied already has its expenses, so it just opens.
+        if (backup != null) return
+        if (copied == null) onFinishing()
+        store.finishSetup(
+            currency,
+            lockChoices.biometricLock,
+            lockChoices.lockedReminders,
+            lockChoices.lockedWidgets,
+        )
+    }
+
+    /**
+     * Puts the chosen budget in. Setup that was cut off and done again must not leave two, nor touch
+     * budgets that came with records of their own.
+     */
+    internal suspend fun firstBudget() {
+        val database = locker.database()
+        val there = database.budgets().all()
+        val counts = database.backup().counts()
+        // With nothing else here, a budget can only be what an earlier try left.
+        val untouched = counts.expenses == 0 && counts.subscriptions == 0 && database.sync().members().isEmpty()
+        if (untouched) {
+            there.forEach { database.budgets().delete(it.id) }
+        } else if (there.isNotEmpty()) {
+            return
+        }
+        if (!hasBudget) return
+        val now = System.currentTimeMillis()
+        database.budgets().insert(
+            Budget(UUID.randomUUID().toString(), toMinor(amount, currency), period.name.lowercase(), now, now),
         )
     }
 }

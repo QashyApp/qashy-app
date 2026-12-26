@@ -32,6 +32,8 @@ class DatabaseFile(private val context: Context, name: String = "qashy.db") {
         SQLiteDatabase.deleteDatabase(nextFile())
     }
 
+    fun exists(): Boolean = file.exists()
+
     /**
      * The file says for itself whether it is encrypted, so no setting can disagree with it: a plain
      * SQLite file starts with a fixed line of text, an encrypted one with random bytes.

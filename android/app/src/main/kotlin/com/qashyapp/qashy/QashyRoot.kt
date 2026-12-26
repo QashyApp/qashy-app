@@ -21,28 +21,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.lock.UnlockScreen
+import com.qashyapp.qashy.setup.RecoverScreen
 import com.qashyapp.qashy.logo.LocalArt
 import com.qashyapp.qashy.settings.SecurityViewModel
 import com.qashyapp.qashy.setup.SetupScreen
 import com.qashyapp.qashy.setup.SetupViewModel
 import com.qashyapp.qashy.shell.MainShell
 import com.qashyapp.qashy.theme.QashyTheme
-import com.qashyapp.qashy.sync.Identity
 import com.qashyapp.qashy.sync.SYNC_ANDROID
-import kotlinx.coroutines.launch
 
-private enum class Screen { Locked, Setup, Main }
+private enum class Screen { Locked, Recover, Setup, Main }
 
 @Composable
 fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics) {
@@ -53,82 +49,84 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
 
     SystemBars(settings.theme)
     Privacy(
-        hideRecents = settings.hideRecents ?: (passwordOn || settings.biometricLock),
+        hideRecents = settings.hideRecents ?: (passwordOn || settings.biometricLock || container.damaged),
         blockScreenshots = settings.blockScreenshots,
     )
     CompositionLocalProvider(LocalArt provides container.art) {
     QashyTheme(settings.theme, settings.accent) {
         Surface(Modifier.fillMaxSize()) {
-            val scope = rememberCoroutineScope()
             // Keeps the chosen tab through a lock.
             val kept = rememberSaveableStateHolder()
-            // Counts fresh starts, so setup after erasing begins empty.
-            var round by remember { mutableIntStateOf(0) }
             val screen = when {
                 locked -> Screen.Locked
+                !settings.setupDone && container.damaged -> Screen.Recover
                 !settings.setupDone -> Screen.Setup
                 else -> Screen.Main
             }
-            AnimatedContent(
-                targetState = screen,
-                transitionSpec = {
-                    if (targetState == Screen.Locked) {
-                        // At once: nothing may be seen on its way out.
-                        EnterTransition.None togetherWith ExitTransition.None
-                    } else {
-                        (fadeIn(tween(350)) + scaleIn(tween(350), initialScale = 0.96f)) togetherWith fadeOut(tween(150))
-                    }
-                },
-                label = "screen",
-            ) { shown ->
-                when (shown) {
-                    Screen.Locked -> UnlockScreen(
-                        locker = container.locker,
-                        biometrics = biometrics,
-                        onOpen = {
-                            if (!settings.setupDone) app.markSetupDone()
-                            container.gate.open()
-                        },
-                        onErase = {
-                            scope.launch {
-                                // Settings first: with setup undone, nothing reads or remakes the data.
-                                container.settings.clear()
-                                container.locker.erase()
-                                // The key this phone synced with goes too.
-                                Identity().erase()
+            // The screens keep their state apart from the activity's, so that erasing can drop it.
+            CompositionLocalProvider(LocalViewModelStoreOwner provides app.screens.owner) {
+                AnimatedContent(
+                    targetState = screen,
+                    transitionSpec = {
+                        if (targetState == Screen.Locked) {
+                            // At once: nothing may be seen on its way out.
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            (fadeIn(tween(350)) + scaleIn(tween(350), initialScale = 0.96f)) togetherWith fadeOut(tween(150))
+                        }
+                    },
+                    label = "screen",
+                ) { shown ->
+                    when (shown) {
+                        Screen.Locked -> UnlockScreen(
+                            locker = container.locker,
+                            biometrics = biometrics,
+                            onOpen = app::enter,
+                            onErase = {
                                 kept.removeState(Screen.Main)
-                                round++
-                                container.gate.open()
-                            }
-                        },
-                    )
-                    Screen.Setup -> SetupScreen(
-                        viewModel(key = "setup$round") {
-                            SetupViewModel(
-                                container.settings,
-                                container.locker,
-                                container.backups,
-                                container.documents,
-                                pairUp = if (Build.VERSION.SDK_INT >= SYNC_ANDROID) {
-                                    { container.sync.pairing(fresh = true) { emptyMap() } }
-                                } else {
-                                    null
-                                },
-                            ) {
-                                container.addFirstExpense = true
-                            }
-                        },
-                        biometrics,
-                    )
-                    Screen.Main -> kept.SaveableStateProvider(Screen.Main) {
-                        MainShell(
-                            settings,
-                            app::setTheme,
-                            app::setAccent,
-                            viewModel { SecurityViewModel(container.locker, container.settings) },
-                            biometrics,
-                            container,
+                                app.erase()
+                            },
                         )
+                        Screen.Recover -> RecoverScreen(
+                            locker = container.locker,
+                            lostSettings = container.settings.wasSetUp,
+                            screenLock = biometrics.hasScreenLock,
+                            onContinue = { currency ->
+                                app.recover(
+                                    currency,
+                                    biometricLock = !passwordOn && biometrics.hasScreenLock,
+                                    recovered = container::recovered,
+                                )
+                            },
+                        )
+                        Screen.Setup -> SetupScreen(
+                            viewModel {
+                                SetupViewModel(
+                                    container.settings,
+                                    container.locker,
+                                    container.backups,
+                                    container.documents,
+                                    pairUp = if (Build.VERSION.SDK_INT >= SYNC_ANDROID) {
+                                        { container.sync.pairing(fresh = true) { emptyMap() } }
+                                    } else {
+                                        null
+                                    },
+                                ) {
+                                    container.addFirstExpense = true
+                                }
+                            },
+                            biometrics,
+                        )
+                        Screen.Main -> kept.SaveableStateProvider(Screen.Main) {
+                            MainShell(
+                                settings,
+                                app::setTheme,
+                                app::setAccent,
+                                viewModel { SecurityViewModel(container.locker, container.settings) },
+                                biometrics,
+                                container,
+                            )
+                        }
                     }
                 }
             }

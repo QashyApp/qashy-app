@@ -11,6 +11,9 @@ import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** The largest backup there is: what is read in, so also the most that is written out. */
+const val MOST_BACKUP_BYTES = 64 * 1024 * 1024
+
 /** A file to be created where the person chooses. */
 class NewFile(val name: String, val type: String)
 
@@ -35,7 +38,7 @@ class Documents(private val resolver: ContentResolver) {
                 val size = from.read(block)
                 if (size < 0) break
                 // Far more than any backup: whatever was picked, it isn't one.
-                if (all.size() + size > MOST_BYTES) throw BadBackup()
+                if (all.size() + size > MOST_BACKUP_BYTES) throw BadBackup()
                 all.write(block, 0, size)
             }
             all.toByteArray()
@@ -50,9 +53,5 @@ class Documents(private val resolver: ContentResolver) {
     suspend fun delete(uri: Uri) = withContext(Dispatchers.IO) {
         runCatching { DocumentsContract.deleteDocument(resolver, uri) }
         Unit
-    }
-
-    private companion object {
-        const val MOST_BYTES = 64 * 1024 * 1024
     }
 }

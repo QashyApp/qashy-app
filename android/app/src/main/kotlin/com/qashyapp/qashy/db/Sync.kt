@@ -99,6 +99,13 @@ interface SyncDao {
     @Query("SELECT * FROM change WHERE deleted")
     suspend fun deletions(): List<Change>
 
+    /** The records made before [number] that are still here. */
+    @Query(
+        "SELECT * FROM change WHERE NOT deleted AND born < :number " +
+            "AND kind IN ('category', 'expense', 'budget', 'subscription')",
+    )
+    suspend fun madeBefore(number: Long): List<Change>
+
     @Upsert
     suspend fun save(change: Change)
 
@@ -212,9 +219,12 @@ private fun childTriggers(table: String) = listOf("INSERT" to "NEW", "UPDATE" to
         )
     }
 
-/** A rate arriving for a waiting expense is not a change: every phone fetches its own. */
+/**
+ * A rate arriving for a waiting expense is not a change: every phone fetches its own. A figure typed
+ * in its place has no rate, and is one.
+ */
 private const val NOT_JUST_A_RATE =
-    " AND NOT (OLD.ratePending AND NEW.originalMinor IS OLD.originalMinor AND NEW.currency IS OLD.currency " +
+    " AND NOT (OLD.ratePending AND NEW.rate IS NOT NULL AND NEW.originalMinor IS OLD.originalMinor AND NEW.currency IS OLD.currency " +
         "AND NEW.day IS OLD.day AND NEW.categoryId IS OLD.categoryId AND NEW.name IS OLD.name " +
         "AND NEW.logo IS OLD.logo AND NEW.subscriptionId IS OLD.subscriptionId)"
 

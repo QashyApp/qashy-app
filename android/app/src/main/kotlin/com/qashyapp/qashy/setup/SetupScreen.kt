@@ -37,7 +37,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,10 +47,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation3.runtime.NavBackStack
-import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.ui.NavDisplay
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.backup.OpenBackupSheet
@@ -63,12 +59,6 @@ import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.ui.Icons
 import kotlinx.coroutines.delay
-import kotlinx.serialization.Serializable
-
-@Serializable
-private enum class Step(val progress: Int) : NavKey {
-    Welcome(0), Currency(1), Lock(2), Password(2), Budget(3), Done(0)
-}
 
 private val springy = CubicBezierEasing(0.2f, 1.2f, 0.4f, 1f)
 
@@ -78,15 +68,9 @@ private fun slide(direction: Int): ContentTransform =
 
 @Composable
 fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics) {
-    val backStack = rememberSerializable(serializer = NavBackStackSerializer(Step.serializer())) {
-        NavBackStack(Step.Welcome)
-    }
+    val backStack = setup.steps
     val current = backStack.last()
-
-    fun go(next: Step) {
-        // A second tap while the screen is still sliding must not add the step twice.
-        if (next != backStack.last()) backStack.add(next)
-    }
+    val go = setup::go
 
     val back: AnimatedContentTransitionScope<*>.() -> ContentTransform = { slide(-1) }
 

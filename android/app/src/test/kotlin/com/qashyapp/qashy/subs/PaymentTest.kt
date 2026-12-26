@@ -2,12 +2,14 @@ package com.qashyapp.qashy.subs
 
 import com.qashyapp.qashy.db.Rate
 import com.qashyapp.qashy.db.RateDao
+import com.qashyapp.qashy.money.MOST_MINOR
 import com.qashyapp.qashy.rates.Rates
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -29,6 +31,8 @@ class PaymentTest {
                 }
 
                 override suspend fun deleteUnused() = Unit
+
+                override suspend fun lastHome(): String? = null
             }
         },
         // Paying never waits for the network.
@@ -73,5 +77,14 @@ class PaymentTest {
         assertEquals(0, expense.amountMinor)
         assertEquals(1_000, expense.originalMinor)
         assertTrue(expense.ratePending)
+    }
+
+    @Test
+    fun aChargeThatComesToTooMuchIsRefused() {
+        stored.add(Rate("USD", "ILS", today.toEpochDay(), "1000000000000", settled = true))
+
+        assertThrows(IllegalStateException::class.java) {
+            payment(subscription(today, currency = "USD", priceMinor = MOST_MINOR))
+        }
     }
 }

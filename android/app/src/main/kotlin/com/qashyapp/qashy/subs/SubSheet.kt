@@ -61,6 +61,7 @@ import com.qashyapp.qashy.ui.CurrencyPills
 import com.qashyapp.qashy.ui.CurrencySheet
 import com.qashyapp.qashy.ui.DayPicker
 import com.qashyapp.qashy.ui.Icons
+import com.qashyapp.qashy.ui.SaveFailed
 import com.qashyapp.qashy.ui.Segmented
 import com.qashyapp.qashy.ui.SheetBody
 import com.qashyapp.qashy.ui.SheetButton
@@ -115,6 +116,7 @@ fun SubSheet(
                     category == null -> R.string.need_category
                     else -> null
                 }
+                SaveFailed(draft.failures > 0)
                 SheetButton(
                     stringResource(need ?: if (draft.editing != null) R.string.save else R.string.add_sub),
                     onClick = {

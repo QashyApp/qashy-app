@@ -24,6 +24,8 @@ class Locker(
     private val file: DatabaseFile,
     private val vaults: KeyVault,
     private val deviceKey: DeviceKey = DeviceKey(),
+    /** Run on every opening, before anything else sees the records. */
+    private val opening: suspend (QashyDatabase) -> Unit = {},
 ) {
     /** Backed up with the database, or the backup could never be opened. */
     private val vaultFile = AtomicFile(File(context.filesDir, "vault"))
@@ -55,11 +57,14 @@ class Locker(
     /** Whether biometrics can open the password lock. */
     val shortcutOn: StateFlow<Boolean> = _shortcutOn.asStateFlow()
 
+    /** Whether there are records on this phone at all. */
+    val hasRecords: Boolean get() = file.exists()
+
     /** The open database. Fails while a password is still needed. */
     suspend fun database(): QashyDatabase = locked {
         database ?: run {
             check(!file.isEncrypted()) { "Locked" }
-            file.open(null).also { database = it }
+            ready(file.open(null))
         }
     }
 
@@ -99,7 +104,14 @@ class Locker(
         // The vault is written first: a key without a locked file is harmless, the reverse is lost data.
         writeVault(withBytes(password) { vaults.lock(fresh, it) })
         close()
-        file.rekey(from = null, to = fresh)
+        try {
+            file.rekey(from = null, to = fresh)
+        } catch (error: Exception) {
+            // Nothing was replaced: the records are as they were, and open again.
+            vaultFile.delete()
+            ready(file.open(null))
+            throw error
+        }
         open(fresh)
         // During first setup there is no file yet. A first read creates it, already locked.
         checkNotNull(database).budgets().all()
@@ -119,7 +131,13 @@ class Locker(
         val vault = readVault() ?: return@locked false
         val found = withBytes(password) { vaults.unlock(vault, it) } ?: return@locked false
         close()
-        file.rekey(from = found, to = null)
+        try {
+            file.rekey(from = found, to = null)
+        } catch (error: Exception) {
+            // Still under the password, and open as it was.
+            open(found)
+            throw error
+        }
         found.fill(0)
         vaultFile.delete()
         forgetShortcut()
@@ -151,10 +169,21 @@ class Locker(
         forgetShortcut()
     }
 
-    private fun open(found: ByteArray) {
+    private suspend fun open(found: ByteArray) {
         close()
         key = found
-        database = file.open(found)
+        ready(file.open(found))
+    }
+
+    private suspend fun ready(fresh: QashyDatabase): QashyDatabase {
+        try {
+            opening(fresh)
+        } catch (error: Throwable) {
+            fresh.close()
+            throw error
+        }
+        database = fresh
+        return fresh
     }
 
     private fun close() {

@@ -20,6 +20,12 @@ data class BackupSettings(
     val preserveHistory: Boolean,
 )
 
+/** The lock chosen in first setup, for a restore made there. */
+data class LockChoices(val biometricLock: Boolean, val lockedReminders: Boolean, val lockedWidgets: Boolean)
+
+/** A restore's settings, which are written after its records. [lock] is set in first setup. */
+data class Restoring(val settings: BackupSettings, val lock: LockChoices? = null)
+
 /** Everything a backup holds. Exchange rates are left out: they can be fetched again. */
 data class Backup(
     val createdAt: Long,
@@ -35,6 +41,9 @@ val Backup.counts get() = Counts(expenses.size, budgets.size, subscriptions.size
 
 /** Not a Qashy backup, or a damaged one. */
 class BadBackup(cause: Throwable? = null) : Exception(cause)
+
+/** Too much to fit in a backup that could be read back. */
+class BackupTooLarge : Exception()
 
 /** Written by a newer Qashy than this one. */
 class NewerBackup : Exception()

@@ -34,6 +34,7 @@ import com.qashyapp.qashy.expense.TypedAmount
 import com.qashyapp.qashy.money.fractionDigits
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.DayPicker
+import com.qashyapp.qashy.ui.SaveFailed
 import com.qashyapp.qashy.ui.Segmented
 import com.qashyapp.qashy.ui.SheetBody
 import com.qashyapp.qashy.ui.SheetButton
@@ -76,6 +77,7 @@ fun BudgetSheet(
                     draft.limited && draft.categories.isEmpty() -> R.string.need_category
                     else -> null
                 }
+                SaveFailed(draft.failures > 0)
                 SheetButton(
                     stringResource(need ?: if (draft.editing != null) R.string.save else R.string.create_budget),
                     onClick = {

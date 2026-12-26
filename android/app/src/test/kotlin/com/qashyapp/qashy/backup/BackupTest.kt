@@ -12,6 +12,8 @@ import com.qashyapp.qashy.db.Image
 import com.qashyapp.qashy.db.Subscription
 import com.qashyapp.qashy.lock.HashCost
 import java.security.MessageDigest
+import java.util.Base64
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -162,6 +164,21 @@ class BackupTest {
             changed { first("subscriptions").put("every", 0) },
             changed { getJSONObject("settings").put("theme", "Sepia") },
             changed { remove("images") },
+            changed { first("expenses").put("amountMinor", Long.MAX_VALUE) },
+            changed { first("expenses").put("day", "1899-12-31") },
+            changed { first("expenses").put("day", "+999999999-12-31") },
+            changed { getJSONArray("expenses").getJSONObject(1).put("rate", "1e999999999") },
+            changed { getJSONArray("expenses").getJSONObject(1).put("rate", "-3") },
+            changed { first("expenses").put("currency", "XYZ") },
+            changed { first("subscriptions").put("every", 2_000_000_000) },
+            changed { first("subscriptions").put("settled", 100_001) },
+            changed { first("subscriptions").put("remindDays", 2_000_000) },
+            changed { first("subscriptions").put("repeatDays", 0) },
+            changed { first("budgets").put("firstDay", "1900-01-01").put("lastDay", "2200-12-31") },
+            changed { first("budgets").put("lastDay", "2000-01-01") },
+            changed { first("images").put("data", Base64.getEncoder().encodeToString(ByteArray(2 * 1024 * 1024 + 1))) },
+            backup.toJson().replaceFirst("\"version\":1", "\"version\":1,\"version\":1"),
+            backup.toJson().replace("\"images\":[", "\"images\":[,"),
         )
         bad.forEachIndexed { index, text ->
             assertThrows("case $index", BadBackup::class.java) { backupFromJson(text) }
@@ -185,5 +202,38 @@ class BackupTest {
         val names = spreadsheet(named, backup.categories, "ILS").decodeToString()
             .trim().lines().drop(1).map { it.split(",")[1] }
         assertEquals(listOf("'=1+1", "'+972", "'-5", "'@all"), names)
+    }
+
+    @Test
+    fun `a link to something gone is let go of rather than refused`() {
+        val read = backupFromJson(
+            changed {
+                getJSONArray("expenses").getJSONObject(1).put("subscriptionId", "gone")
+                first("budgets").put("categories", JSONArray().put("c1").put("gone"))
+            },
+        )
+        assertEquals("", read.expenses.first { it.id == "e1" }.subscriptionId)
+        assertEquals(setOf("c1"), read.budgets.first { it.budget.id == "b1" }.categories)
+    }
+
+    @Test
+    fun `a file written by hand reads the same however it is laid out`() {
+        assertSame(backup, backupFromJson(JSONObject(backup.toJson()).toString(2)))
+        val empty = backup.copy(expenses = emptyList(), budgets = emptyList(), subscriptions = emptyList(), images = emptyList())
+        assertSame(empty, backupFromJson(empty.toJson()))
+    }
+
+    @Test
+    fun `a long history goes through whole`() {
+        val many = backup.copy(expenses = List(36_500) { plain.copy(id = "e$it", name = "Expense \"$it\", [and] {more}") })
+        assertSame(many, files.read(files.write(many, "maple river 42"), "maple river 42")!!)
+    }
+
+    @Test
+    fun `what a cut off restore still has to write reads back`() {
+        for (lock in listOf(null, LockChoices(biometricLock = true, lockedReminders = false, lockedWidgets = true))) {
+            val restoring = Restoring(backup.settings, lock)
+            assertEquals(restoring, restoringFromJson(restoring.toJson()))
+        }
     }
 }
