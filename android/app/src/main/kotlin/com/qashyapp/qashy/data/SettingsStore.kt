@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.qashyapp.qashy.backup.BackupSettings
 import com.qashyapp.qashy.lock.LockDelay
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
@@ -117,6 +118,18 @@ class SettingsStore(context: Context) {
 
     suspend fun setBlockScreenshots(on: Boolean) {
         store.edit { it[BLOCK_SCREENSHOTS] = on }
+    }
+
+    /** The settings a backup brought, all at once. */
+    suspend fun restore(backup: BackupSettings) {
+        store.edit {
+            it[CURRENCY] = backup.currency
+            it[THEME] = backup.theme.name
+            it[ACCENT] = backup.accent.name
+            it[BUDGET_LOOK] = backup.budgetLook.name
+            if (backup.homeBudget == null) it.remove(HOME_BUDGET) else it[HOME_BUDGET] = backup.homeBudget
+            it[PRESERVE_HISTORY] = backup.preserveHistory
+        }
     }
 
     /** Back to a fresh install. */

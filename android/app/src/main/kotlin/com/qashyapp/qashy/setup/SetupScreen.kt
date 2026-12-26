@@ -1,5 +1,7 @@
 package com.qashyapp.qashy.setup
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.animateColorAsState
@@ -30,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.ui.Alignment
@@ -47,6 +50,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.ui.NavDisplay
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.backup.OpenBackupSheet
 import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
@@ -78,6 +82,12 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics) {
 
     val back: AnimatedContentTransitionScope<*>.() -> ContentTransform = { slide(-1) }
 
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { setup.opener.picked(it) }
+    // A backup that has just been opened takes setup straight to the lock: it brings the rest.
+    LaunchedEffect(setup.restored) {
+        if (setup.restored != null && backStack.last() == Step.Welcome) go(Step.Lock)
+    }
+
     Box(Modifier.fillMaxSize()) {
         NavDisplay(
             backStack = backStack,
@@ -88,12 +98,31 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics) {
             entryProvider = entryProvider {
                 entry<Step> { step ->
                     when (step) {
-                        Step.Welcome -> WelcomeStep(onStart = { go(Step.Currency) })
+                        Step.Welcome -> WelcomeStep(
+                            problem = setup.opener.problem,
+                            onStart = {
+                                setup.startFresh()
+                                go(Step.Currency)
+                            },
+                            onRestore = {
+                                setup.startFresh()
+                                setup.opener.problem = null
+                                pick.launch(arrayOf("*/*"))
+                            },
+                        )
                         Step.Currency -> CurrencyStep(setup, onNext = { go(Step.Lock) })
                         Step.Lock -> LockStep(setup, onNext = {
-                            go(if (setup.lock == LockChoice.Password) Step.Password else Step.Budget)
+                            go(
+                                when {
+                                    setup.lock == LockChoice.Password -> Step.Password
+                                    setup.restored != null -> Step.Done
+                                    else -> Step.Budget
+                                },
+                            )
                         })
-                        Step.Password -> PasswordStep(setup, onNext = { go(Step.Budget) })
+                        Step.Password -> PasswordStep(setup, onNext = {
+                            go(if (setup.restored != null) Step.Done else Step.Budget)
+                        })
                         Step.Budget -> BudgetStep(setup, onNext = { go(Step.Done) })
                         Step.Done -> DoneStep(setup, biometrics)
                     }
@@ -104,6 +133,7 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics) {
             Header(current.progress, onBack = { backStack.removeLastOrNull() })
         }
     }
+    OpenBackupSheet(setup.opener)
 }
 
 /** Back button and three progress segments, staying put while the steps slide. */

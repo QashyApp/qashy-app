@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,7 +53,7 @@ private val roll = CubicBezierEasing(0.2f, 1.2f, 0.3f, 1f)
 
 /** The logo rolls in, large, across the top; the name and buttons rise below it. */
 @Composable
-internal fun WelcomeStep(onStart: () -> Unit) {
+internal fun WelcomeStep(problem: Int?, onStart: () -> Unit, onRestore: () -> Unit) {
     val entry = remember { Animatable(0f) }
     var note by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entry.animateTo(1f, tween(1100, easing = roll)) }
@@ -94,9 +95,12 @@ internal fun WelcomeStep(onStart: () -> Unit) {
                 .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            AnimatedVisibility(note, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
+            // The last line stays while it fades away.
+            var line by remember { mutableIntStateOf(R.string.copy_device_note) }
+            if (problem != null) line = problem else if (note) line = R.string.copy_device_note
+            AnimatedVisibility(note || problem != null, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
                 Text(
-                    stringResource(R.string.copy_device_note),
+                    stringResource(line),
                     color = Qashy.colors.background,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
@@ -122,6 +126,7 @@ internal fun WelcomeStep(onStart: () -> Unit) {
                 modifier = Modifier.widthIn(max = 300.dp).padding(bottom = 16.dp).rise { entry.value },
             )
             PrimaryButton(stringResource(R.string.get_started), onStart)
+            QuietButton(stringResource(R.string.restore), onClick = onRestore)
             QuietButton(stringResource(R.string.copy_device), onClick = { note = true })
         }
     }

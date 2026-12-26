@@ -53,6 +53,7 @@ import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.ui.NavDisplay
 import com.qashyapp.qashy.AppContainer
 import com.qashyapp.qashy.AppRequest
+import com.qashyapp.qashy.backup.BackupViewModel
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.budget.BudgetScreen
 import com.qashyapp.qashy.budget.BudgetViewModel
@@ -118,6 +119,7 @@ fun MainShell(
         BudgetViewModel(container.ledger, container.settings, container.locker.opened.map { it != null }, settings.currency)
     }
     val categories = viewModel { CategoriesViewModel(container.ledger) }
+    val backup = viewModel { BackupViewModel(container.backups, container.documents) }
     val subs = viewModel(key = "subs${settings.currency}") {
         SubsViewModel(
             container.ledger,
@@ -195,6 +197,7 @@ fun MainShell(
                             biometrics,
                             categories,
                             budgets,
+                            backup,
                             onCategories = { backStack.add(Route.Categories) },
                         )
                     }

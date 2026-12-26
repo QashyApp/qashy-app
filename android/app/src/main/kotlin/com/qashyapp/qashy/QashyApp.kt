@@ -2,6 +2,9 @@ package com.qashyapp.qashy
 
 import android.app.Application
 import android.content.Context
+import com.qashyapp.qashy.backup.BackupFile
+import com.qashyapp.qashy.backup.Backups
+import com.qashyapp.qashy.backup.Documents
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.db.DatabaseFile
@@ -34,6 +37,8 @@ class AppContainer(context: Context) {
     val locker = Locker(context, DatabaseFile(context), KeyVault(Argon2Hasher()))
     val gate = Gate({ locker.passwordOn.value }, locker::lock, scope)
     val ledger = Ledger(locker)
+    val backups = Backups(locker, ledger, settings, BackupFile(Argon2Hasher()))
+    val documents = Documents(context.contentResolver)
     val art = Art(LogoLibrary { context.assets.open("logos.bin") }, ledger::image)
     val rates = Rates({ locker.database().rates() })
     val reminders = Reminders(context, ledger, settings, ReminderCopy(context), { locker.passwordOn.value })

@@ -48,12 +48,14 @@ Four tabs: Home, Budget, Subs, Settings. Home has an add button for an expense, 
 
 Shown on first launch (screens `12` to `18` in [`design/`](design/)).
 
-1. Welcome: the logo, large, in the accent color across the top, then the name, "Your spending, kept on your phone.", Get started, and Copy from another device.
+1. Welcome: the logo, large, in the accent color across the top, then the name, "Your spending, kept on your phone.", Get started, Restore a backup, and Copy from another device.
 2. Home currency: shekel, dollar, euro, pound or another. Totals show in it.
 3. Lock: Standard or Password lock.
 4. Password, only for Password lock.
 5. First budget: week or month, with preset amounts. It can be skipped.
 6. A summary and a button to add the first expense.
+
+Restoring a backup from Welcome skips the currency and the first budget, which come from the file: the lock, then the summary.
 
 ## Lock
 
@@ -141,6 +143,16 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - With Password lock, "Widgets while locked" (off to start with) keeps a copy of what widgets show outside the password: the budget's amounts and totals per day, and the next charges with their name, price, date and logo. The copy is encrypted with a key that stays in the phone's security hardware and is left out of backups. Anyone holding the phone can then read those amounts on the widgets. Switched off, the copy is deleted and widgets only say that Qashy is locked.
 - They are redrawn when what they show changes and shortly after midnight. Nothing runs in between.
 
+## Backup and export
+
+Settings, under Your data.
+
+- **Backup**: everything except the lock's settings, in the open format in [`backup-format.md`](backup-format.md), so another platform could read it. "Protect with a password" starts on. The password is its own, at least 8 characters, typed twice, and the file uses the same encryption as Password lock (Argon2id and AES-256). Off, the sheet says that anyone with the file can read your spending. A forgotten password can't be recovered.
+- **Spreadsheet**: the expenses as CSV. It isn't protected and can't be restored.
+- The file is saved where you pick. Nothing exports on its own, and Qashy asks for no storage permission.
+- **Restore** replaces everything on the phone with what the backup holds, after showing both side by side. It can't be undone.
+- Importing from other apps is not part of this design.
+
 ## Categories
 
 - Six to start with: Food, Transport, Home, Fun, Health, Other.
@@ -165,6 +177,6 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 
 ## Not decided
 
-- Sync protocol and export format. The code decisions made so far are in [`../android/README.md`](../android/README.md).
-- Settings beyond theme, accent, budget look, limit history, categories and the lock are placeholders in the preview (haptics, month start, sync, export).
+- Sync protocol. The code decisions made so far are in [`../android/README.md`](../android/README.md).
+- Settings beyond theme, accent, budget look, limit history, categories, the lock and backups are placeholders in the preview (haptics, month start, sync).
 - Multiply and divide on the keypad are not part of this design.
