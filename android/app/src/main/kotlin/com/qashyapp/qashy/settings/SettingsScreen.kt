@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -41,6 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.backup.BackupViewModel
+import com.qashyapp.qashy.backup.DataSection
 import com.qashyapp.qashy.budget.BudgetViewModel
 import com.qashyapp.qashy.category.CategoriesViewModel
 import com.qashyapp.qashy.data.Accent
@@ -51,6 +54,7 @@ import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.color
 import com.qashyapp.qashy.ui.Icons
+import com.qashyapp.qashy.ui.NoticeBar
 import com.qashyapp.qashy.ui.Segmented
 import com.qashyapp.qashy.ui.SwitchRow
 import com.qashyapp.qashy.ui.TabScreen
@@ -64,53 +68,58 @@ fun SettingsScreen(
     biometrics: Biometrics,
     categories: CategoriesViewModel,
     budgets: BudgetViewModel,
+    backup: BackupViewModel,
     onCategories: () -> Unit,
 ) {
     val all by categories.categories.collectAsStateWithLifecycle(null)
     var credits by rememberSaveable { mutableStateOf(false) }
-    TabScreen(stringResource(R.string.tab_settings)) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(Qashy.colors.card, RoundedCornerShape(28.dp))
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.theme), fontWeight = FontWeight.SemiBold)
-                Segmented(
-                    options = ThemeMode.entries,
-                    selected = settings.theme,
-                    label = { stringResource(if (it == ThemeMode.Light) R.string.theme_light else R.string.theme_dark) },
-                    onSelect = onTheme,
-                )
+    Box(Modifier.fillMaxSize()) {
+        TabScreen(stringResource(R.string.tab_settings)) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Qashy.colors.card, RoundedCornerShape(28.dp))
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.theme), fontWeight = FontWeight.SemiBold)
+                    Segmented(
+                        options = ThemeMode.entries,
+                        selected = settings.theme,
+                        label = { stringResource(if (it == ThemeMode.Light) R.string.theme_light else R.string.theme_dark) },
+                        onSelect = onTheme,
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.accent), fontWeight = FontWeight.SemiBold)
+                    AccentPicker(settings.accent, onAccent)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.budget_look), fontWeight = FontWeight.SemiBold)
+                    Segmented(
+                        options = BudgetLook.entries,
+                        selected = settings.budgetLook,
+                        label = {
+                            stringResource(
+                                when (it) {
+                                    BudgetLook.Ring -> R.string.look_ring
+                                    BudgetLook.Tank -> R.string.look_tank
+                                    BudgetLook.Days -> R.string.look_days
+                                },
+                            )
+                        },
+                        onSelect = budgets::setLook,
+                    )
+                }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.accent), fontWeight = FontWeight.SemiBold)
-                AccentPicker(settings.accent, onAccent)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.budget_look), fontWeight = FontWeight.SemiBold)
-                Segmented(
-                    options = BudgetLook.entries,
-                    selected = settings.budgetLook,
-                    label = {
-                        stringResource(
-                            when (it) {
-                                BudgetLook.Ring -> R.string.look_ring
-                                BudgetLook.Tank -> R.string.look_tank
-                                BudgetLook.Days -> R.string.look_days
-                            },
-                        )
-                    },
-                    onSelect = budgets::setLook,
-                )
-            }
+            HistoryCard(settings.preserveHistory, budgets)
+            LinkRow(stringResource(R.string.categories), all?.size?.toString().orEmpty(), onCategories)
+            SecuritySection(settings, security, biometrics)
+            DataSection(backup)
+            LinkRow(stringResource(R.string.credits), "", { credits = true })
         }
-        HistoryCard(settings.preserveHistory, budgets)
-        LinkRow(stringResource(R.string.categories), all?.size?.toString().orEmpty(), onCategories)
-        SecuritySection(settings, security, biometrics)
-        LinkRow(stringResource(R.string.credits), "", { credits = true })
+        NoticeBar(backup.notices, Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
     if (credits) CreditsSheet(onDismiss = { credits = false })
 }

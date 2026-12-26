@@ -1,0 +1,113 @@
+# Backup format
+
+What Export writes and Restore reads, the same for any platform. Version 1.
+
+## The file
+
+Without a password the file is the JSON below, in UTF-8, saved as `qashy-backup-<date>.json`. With one it is saved as `qashy-backup-<date>.qashy`, and is this, in order:
+
+| Bytes | What |
+| --- | --- |
+| 8 | `QASHYBK1` in ASCII |
+| 4 | Argon2id memory in KiB, a big-endian integer |
+| 4 | Argon2id passes, the same |
+| 4 | Argon2id lanes, the same |
+| 16 | Salt, new for each file |
+| 12 | AES-GCM nonce, new for each file |
+| rest | The JSON encrypted with AES-256-GCM, ending in its 16-byte tag |
+
+The first 48 bytes go into the encryption as additional data, so a changed byte anywhere stops the file from opening.
+
+The key is 32 bytes of Argon2id (version 1.3) over the password and the salt. The password is put in Unicode form NFC and then encoded as UTF-8. Qashy writes 64 MiB, 3 passes and 4 lanes. It reads from 8 to 256 MiB, 1 to 16 passes and 1 to 16 lanes.
+
+## The JSON
+
+| Key | Value |
+| --- | --- |
+| `format` | `"qashy-backup"` |
+| `version` | `1`. A reader refuses a higher one. |
+| `createdAt` | When it was saved |
+| `settings` | An object |
+| `categories`, `expenses`, `budgets`, `subscriptions`, `images` | Arrays of objects |
+
+A reader takes all of a file or none of it: a missing key, a value of the wrong type or a reference to a category that isn't there rejects the whole file.
+
+Throughout:
+
+- A **time** (`createdAt`, `updatedAt`) is a whole number of milliseconds since 1970-01-01 UTC.
+- A **day** is `"YYYY-MM-DD"`, with no time zone.
+- A **currency** is an ISO 4217 code.
+- An **amount** (a key ending in `Minor`) is a whole number, zero or more, in the currency's smallest unit: agorot for ILS, yen for JPY.
+- An **id** is a string, unique in its array.
+- A **logo** is `"icon:<name>"` (a category icon), `"logo:<key>"` (the bundled library) or `"image:<id>"` (one of `images`).
+- A key marked "optional" is left out when it has no value.
+
+### settings
+
+| Key | Value |
+| --- | --- |
+| `currency` | The home currency, which totals are in |
+| `theme` | `"Light"` or `"Dark"` |
+| `accent` | `"Blue"`, `"Marigold"`, `"Jade"` or `"Orchid"` |
+| `budgetLook` | `"Ring"`, `"Tank"` or `"Days"` |
+| `homeBudget` | Optional: the id of the budget Home shows |
+| `preserveHistory` | Whether past periods keep the amount a budget had then |
+
+Settings about the lock, and those that only mean something on one device, are not in a backup.
+
+### categories
+
+`id`, `name`, `logo`, `position` (order in lists, lowest first), `createdAt`, `updatedAt`.
+
+### expenses
+
+| Key | Value |
+| --- | --- |
+| `id`, `createdAt`, `updatedAt` | |
+| `categoryId` | One of `categories` |
+| `name` | May be empty: the category's name shows |
+| `logo` | Optional: the category's shows without it |
+| `amountMinor` | In the home currency, as of the day it was spent |
+| `currency`, `originalMinor` | What it was paid in, and how much |
+| `rate` | Optional: home units for one unit of `currency`, as a decimal string |
+| `ratePending` | True while `amountMinor` is a stand-in until that day's rate is known |
+| `day` | The day it was spent |
+| `subscriptionId` | Optional: the subscription it paid, or `""` once that one is deleted |
+
+### budgets
+
+| Key | Value |
+| --- | --- |
+| `id`, `createdAt`, `updatedAt` | |
+| `name` | May be empty |
+| `amountMinor` | In the home currency |
+| `period` | `"week"`, `"month"` or `"custom"` |
+| `firstDay`, `lastDay` | For `custom`, its first and last day |
+| `repeats` | A custom period that starts again, the same length, when it ends |
+| `carryFrom` | Optional: the day carry-over was switched on |
+| `categories` | The ids it counts. Empty counts all spending. |
+| `pastAmounts` | `{ "until": day, "amountMinor": amount }`: what the amount was until the day it changed |
+
+### subscriptions
+
+| Key | Value |
+| --- | --- |
+| `id`, `createdAt`, `updatedAt` | |
+| `categoryId` | One of `categories` |
+| `name` | May be empty: the category's name shows |
+| `logo` | Optional |
+| `currency`, `priceMinor` | What one charge costs |
+| `unit`, `every` | A charge every `every` weeks (`"week"`) or months (`"month"`). A year is 12 months. |
+| `anchorDay` | A day it fell due. Charges are counted from it, so one on the 31st falls on the last day of a shorter month and returns to the 31st. |
+| `settled` | How many charges from the anchor are paid or skipped |
+| `paused` | |
+| `remindDays` | Optional: days before a charge to remind |
+| `repeatDays` | Optional: days between repeated reminders until the due day |
+
+### images
+
+`id` (what follows `image:` in the logos that show it) and `data`, the picture in base64.
+
+## The spreadsheet
+
+The other export is the expenses alone, as CSV, oldest first: `Date`, `Name`, `Category`, `Amount`, `Currency`, `Original amount`, `Original currency`, `Rate`. It is UTF-8 with a byte order mark and CRLF line ends. A name that a spreadsheet could read as a formula gets a leading `'`. It can't be restored.

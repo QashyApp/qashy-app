@@ -99,7 +99,9 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                     )
                     Screen.Setup -> SetupScreen(
                         viewModel(key = "setup$round") {
-                            SetupViewModel(container.settings, container.locker) { container.addFirstExpense = true }
+                            SetupViewModel(container.settings, container.locker, container.backups, container.documents) {
+                                container.addFirstExpense = true
+                            }
                         },
                         biometrics,
                     )

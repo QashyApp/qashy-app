@@ -1,0 +1,146 @@
+package com.qashyapp.qashy.backup
+
+import android.net.Uri
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.qashyapp.qashy.R
+import com.qashyapp.qashy.db.Counts
+import com.qashyapp.qashy.lock.MIN_PASSWORD
+import com.qashyapp.qashy.ui.Notice
+import com.qashyapp.qashy.ui.Notices
+import java.time.LocalDate
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.launch
+
+enum class ExportKind { Backup, Spreadsheet }
+
+/** Export and restore from Settings. */
+class BackupViewModel(private val backups: Backups, private val documents: Documents) : ViewModel() {
+    var exporting by mutableStateOf(false)
+        private set
+    var kind by mutableStateOf(ExportKind.Backup)
+    var protect by mutableStateOf(true)
+    val password = TextFieldState()
+    val repeated = TextFieldState()
+
+    /** The file is being made, or a backup is being put back. */
+    var busy by mutableStateOf(false)
+        private set
+
+    /** Set once the file is ready, for the screen to open the picker with. */
+    var toSave by mutableStateOf<NewFile?>(null)
+        private set
+    private var ready: ByteArray? = null
+
+    /** An opened backup, waiting for a yes before it replaces everything. */
+    var found by mutableStateOf<Backup?>(null)
+        private set
+
+    val opener = BackupOpener(backups, documents, viewModelScope) { found = it }
+    val notices = Notices(viewModelScope) {}
+
+    val canSave: Boolean
+        get() = kind == ExportKind.Spreadsheet || !protect ||
+            (password.text.length >= MIN_PASSWORD && password.text.toString() == repeated.text.toString())
+
+    fun openExport() {
+        closeExport()
+        kind = ExportKind.Backup
+        protect = true
+        exporting = true
+    }
+
+    fun closeExport() {
+        exporting = false
+        password.clearText()
+        repeated.clearText()
+    }
+
+    fun save() {
+        if (busy || !canSave) return
+        attempt(R.string.export_failed) {
+            val date = LocalDate.now()
+            val file = when {
+                kind == ExportKind.Spreadsheet -> {
+                    ready = backups.spreadsheetExport()
+                    NewFile("qashy-expenses-$date.csv", "text/csv")
+                }
+
+                protect -> {
+                    ready = backups.export(password.text)
+                    NewFile("qashy-backup-$date.qashy", "application/octet-stream")
+                }
+
+                else -> {
+                    ready = backups.export(null)
+                    NewFile("qashy-backup-$date.json", "application/json")
+                }
+            }
+            toSave = file
+        }
+    }
+
+    fun pickerOpened() {
+        toSave = null
+    }
+
+    /** The place the person picked, or null when they didn't. */
+    fun saveTo(uri: Uri?) {
+        val bytes = ready
+        ready = null
+        if (uri == null) return
+        viewModelScope.launch {
+            try {
+                documents.write(uri, checkNotNull(bytes))
+                val saved = if (kind == ExportKind.Spreadsheet) R.string.spreadsheet_saved else R.string.backup_saved
+                closeExport()
+                notices.show(Notice(saved))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                documents.delete(uri)
+                notices.show(Notice(R.string.export_failed))
+            }
+        }
+    }
+
+    suspend fun onPhone(): Counts = backups.onPhone()
+
+    fun keep() {
+        found = null
+    }
+
+    fun restore() {
+        val backup = found ?: return
+        if (busy) return
+        attempt(R.string.restore_failed) {
+            backups.restore(backup)
+            found = null
+            val count = backup.expenses.size
+            notices.show(
+                if (count == 1) Notice(R.string.restored_one) else Notice(R.string.restored_many, count.toString()),
+            )
+        }
+    }
+
+    private fun attempt(ifNot: Int, work: suspend () -> Unit) {
+        busy = true
+        viewModelScope.launch {
+            try {
+                work()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                found = null
+                notices.show(Notice(ifNot))
+            } finally {
+                busy = false
+            }
+        }
+    }
+}
