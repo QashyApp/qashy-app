@@ -1,6 +1,6 @@
 # Qashy
 
-A private, minimal budgeting app for Android. Version 0.1.0.
+A private, minimal budgeting app for Android.
 
 So far the app has its four tabs, first setup, the database and the lock, expenses, categories, Home, budgets, subscriptions with reminders, and widgets. Export and sync are next.
 
