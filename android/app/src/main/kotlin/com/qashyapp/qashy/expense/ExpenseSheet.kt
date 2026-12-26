@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -50,8 +48,10 @@ import com.qashyapp.qashy.ui.CurrencyPills
 import com.qashyapp.qashy.ui.CurrencySheet
 import com.qashyapp.qashy.ui.DayPicker
 import com.qashyapp.qashy.ui.Icons
+import com.qashyapp.qashy.ui.SheetBody
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetField
+import com.qashyapp.qashy.ui.rememberConfirm
 import com.qashyapp.qashy.ui.rememberSheetCloser
 import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
@@ -78,6 +78,7 @@ fun ExpenseSheet(
     val category = categories.firstOrNull { it.id == draft.category }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val close = rememberSheetCloser(sheet)
+    val confirm = rememberConfirm()
 
     LaunchedEffect(draft, draft.currency, draft.day) {
         if (draft.currency == draft.home) return@LaunchedEffect
@@ -90,12 +91,38 @@ fun ExpenseSheet(
         sheetState = sheet,
         containerColor = Qashy.colors.sheet,
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        SheetBody(
+            button = {
+                val conversion = draft.conversion()
+                val need = when {
+                    draft.originalMinor <= 0 ->
+                        if (draft.expression.isEmpty()) R.string.need_amount else R.string.need_positive
+                    category == null -> R.string.need_category
+                    else -> null
+                }
+                val label = when {
+                    need != null -> stringResource(need)
+                    draft.editing != null -> stringResource(R.string.save)
+                    else -> stringResource(
+                        R.string.add_to,
+                        formatMoney(
+                            if (conversion.source == Source.Waiting) draft.originalMinor else conversion.amount,
+                            if (conversion.source == Source.Waiting) draft.currency else draft.home,
+                        ),
+                        category!!.name,
+                    )
+                }
+                SheetButton(
+                    label,
+                    onClick = {
+                        confirm()
+                        close { onSave(category?.name.orEmpty()) }
+                    },
+                    Modifier.fillMaxWidth(),
+                    filled = true,
+                    enabled = need == null,
+                )
+            },
         ) {
             CurrencyPills(draft.home, draft.currency, draft::chooseCurrency, onMore = { currencies = true })
             Amount(draft, today, onDate = { dating = true }, onCorrect = { correcting = true })
@@ -109,33 +136,6 @@ fun ExpenseSheet(
 
             CategoryChips(categories, setOfNotNull(draft.category), onPick = { draft.category = it }, onNew = onNewCategory)
             Keypad(fractionDigits(draft.currency), onKey = draft::press)
-
-            val conversion = draft.conversion()
-            val need = when {
-                draft.originalMinor <= 0 ->
-                    if (draft.expression.isEmpty()) R.string.need_amount else R.string.need_positive
-                category == null -> R.string.need_category
-                else -> null
-            }
-            val label = when {
-                need != null -> stringResource(need)
-                draft.editing != null -> stringResource(R.string.save)
-                else -> stringResource(
-                    R.string.add_to,
-                    formatMoney(
-                        if (conversion.source == Source.Waiting) draft.originalMinor else conversion.amount,
-                        if (conversion.source == Source.Waiting) draft.currency else draft.home,
-                    ),
-                    category!!.name,
-                )
-            }
-            SheetButton(
-                label,
-                onClick = { close { onSave(category?.name.orEmpty()) } },
-                Modifier.fillMaxWidth(),
-                filled = true,
-                enabled = need == null,
-            )
         }
     }
 

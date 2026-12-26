@@ -18,6 +18,8 @@ The logo is [`brand/qashy-mark.svg`](brand/qashy-mark.svg), and [`brand/qashy-ap
 
 Material 3 underneath, with custom budget visuals, swipe rows and sheets. Large corners, springy motion, and reduced motion respected. Numbers use Bricolage Grotesque and text uses Figtree.
 
+When a change alters Home's figure, a budget's remainder or the Subs total, it counts to the new value. A small vibration confirms a save, a delete and Mark paid; it follows the phone's touch feedback setting.
+
 Accents, with the color drawn on top of each:
 
 | Accent | Color | On accent |
@@ -39,6 +41,9 @@ Accents, with the color drawn on top of each:
 | Line | `#2A5164` | `#C6D6DC` |
 | Pill | `#23495D` | `#C4DAE1` |
 | Over budget | `#FF8E7E` | `#B3311E` |
+| On over budget | `#2A0A05` | `#FFFFFF` |
+| Over budget wash | `#4A2F35` | `#F7DEDA` |
+| On the wash | `#FFD9D3` | `#4A1008` |
 
 ## Navigation
 
@@ -86,6 +91,8 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - With no budget: what was spent this month and a prompt to create one.
 - "Due now": subscription charges waiting, each with Mark paid and Skip.
 - The month's expenses grouped by day.
+- In the day bars look, today's date sits under today's bar.
+- Over budget, the tank turns red, with a little red liquid left in it and no even-pace line. The accent widget turns red too.
 
 ## Adding an expense
 
@@ -96,6 +103,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - It is dated today unless another day, today or earlier, is picked.
 - The currency is shekel, dollar, euro or, under More, any other.
 - Editing an expense opens the same sheet filled in. Everything in it can be changed.
+- The sheet's button stays at the bottom while the fields above it scroll. Budget and subscription sheets do the same.
 
 ## Exchange rates
 
@@ -193,5 +201,5 @@ Settings, under Your data.
 
 ## Not decided
 
-- Settings beyond theme, accent, budget look, limit history, categories, the lock, backups and sync are placeholders in the preview (haptics, month start).
+- Settings beyond theme, accent, budget look, limit history, categories, the lock, backups and sync. A month starts on the 1st and vibration has no switch.
 - Multiply and divide on the keypad are not part of this design.

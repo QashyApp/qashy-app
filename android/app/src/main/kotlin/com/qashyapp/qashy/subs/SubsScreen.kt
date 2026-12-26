@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,6 +77,8 @@ import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.NoticeBar
 import com.qashyapp.qashy.ui.SwipeAction
 import com.qashyapp.qashy.ui.SwipeRow
+import com.qashyapp.qashy.ui.rememberConfirm
+import com.qashyapp.qashy.ui.rolling
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -219,7 +222,9 @@ private fun Header(yearly: Boolean, onChoose: (Boolean) -> Unit) {
 private fun Total(state: SubsState, yearly: Boolean, home: String, today: LocalDate) {
     Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val figure = formatRounded(if (yearly) state.yearly else state.monthly, home)
+            // Switching between a month and a year shows the other figure at once.
+            val total = key(yearly) { rolling(if (yearly) state.yearly else state.monthly) }
+            val figure = formatRounded(total, home)
             Text(figure, Modifier.alignByBaseline(), style = QashyText.number, fontSize = 46.sp, lineHeight = 50.sp)
             Text(
                 stringResource(if (yearly) R.string.a_year else R.string.a_month),
@@ -452,11 +457,15 @@ private fun SubRow(model: SubsViewModel, item: SubItem, category: Category?, tod
                 if (!sub.paused) {
                     // Paying ahead of time.
                     val pay = stringResource(R.string.mark_paid_named, title)
+                    val confirm = rememberConfirm()
                     Box(
                         Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .clickable(role = Role.Button) { model.pay(sub, title) }
+                            .clickable(role = Role.Button) {
+                                confirm()
+                                model.pay(sub, title)
+                            }
                             .border(1.5.dp, Qashy.colors.line, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {

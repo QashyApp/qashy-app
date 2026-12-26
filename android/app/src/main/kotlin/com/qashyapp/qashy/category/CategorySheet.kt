@@ -31,6 +31,7 @@ import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.Sheet
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetField
+import com.qashyapp.qashy.ui.rememberConfirm
 
 private const val NEW_LOGO = "icon:more_horiz"
 
@@ -53,6 +54,7 @@ fun CategorySheet(
     var picture by remember { mutableStateOf<PickedImage?>(null) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    val confirm = rememberConfirm()
 
     Sheet(stringResource(if (category == null) R.string.category_new else R.string.category_edit), onDismiss) { close ->
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -71,7 +73,10 @@ fun CategorySheet(
         SheetField(field, stringResource(R.string.category_name), maxLength = 40)
         SheetButton(
             stringResource(if (category == null) R.string.category_add else R.string.save),
-            onClick = { close { onSave(name, logo, picture) } },
+            onClick = {
+                confirm()
+                close { onSave(name, logo, picture) }
+            },
             Modifier.fillMaxWidth(),
             filled = true,
             enabled = name.isNotBlank(),
@@ -87,7 +92,10 @@ fun CategorySheet(
             } else if (expenses == 0) {
                 SheetButton(
                     stringResource(R.string.category_delete_confirm, category.name),
-                    onClick = { close { onDelete(others.first().id) } },
+                    onClick = {
+                        confirm()
+                        close { onDelete(others.first().id) }
+                    },
                     Modifier.fillMaxWidth(),
                     color = Qashy.colors.over,
                 )
@@ -98,7 +106,13 @@ fun CategorySheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     others.forEach { other ->
-                        SheetButton(other.name, onClick = { close { onDelete(other.id) } })
+                        SheetButton(
+                            other.name,
+                            onClick = {
+                                confirm()
+                                close { onDelete(other.id) }
+                            },
+                        )
                     }
                 }
             }

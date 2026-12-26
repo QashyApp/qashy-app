@@ -30,6 +30,11 @@ data class QashyColors(
     val line: Color,
     val pill: Color,
     val over: Color,
+    /** What is drawn on top of [over]. */
+    val onOver: Color,
+    /** The wash behind something gone over, and the words on it. */
+    val overWash: Color,
+    val onOverWash: Color,
     val accent: Color,
     val onAccent: Color,
 )
@@ -62,6 +67,9 @@ internal fun colorsFor(theme: ThemeMode, accent: Accent): QashyColors = when (th
         line = Color(0xFF2A5164),
         pill = Color(0xFF23495D),
         over = Color(0xFFFF8E7E),
+        onOver = Color(0xFF2A0A05),
+        overWash = Color(0xFF4A2F35),
+        onOverWash = Color(0xFFFFD9D3),
         accent = accent.color,
         onAccent = accent.onColor,
     )
@@ -76,6 +84,9 @@ internal fun colorsFor(theme: ThemeMode, accent: Accent): QashyColors = when (th
         line = Color(0xFFC6D6DC),
         pill = Color(0xFFC4DAE1),
         over = Color(0xFFB3311E),
+        onOver = Color(0xFFFFFFFF),
+        overWash = Color(0xFFF7DEDA),
+        onOverWash = Color(0xFF4A1008),
         accent = accent.color,
         onAccent = accent.onColor,
     )
@@ -91,7 +102,8 @@ private fun QashyColors.animated(): QashyColors {
     }
     return QashyColors(
         fade(background), fade(card), fade(well), fade(sheet), fade(nav), fade(ink),
-        fade(muted), fade(line), fade(pill), fade(over), fade(accent), fade(onAccent),
+        fade(muted), fade(line), fade(pill), fade(over), fade(onOver), fade(overWash), fade(onOverWash),
+        fade(accent), fade(onAccent),
     )
 }
 

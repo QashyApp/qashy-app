@@ -6,7 +6,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,6 +21,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -33,6 +33,7 @@ import com.qashyapp.qashy.budget.Standing
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -95,14 +96,33 @@ fun DaysCard(standing: Standing, today: LocalDate, past: Boolean, line: String, 
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(shortDate(standing.period.first, today), color = muted, fontSize = 12.sp)
-            Text(
-                if (today in standing.period) stringResource(R.string.today_on, shortDate(today, today)) else "",
-                color = muted,
-                fontSize = 12.sp,
-            )
-            Text(shortDate(standing.period.last, today), color = muted, fontSize = 12.sp)
+        val now = bars.indexOfFirst { it.state == DayState.Today }
+        Axis(
+            first = shortDate(standing.period.first, today),
+            today = if (now < 0) "" else stringResource(R.string.today_on, shortDate(today, today)),
+            at = (now + 0.5f) / bars.size,
+            last = shortDate(standing.period.last, today),
+        )
+    }
+}
+
+/** The first and last days at the ends, today's under its own bar. An end makes way for it. */
+@Composable
+private fun Axis(first: String, today: String, at: Float, last: String) {
+    val muted = Qashy.colors.muted
+    Layout(
+        content = { listOf(first, today, last).forEach { Text(it, color = muted, fontSize = 12.sp, maxLines = 1) } },
+        modifier = Modifier.fillMaxWidth(),
+    ) { texts, constraints ->
+        val (start, now, end) = texts.map { it.measure(constraints.copy(minWidth = 0)) }
+        val width = constraints.maxWidth
+        val gap = 6.dp.roundToPx()
+        val x = (width * at - now.width / 2f).roundToInt().coerceIn(0, (width - now.width).coerceAtLeast(0))
+        layout(width, maxOf(start.height, now.height, end.height)) {
+            // Placed from the left whatever the language, as the bars are drawn.
+            if (now.width == 0 || x >= start.width + gap) start.place(0, 0)
+            if (now.width == 0 || x + now.width + gap <= width - end.width) end.place(width - end.width, 0)
+            now.place(x, 0)
         }
     }
 }

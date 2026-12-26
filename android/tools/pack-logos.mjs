@@ -57,7 +57,12 @@ function stem(name) {
   while (VARIANT.test(n) && n.replace(VARIANT, '') !== '') n = n.replace(VARIANT, '');
   return n;
 }
-const titled = (name) => name.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+// Words that capitalising a file name gets wrong.
+const WORDS = {
+  ai: 'AI', api: 'API', aws: 'AWS', css: 'CSS', html: 'HTML', ibm: 'IBM', linkedin: 'LinkedIn', onedrive: 'OneDrive',
+  openai: 'OpenAI', openaichatgpt: 'OpenAI ChatGPT', paypal: 'PayPal', ui: 'UI', youtube: 'YouTube',
+};
+const titled = (name) => name.split('-').map((w) => WORDS[w] ?? w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 
 // --- Paths ---------------------------------------------------------------------------------------
 

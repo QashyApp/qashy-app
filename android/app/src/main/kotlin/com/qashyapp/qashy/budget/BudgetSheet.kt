@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -37,9 +35,11 @@ import com.qashyapp.qashy.money.fractionDigits
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.DayPicker
 import com.qashyapp.qashy.ui.Segmented
+import com.qashyapp.qashy.ui.SheetBody
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetField
 import com.qashyapp.qashy.ui.SwitchRow
+import com.qashyapp.qashy.ui.rememberConfirm
 import com.qashyapp.qashy.ui.rememberSheetCloser
 import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
@@ -61,18 +61,32 @@ fun BudgetSheet(
     var picking by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val close = rememberSheetCloser(sheet)
+    val confirm = rememberConfirm()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheet,
         containerColor = Qashy.colors.sheet,
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        SheetBody(
+            button = {
+                val need = when {
+                    draft.amountMinor <= 0 ->
+                        if (draft.expression.isEmpty()) R.string.need_amount else R.string.need_positive
+                    draft.limited && draft.categories.isEmpty() -> R.string.need_category
+                    else -> null
+                }
+                SheetButton(
+                    stringResource(need ?: if (draft.editing != null) R.string.save else R.string.create_budget),
+                    onClick = {
+                        confirm()
+                        close(onSave)
+                    },
+                    Modifier.fillMaxWidth(),
+                    filled = true,
+                    enabled = need == null,
+                )
+            },
         ) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 TypedAmount(draft.expression, draft.currency, draft.amountMinor)
@@ -124,20 +138,6 @@ fun BudgetSheet(
                 )
             }
             Keypad(fractionDigits(draft.currency), onKey = draft::press)
-
-            val need = when {
-                draft.amountMinor <= 0 ->
-                    if (draft.expression.isEmpty()) R.string.need_amount else R.string.need_positive
-                draft.limited && draft.categories.isEmpty() -> R.string.need_category
-                else -> null
-            }
-            SheetButton(
-                stringResource(need ?: if (draft.editing != null) R.string.save else R.string.create_budget),
-                onClick = { close(onSave) },
-                Modifier.fillMaxWidth(),
-                filled = true,
-                enabled = need == null,
-            )
         }
     }
 
