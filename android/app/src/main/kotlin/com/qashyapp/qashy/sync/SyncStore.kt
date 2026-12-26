@@ -1,0 +1,258 @@
+package com.qashyapp.qashy.sync
+
+import androidx.room3.withWriteTransaction
+import com.qashyapp.qashy.budget.Plan
+import com.qashyapp.qashy.db.BudgetCategory
+import com.qashyapp.qashy.db.Category
+import com.qashyapp.qashy.db.Change
+import com.qashyapp.qashy.db.Expense
+import com.qashyapp.qashy.db.Image
+import com.qashyapp.qashy.db.Member
+import com.qashyapp.qashy.db.Peer
+import com.qashyapp.qashy.db.QashyDatabase
+import com.qashyapp.qashy.db.Shared
+import com.qashyapp.qashy.db.Subscription
+import com.qashyapp.qashy.db.Tables
+
+/**
+ * The sync side of the database: what there is to send, taking in what arrives, and who is in the
+ * group. [fallbackCategory] names a category made only if two phones delete all there were.
+ */
+class SyncStore(private val database: QashyDatabase, private val fallbackCategory: String) {
+    private val dao = database.sync()
+
+    /** This phone's id among the others. */
+    suspend fun phone(): String = dao.state().phone
+
+    suspend fun members(): List<Member> = dao.members()
+
+    suspend fun peers(): List<Peer> = dao.peers()
+
+    suspend fun shared(): Map<String, String> = dao.shared().associate { it.name to it.value }
+
+    /** Records as they stand, to compare with another phone's before pairing. */
+    suspend fun counts() = database.backup().counts()
+
+    /** [phone] holds everything this one sent, and its own numbering stands at [got]. */
+    suspend fun synced(phone: String, got: Long) = database.withWriteTransaction {
+        dao.save(Peer(phone, got, System.currentTimeMillis()))
+    }
+
+    /** How far this phone's own numbering has come. */
+    suspend fun seq(): Long = dao.state().seq
+
+    suspend fun rename(phone: String, name: String) = database.withWriteTransaction {
+        dao.members().firstOrNull { it.id == phone }?.let { dao.save(Member(it.id, name, it.key, it.guarded)) }
+    }
+
+    /** How far this phone has come with [phone]'s changes. */
+    suspend fun got(phone: String): Long = dao.peers().firstOrNull { it.id == phone }?.got ?: 0
+
+    /** Everything this phone came to know after [since]. */
+    suspend fun batch(since: Long): Batch = database.withWriteTransaction {
+        val images = LinkedHashMap<String, Image>()
+        val entries = dao.changesSince(since).mapNotNull { change ->
+            if (change.deleted) return@mapNotNull Entry(change, null)
+            val record = read(change.kind, change.id) ?: return@mapNotNull null
+            picture(record)?.let { id -> database.images().find(id)?.let { images[id] = it } }
+            Entry(change, record)
+        }
+        Batch(entries, images.values.toList(), dao.state().seq)
+    }
+
+    /** [phone] has said it holds everything up to [since], so it has the deletions among that. */
+    suspend fun confirm(phone: String, since: Long) = database.withWriteTransaction {
+        dao.deletions()
+            .filter { it.seq <= since && phone !in it.seenBy.split(' ') }
+            .forEach { dao.save(it.copy(seenBy = union(it.seenBy, phone))) }
+        purge()
+    }
+
+    /** Takes in what [from] sent: each record replaces the one here only if it is newer. */
+    suspend fun apply(batch: Batch, from: String) = database.withWriteTransaction { merge(batch, from) }
+
+    /**
+     * Replaces everything here with [from]'s records, on joining its group. This phone keeps only its
+     * own id.
+     */
+    suspend fun adopt(batch: Batch, from: String) = database.withWriteTransaction {
+        applying(true)
+        database.backup().replace(Tables())
+        dao.forgetChanges()
+        dao.deleteMembers()
+        dao.deletePeers()
+        dao.deleteAllShared()
+        merge(batch, from)
+    }
+
+    /**
+     * Brings [other] into the group. With no group yet, starts one of [me] and [other], holding the
+     * [settings] they are to share.
+     */
+    suspend fun admit(me: Member, other: Member, settings: Map<String, String>) = database.withWriteTransaction {
+        if (dao.members().isEmpty()) {
+            dao.save(me)
+            settings.forEach { (name, value) -> dao.save(Shared(name, value)) }
+        }
+        dao.save(other)
+    }
+
+    /** Keeps the group told whether this phone's records are behind a password. */
+    suspend fun guard(on: Boolean) = database.withWriteTransaction {
+        val self = dao.state().phone
+        val me = dao.members().firstOrNull { it.id == self }
+        if (me != null && me.guarded != on) dao.save(Member(me.id, me.name, me.key, on))
+    }
+
+    /** Takes [phone] out of the group. The others learn of it as they sync. */
+    suspend fun remove(phone: String) = database.withWriteTransaction {
+        dao.deleteMember(phone)
+        dao.deletePeer(phone)
+        settle(dao.state().phone)
+    }
+
+    /** Forgets the group and keeps the records. */
+    suspend fun leave() = database.withWriteTransaction { forgetGroup() }
+
+    private suspend fun forgetGroup() {
+        val before = dao.state().applying
+        applying(true)
+        dao.deleteMembers()
+        dao.deletePeers()
+        dao.deleteAllShared()
+        applying(before)
+        dao.changesSince(0).filter { it.kind == "member" || it.kind == "shared" }
+            .forEach { dao.forget(it.kind, it.id) }
+        purge()
+    }
+
+    private suspend fun applying(on: Boolean) = dao.save(dao.state().copy(applying = on))
+
+    private suspend fun merge(batch: Batch, from: String) {
+        applying(true)
+        val state = dao.state()
+        var seq = state.seq
+        var seen = state.seen
+        // Pictures that arrive or lose their record here: any that nothing ends up showing go at once.
+        val pictures = batch.images.mapTo(HashSet()) { it.id }
+        batch.images.forEach { database.images().insert(it) }
+        for ((change, record) in batch.entries) {
+            seen = maxOf(seen, change.number, change.born)
+            val here = dao.change(change.kind, change.id)
+            // Who is known to have deleted it, this phone and the sender among them.
+            val knows = if (!change.deleted) {
+                ""
+            } else {
+                union(here?.takeIf { it.deleted }?.seenBy.orEmpty(), change.seenBy, state.phone, from)
+            }
+            if (change.version().beats(here?.version())) {
+                picture(read(change.kind, change.id))?.let(pictures::add)
+                if (change.deleted) erase(change.kind, change.id) else write(record!!)
+                dao.save(change.copy(seq = ++seq, seenBy = knows))
+            } else if (change.deleted && here?.deleted == true) {
+                dao.save(here.copy(seenBy = knows))
+            }
+        }
+        repair()
+        pictures.chunked(500).forEach { database.images().deleteUnused(it) }
+        dao.save(state.copy(seen = seen, seq = seq, applying = false))
+        if (dao.members().any { it.id == from }) dao.save(Peer(from, batch.upto, System.currentTimeMillis()))
+        settle(state.phone)
+    }
+
+    /** A group this phone was taken out of, or is now alone in, is over. */
+    private suspend fun settle(self: String) {
+        val members = dao.members()
+        val over = members.isNotEmpty() && (members.size == 1 || members.none { it.id == self })
+        if (over) forgetGroup() else purge()
+    }
+
+    /** A deletion every phone in the group has is of no more use, and goes too. */
+    private suspend fun purge() {
+        val members = dao.members().map { it.id }
+        dao.deletions()
+            .filter { change -> change.seenBy.split(' ').let { knows -> members.all { it in knows } } }
+            .forEach { dao.forget(it.kind, it.id) }
+    }
+
+    /** Nothing is left pointing at what another phone deleted. Every phone settles it the same way. */
+    private suspend fun repair() {
+        dao.missingCategories().forEach { missing ->
+            val to = destination(missing)
+            dao.recategorizeExpenses(missing, to)
+            dao.recategorizeSubscriptions(missing, to)
+        }
+        dao.dropMissingFromBudgets()
+        dao.forgetMissingSubscriptions()
+    }
+
+    /** Where a deleted category's records were sent, following the trail; failing that, the first. */
+    private suspend fun destination(id: String): String {
+        val tried = mutableSetOf(id)
+        var next = dao.change("category", id)?.movedTo
+        while (next != null && tried.add(next)) {
+            if (database.categories().find(next) != null) return next
+            next = dao.change("category", next)?.movedTo
+        }
+        database.categories().all().firstOrNull()?.let { return it.id }
+        val other = Category("other", fallbackCategory, "icon:more_horiz", 0, 0, 0)
+        database.categories().save(other)
+        return other.id
+    }
+
+    private suspend fun read(kind: String, id: String): Any? = when (kind) {
+        "category" -> database.categories().find(id)
+        "expense" -> database.expenses().find(id)
+        "budget" -> database.budgets().let { budgets ->
+            budgets.find(id)?.let { budget ->
+                Plan(budget, budgets.categoriesOf(id).map { it.categoryId }.toSet(), budgets.limitsOf(id))
+            }
+        }
+        "subscription" -> database.subscriptions().find(id)
+        "member" -> dao.members().firstOrNull { it.id == id }
+        "shared" -> dao.shared().firstOrNull { it.name == id }
+        else -> null
+    }
+
+    private suspend fun write(record: Any) {
+        when (record) {
+            is Category -> database.categories().save(record)
+            is Expense -> database.expenses().save(record)
+            is Plan -> database.budgets().put(
+                record.budget,
+                record.categories.map { BudgetCategory(record.budget.id, it) },
+                record.limits,
+            )
+            is Subscription -> database.subscriptions().save(record)
+            is Member -> dao.save(record)
+            is Shared -> dao.save(record)
+        }
+    }
+
+    private suspend fun erase(kind: String, id: String) {
+        when (kind) {
+            "category" -> database.categories().delete(id)
+            "expense" -> database.expenses().delete(id)
+            "budget" -> database.budgets().delete(id)
+            "subscription" -> database.subscriptions().deleteRow(id)
+            "member" -> {
+                dao.deleteMember(id)
+                dao.deletePeer(id)
+            }
+            "shared" -> dao.deleteShared(id)
+        }
+    }
+
+    /** The id of the picture of the user's own that [record] shows, if it shows one. */
+    private fun picture(record: Any?): String? = when (record) {
+        is Category -> record.logo
+        is Expense -> record.logo
+        is Subscription -> record.logo
+        else -> null
+    }?.takeIf { it.startsWith("image:") }?.substringAfter(':')
+
+    private fun Change.version() = Version(number, phone, deleted, born)
+
+    private fun union(vararg lists: String): String =
+        lists.flatMap { it.split(' ') }.filter { it.isNotEmpty() }.toSortedSet().joinToString(" ")
+}

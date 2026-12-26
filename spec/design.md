@@ -8,7 +8,7 @@ Approved on 2026-12-25 for version 0.1.0, first setup included. The screens in [
 - For the owner's own devices.
 - Records expenses only. No accounts or income.
 - Several currencies, with automatic exchange rates.
-- Optional sync between devices over Wi-Fi or Bluetooth, with no outside relay. A newly added device receives the full history, then only changes. Settings that belong to one device, such as the lock, stay on it.
+- Optional sync between devices on the same Wi-Fi, with no outside relay. See [Sync](#sync).
 - Data export and widgets.
 - English only for now, with layouts that make Hebrew and right-to-left easy to add.
 
@@ -153,6 +153,22 @@ Settings, under Your data.
 - **Restore** replaces everything on the phone with what the backup holds, after showing both side by side. It can't be undone.
 - Importing from other apps is not part of this design.
 
+## Sync
+
+- Optional, between the owner's devices on the same Wi-Fi. No relay, account or server. Bluetooth is left for later.
+- Needs Android 17 or newer, the first with post-quantum connections built in. The rest of the app works on Android 16.
+- Devices form one group, of any size. Joining through any member joins them all, and any member can remove another. A removed device keeps its copy and stops syncing.
+- Pairing: both screens show the same six digits, to be compared.
+- Starting a group between two devices that both hold records asks which to keep. The other is replaced, after offering a backup.
+- That question comes up only while a group is being formed. From then on the group's records are the correct ones: a device that joins takes them, after a warning and a backup offer.
+- A device that joins gets the full history and the pictures added to it, then only changes.
+- The latest change wins, for the record as a whole. A delete beats an edit. Changes are ordered by UTC time, with a counter for when a clock is behind.
+- Restoring a backup in a group reaches every device, so what was added since the backup is deleted on all of them. It says so clearly first.
+- Settings that change the numbers are shared: the home currency and "Preserve budget limit history". The look, the budget on Home and the lock stay on each device.
+- While Qashy is open, a change goes out a moment after it is made. Closed, it checks about every 30 minutes, which is on once paired. "Instant sync", off to start with, stays ready under a permanent notification.
+- A device with Password lock syncs only while unlocked. A device on Standard holds the same records with less protection.
+- Not hidden: someone on the same Wi-Fi can tell a phone in a group is there, and know it again by its public key. They get no records and can't pose as it.
+
 ## Categories
 
 - Six to start with: Food, Transport, Home, Fun, Health, Other.
@@ -177,6 +193,5 @@ Settings, under Your data.
 
 ## Not decided
 
-- Sync protocol. The code decisions made so far are in [`../android/README.md`](../android/README.md).
-- Settings beyond theme, accent, budget look, limit history, categories, the lock and backups are placeholders in the preview (haptics, month start, sync).
+- Settings beyond theme, accent, budget look, limit history, categories, the lock, backups and sync are placeholders in the preview (haptics, month start).
 - Multiply and divide on the keypad are not part of this design.

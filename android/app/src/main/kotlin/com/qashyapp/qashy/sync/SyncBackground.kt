@@ -1,0 +1,162 @@
+package com.qashyapp.qashy.sync
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.os.Build
+import android.os.IBinder
+import android.util.Log
+import com.qashyapp.qashy.MainActivity
+import com.qashyapp.qashy.QashyApp
+import com.qashyapp.qashy.R
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** The check now and then while Qashy is closed: a short while of listening and calling. */
+class SyncJob : JobService() {
+    private val scope = MainScope()
+
+    override fun onStartJob(params: JobParameters): Boolean {
+        if (Build.VERSION.SDK_INT < SYNC_ANDROID) return false
+        val container = (application as QashyApp).container
+        scope.launch {
+            if (container.openForSync()) withTimeoutOrNull(WINDOW) { container.sync.keepRunning() }
+            jobFinished(params, false)
+        }
+        return true
+    }
+
+    override fun onStopJob(params: JobParameters): Boolean {
+        scope.coroutineContext.cancelChildren()
+        return false
+    }
+
+    companion object {
+        private const val ID = 1
+        private val WINDOW = 30.seconds
+
+        fun schedule(context: Context, on: Boolean) {
+            val jobs = context.getSystemService(JobScheduler::class.java)
+            if (!on) {
+                jobs.cancel(ID)
+            } else if (jobs.getPendingJob(ID) == null) {
+                val wifi = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
+                jobs.schedule(
+                    JobInfo.Builder(ID, ComponentName(context, SyncJob::class.java))
+                        .setPeriodic(30.minutes.inWholeMilliseconds)
+                        .setRequiredNetwork(wifi)
+                        .setRequiresBatteryNotLow(true)
+                        .setPersisted(true)
+                        .build(),
+                )
+            }
+        }
+    }
+}
+
+/** Instant sync: stays running, under a notification that says so. */
+class SyncService : Service() {
+    private val scope = MainScope()
+    private var started = false
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startForeground(NOTIFICATION, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        if (Build.VERSION.SDK_INT < SYNC_ANDROID) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (!started) {
+            started = true
+            val container = (application as QashyApp).container
+            scope.launch {
+                // Android may have restarted it after the switch was turned off.
+                if (!container.settings.settings.first().instantSync) {
+                    stopSelf()
+                } else {
+                    container.openForSync()
+                    container.sync.keepRunning()
+                }
+            }
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+    }
+
+    private fun notification(): Notification {
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, getString(R.string.sync), NotificationManager.IMPORTANCE_MIN),
+        )
+        val open = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_sync)
+            .setContentTitle(getString(R.string.sync_ready))
+            .setContentText(getString(R.string.sync_ready_note))
+            .setContentIntent(open)
+            .setOngoing(true)
+            .build()
+    }
+
+    companion object {
+        private const val NOTIFICATION = 2
+        private const val CHANNEL = "sync"
+
+        /** Only from the screen or after a restart: Android refuses it at other times. */
+        fun set(context: Context, on: Boolean) {
+            val service = Intent(context, SyncService::class.java)
+            if (!on) {
+                context.stopService(service)
+                return
+            }
+            try {
+                context.startForegroundService(service)
+            } catch (error: IllegalStateException) {
+                Log.w("Qashy", "Could not start instant sync", error)
+            }
+        }
+    }
+}
+
+/** Brings instant sync back after a restart or an update. */
+class SyncReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val container = (context.applicationContext as QashyApp).container
+        val pending = goAsync()
+        container.inBackground {
+            try {
+                if (container.settings.settings.first().instantSync) SyncService.set(context, true)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+}

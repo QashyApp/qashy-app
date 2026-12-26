@@ -18,6 +18,8 @@ object Icons {
     val forward = line("M9 5l7 7-7 7", width = 2.4f)
     val check = line("M5 12.5l4.5 4.5L19 7.5", width = 3f)
     val phone = line("M9 2.5h6a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3v-13a3 3 0 0 1 3-3zM9.5 12l2 2 3.5-4", width = 2f)
+    val device = line("M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2", width = 2f)
+    val sync = line("M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4", width = 2.2f)
     val lock = line("M8 10h8a3.5 3.5 0 0 1 3.5 3.5v4A3.5 3.5 0 0 1 16 21H8a3.5 3.5 0 0 1-3.5-3.5v-4A3.5 3.5 0 0 1 8 10zM8 10V7.5a4 4 0 0 1 8 0V10", width = 2f)
 
     val backspace = line("M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-7-7zM12 9l6 6M18 9l-6 6", width = 2f)

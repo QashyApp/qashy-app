@@ -1,6 +1,7 @@
 package com.qashyapp.qashy.data
 
 import androidx.room3.useWriterConnection
+import androidx.room3.withWriteTransaction
 import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.db.BudgetCategory
 import com.qashyapp.qashy.db.Category
@@ -10,6 +11,9 @@ import com.qashyapp.qashy.db.DayTotal
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.db.Image
 import com.qashyapp.qashy.db.QashyDatabase
+import com.qashyapp.qashy.db.Member
+import com.qashyapp.qashy.db.Peer
+import com.qashyapp.qashy.db.Shared
 import com.qashyapp.qashy.db.Subscription
 import com.qashyapp.qashy.lock.Locker
 import java.util.UUID
@@ -19,6 +23,10 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
+
+/** The names of the settings a sync group holds in common. */
+const val SHARED_CURRENCY = "currency"
+const val SHARED_HISTORY = "preserveHistory"
 
 /** Reading and changing what the user has logged. */
 class Ledger(private val locker: Locker) {
@@ -49,6 +57,24 @@ class Ledger(private val locker: Locker) {
     val subscriptions: Flow<List<Subscription>> = watch { it.subscriptions().watch() }
     val subscriptionTotals: Flow<List<DaySum>> = watch { it.expenses().watchSubscriptionTotals() }
     val firstDay: Flow<Long?> = watch { it.expenses().watchFirstDay() }
+
+    /** The settings a sync group holds in common. Empty without one. */
+    val sharedSettings: Flow<List<Shared>> = watch { it.sync().watchShared() }
+
+    /** The sync group, this phone included, and when each of the others was last heard from. */
+    val members: Flow<List<Member>> = watch { it.sync().watchMembers() }
+    val peers: Flow<List<Peer>> = watch { it.sync().watchPeers() }
+
+    /** This phone's id among the group's. */
+    suspend fun syncId(): String = locker.database().sync().state().phone
+
+    /** Tells the sync group of a change to a setting it holds in common. */
+    suspend fun share(name: String, value: String) {
+        val database = locker.opened.value ?: return
+        database.withWriteTransaction {
+            if (database.sync().members().isNotEmpty()) database.sync().save(Shared(name, value))
+        }
+    }
 
     fun expenses(from: Long, to: Long): Flow<List<Expense>> = watch { it.expenses().watch(from, to) }
 
@@ -137,10 +163,13 @@ class Ledger(private val locker: Locker) {
      * the write-ahead log, which may still hold what is gone. The database itself overwrites deleted
      * rows with zeros.
      * A locked database is left alone: it gets this the next time it opens.
+     *
+     * [pictures] is false after a sync, which drops the ones it replaces itself: a picture just
+     * picked, whose record is not saved yet, would look unused.
      */
-    suspend fun clean() {
+    suspend fun clean(pictures: Boolean = true) {
         val database = locker.opened.value ?: return
-        database.images().deleteUnused()
+        if (pictures) database.images().deleteUnused()
         database.rates().deleteUnused()
         database.useWriterConnection { connection ->
             connection.usePrepared("PRAGMA wal_checkpoint(TRUNCATE)") { it.step() }

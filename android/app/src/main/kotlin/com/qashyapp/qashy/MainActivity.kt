@@ -1,6 +1,7 @@
 package com.qashyapp.qashy
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewTreeObserver
@@ -8,9 +9,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.annotation.RequiresApi
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.qashyapp.qashy.lock.Biometrics
+import com.qashyapp.qashy.sync.SYNC_ANDROID
+import com.qashyapp.qashy.sync.SyncService
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -28,6 +37,19 @@ class MainActivity : ComponentActivity() {
         holdSplashUntil { viewModel.settings.value != null && container.gate.locked != null }
         val biometrics = Biometrics(this, container.gate)
         setContent { QashyRoot(container, viewModel, biometrics) }
+        if (Build.VERSION.SDK_INT >= SYNC_ANDROID) syncWhileShown()
+    }
+
+    /** The group's phones hear of changes within moments while Qashy is on screen. */
+    @RequiresApi(SYNC_ANDROID)
+    private fun syncWhileShown() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // Android may have stopped it, as after closing Qashy by force.
+                if (container.settings.settings.first().instantSync) SyncService.set(this@MainActivity, true)
+                container.sync.keepRunning()
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

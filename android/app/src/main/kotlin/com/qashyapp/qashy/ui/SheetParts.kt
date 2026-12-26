@@ -111,6 +111,24 @@ fun Modifier.bleed(by: Dp) = layout { measurable, constraints ->
     layout(constraints.maxWidth, placeable.height) { placeable.place(-by.roundToPx(), 0) }
 }
 
+/** The button that replaces or deletes what can't be got back. */
+@Composable
+fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Text(
+        text,
+        modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.4f)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .background(Qashy.colors.over, RoundedCornerShape(28.dp))
+            .padding(horizontal = 20.dp, vertical = 17.dp),
+        color = Qashy.colors.background,
+        fontWeight = FontWeight.Bold,
+        fontSize = 17.sp,
+        textAlign = TextAlign.Center,
+    )
+}
+
 /** A button on a sheet: filled when it is the thing to do, quiet on the well otherwise. */
 @Composable
 fun SheetButton(

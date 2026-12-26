@@ -134,6 +134,9 @@ interface BudgetDao {
     @Query("SELECT * FROM budget ORDER BY createdAt")
     suspend fun all(): List<Budget>
 
+    @Query("SELECT * FROM budget WHERE id = :id")
+    suspend fun find(id: String): Budget?
+
     @Query("SELECT * FROM budget ORDER BY createdAt")
     fun watch(): Flow<List<Budget>>
 
@@ -194,8 +197,11 @@ interface CategoryDao {
     @Query("SELECT * FROM category ORDER BY position, createdAt")
     fun watch(): Flow<List<Category>>
 
-    @Query("SELECT * FROM category")
+    @Query("SELECT * FROM category ORDER BY position, createdAt, id")
     suspend fun all(): List<Category>
+
+    @Query("SELECT * FROM category WHERE id = :id")
+    suspend fun find(id: String): Category?
 
     @Query("SELECT name FROM category WHERE id = :id")
     suspend fun name(id: String): String?
@@ -224,6 +230,9 @@ interface CategoryDao {
     @Query("DELETE FROM category WHERE id = :id")
     suspend fun delete(id: String)
 
+    @Query("UPDATE change SET movedTo = :to WHERE kind = 'category' AND id = :id")
+    suspend fun noteMove(id: String, to: String)
+
     /** Nothing is left pointing at the deleted category. */
     @Transaction
     suspend fun deleteAndMove(id: String, to: String, now: Long) {
@@ -231,6 +240,7 @@ interface CategoryDao {
         moveSubscriptions(id, to, now)
         dropFromBudgets(id)
         delete(id)
+        noteMove(id, to)
     }
 }
 
@@ -283,6 +293,9 @@ interface SubscriptionDao {
 
     @Query("SELECT * FROM subscription")
     suspend fun all(): List<Subscription>
+
+    @Query("SELECT * FROM subscription WHERE id = :id")
+    suspend fun find(id: String): Subscription?
 
     @Upsert
     suspend fun save(subscription: Subscription)
@@ -348,6 +361,15 @@ interface ImageDao {
             "UNION SELECT substr(logo, 7) FROM subscription WHERE logo LIKE 'image:%')",
     )
     suspend fun deleteUnused()
+
+    /** Of these pictures, those nothing shows. */
+    @Query(
+        "DELETE FROM image WHERE id IN (:ids) AND id NOT IN (" +
+            "SELECT substr(logo, 7) FROM category WHERE logo LIKE 'image:%' " +
+            "UNION SELECT substr(logo, 7) FROM expense WHERE logo LIKE 'image:%' " +
+            "UNION SELECT substr(logo, 7) FROM subscription WHERE logo LIKE 'image:%')",
+    )
+    suspend fun deleteUnused(ids: List<String>)
 }
 
 @Dao
@@ -495,13 +517,23 @@ interface BackupDao {
         BudgetCategory::class,
         BudgetLimit::class,
         Category::class,
+        Change::class,
         Expense::class,
         Image::class,
+        Member::class,
+        Peer::class,
         Rate::class,
+        Shared::class,
         Subscription::class,
+        SyncState::class,
     ],
-    version = 4,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    version = 5,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
+    ],
 )
 abstract class QashyDatabase : RoomDatabase() {
     abstract fun backup(): BackupDao
@@ -511,4 +543,5 @@ abstract class QashyDatabase : RoomDatabase() {
     abstract fun images(): ImageDao
     abstract fun rates(): RateDao
     abstract fun subscriptions(): SubscriptionDao
+    abstract fun sync(): SyncDao
 }

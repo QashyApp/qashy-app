@@ -53,16 +53,9 @@ private val roll = CubicBezierEasing(0.2f, 1.2f, 0.3f, 1f)
 
 /** The logo rolls in, large, across the top; the name and buttons rise below it. */
 @Composable
-internal fun WelcomeStep(problem: Int?, onStart: () -> Unit, onRestore: () -> Unit) {
+internal fun WelcomeStep(problem: Int?, onStart: () -> Unit, onRestore: () -> Unit, onCopy: () -> Unit) {
     val entry = remember { Animatable(0f) }
-    var note by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entry.animateTo(1f, tween(1100, easing = roll)) }
-    LaunchedEffect(note) {
-        if (note) {
-            delay(2600)
-            note = false
-        }
-    }
 
     val mark = painterResource(R.drawable.ic_mark)
     val tint = ColorFilter.tint(Qashy.colors.accent)
@@ -96,9 +89,9 @@ internal fun WelcomeStep(problem: Int?, onStart: () -> Unit, onRestore: () -> Un
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // The last line stays while it fades away.
-            var line by remember { mutableIntStateOf(R.string.copy_device_note) }
-            if (problem != null) line = problem else if (note) line = R.string.copy_device_note
-            AnimatedVisibility(note || problem != null, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
+            var line by remember { mutableIntStateOf(R.string.copy_needs_android) }
+            if (problem != null) line = problem
+            AnimatedVisibility(problem != null, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
                 Text(
                     stringResource(line),
                     color = Qashy.colors.background,
@@ -127,7 +120,7 @@ internal fun WelcomeStep(problem: Int?, onStart: () -> Unit, onRestore: () -> Un
             )
             PrimaryButton(stringResource(R.string.get_started), onStart)
             QuietButton(stringResource(R.string.restore), onClick = onRestore)
-            QuietButton(stringResource(R.string.copy_device), onClick = { note = true })
+            QuietButton(stringResource(R.string.copy_device), onClick = onCopy)
         }
     }
 }

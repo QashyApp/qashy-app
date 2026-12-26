@@ -50,6 +50,10 @@ data class Settings(
     val lockedWidgets: Boolean = false,
     /** The look picked for each budget widget, by its id. One without follows Home's. */
     val widgetLooks: Map<Int, WidgetLook> = emptyMap(),
+    /** Whether this phone checks for its group now and then with Qashy closed. */
+    val backgroundSync: Boolean = false,
+    /** Whether this phone stays ready to sync, under a notification that says so. */
+    val instantSync: Boolean = false,
 ) {
     fun widgetLook(id: Int): WidgetLook = widgetLooks[id] ?: when (budgetLook) {
         BudgetLook.Ring -> WidgetLook.Ring
@@ -77,6 +81,8 @@ private val PRESERVE_HISTORY = booleanPreferencesKey("preserve_history")
 private val REMINDED_DAY = longPreferencesKey("reminded_day")
 private val LOCKED_REMINDERS = booleanPreferencesKey("locked_reminders")
 private val LOCKED_WIDGETS = booleanPreferencesKey("locked_widgets")
+private val BACKGROUND_SYNC = booleanPreferencesKey("background_sync")
+private val INSTANT_SYNC = booleanPreferencesKey("instant_sync")
 private const val WIDGET_LOOK = "widget_look_"
 
 private fun widgetLook(id: Int) = stringPreferencesKey("$WIDGET_LOOK$id")
@@ -120,6 +126,14 @@ class SettingsStore(context: Context) {
         store.edit { it[BLOCK_SCREENSHOTS] = on }
     }
 
+    suspend fun setBackgroundSync(on: Boolean) {
+        store.edit { it[BACKGROUND_SYNC] = on }
+    }
+
+    suspend fun setInstantSync(on: Boolean) {
+        store.edit { it[INSTANT_SYNC] = on }
+    }
+
     /** The settings a backup brought, all at once. */
     suspend fun restore(backup: BackupSettings) {
         store.edit {
@@ -151,6 +165,11 @@ class SettingsStore(context: Context) {
 
     suspend fun setHomeBudget(id: String?) {
         store.edit { if (id == null) it.remove(HOME_BUDGET) else it[HOME_BUDGET] = id }
+    }
+
+    /** For a sync group's records, which are in the group's currency. */
+    suspend fun setCurrency(currency: String) {
+        store.edit { it[CURRENCY] = currency }
     }
 
     suspend fun setPreserveHistory(on: Boolean) {
@@ -195,6 +214,8 @@ class SettingsStore(context: Context) {
             remindedDay = this[REMINDED_DAY],
             lockedReminders = this[LOCKED_REMINDERS] ?: defaults.lockedReminders,
             lockedWidgets = this[LOCKED_WIDGETS] ?: defaults.lockedWidgets,
+            backgroundSync = this[BACKGROUND_SYNC] ?: defaults.backgroundSync,
+            instantSync = this[INSTANT_SYNC] ?: defaults.instantSync,
             widgetLooks = asMap().entries.mapNotNull { (key, value) ->
                 val id = key.name.removePrefix(WIDGET_LOOK).takeIf { it != key.name }?.toIntOrNull()
                 val look = WidgetLook.entries.firstOrNull { it.name == value }

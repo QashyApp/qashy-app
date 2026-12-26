@@ -2,6 +2,8 @@ package com.qashyapp.qashy.backup
 
 import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.data.Ledger
+import com.qashyapp.qashy.data.SHARED_CURRENCY
+import com.qashyapp.qashy.data.SHARED_HISTORY
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.db.BudgetCategory
@@ -46,10 +48,19 @@ class Backups(
     suspend fun onPhone(): Counts = locker.database().backup().counts()
 
     /** Replaces everything with what [backup] holds. Lock settings stay as they are. */
+    /** The names of the other phones in the sync group, which a restore reaches as well. */
+    suspend fun others(): List<String> {
+        val dao = locker.database().sync()
+        val self = dao.state().phone
+        return dao.members().filter { it.id != self }.map { it.name }
+    }
+
     suspend fun restore(backup: Backup) {
         locker.database().backup().replace(backup.tables())
         // Amounts are in the backup's currency, so its settings come in right behind its data.
         settings.restore(backup.settings)
+        ledger.share(SHARED_CURRENCY, backup.settings.currency)
+        ledger.share(SHARED_HISTORY, backup.settings.preserveHistory.toString())
         // What was replaced is deleted, so it must not linger in the write-ahead log.
         ledger.clean()
     }

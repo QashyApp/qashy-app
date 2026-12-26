@@ -1,6 +1,7 @@
 package com.qashyapp.qashy
 
 import android.graphics.Color
+import android.os.Build
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -37,6 +38,8 @@ import com.qashyapp.qashy.setup.SetupScreen
 import com.qashyapp.qashy.setup.SetupViewModel
 import com.qashyapp.qashy.shell.MainShell
 import com.qashyapp.qashy.theme.QashyTheme
+import com.qashyapp.qashy.sync.Identity
+import com.qashyapp.qashy.sync.SYNC_ANDROID
 import kotlinx.coroutines.launch
 
 private enum class Screen { Locked, Setup, Main }
@@ -91,6 +94,8 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                                 // Settings first: with setup undone, nothing reads or remakes the data.
                                 container.settings.clear()
                                 container.locker.erase()
+                                // The key this phone synced with goes too.
+                                Identity().erase()
                                 kept.removeState(Screen.Main)
                                 round++
                                 container.gate.open()
@@ -99,7 +104,17 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                     )
                     Screen.Setup -> SetupScreen(
                         viewModel(key = "setup$round") {
-                            SetupViewModel(container.settings, container.locker, container.backups, container.documents) {
+                            SetupViewModel(
+                                container.settings,
+                                container.locker,
+                                container.backups,
+                                container.documents,
+                                pairUp = if (Build.VERSION.SDK_INT >= SYNC_ANDROID) {
+                                    { container.sync.pairing(fresh = true) { emptyMap() } }
+                                } else {
+                                    null
+                                },
+                            ) {
                                 container.addFirstExpense = true
                             }
                         },

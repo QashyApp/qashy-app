@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.Ledger
+import com.qashyapp.qashy.data.SHARED_HISTORY
 import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.ui.Notice
 import com.qashyapp.qashy.ui.Notices
@@ -116,6 +117,7 @@ class BudgetViewModel(
         if (!on) notices.clear()
         viewModelScope.launch {
             settings.setPreserveHistory(on)
+            ledger.share(SHARED_HISTORY, on.toString())
             if (!on && ledger.isOpen) ledger.forgetLimits()
         }
     }

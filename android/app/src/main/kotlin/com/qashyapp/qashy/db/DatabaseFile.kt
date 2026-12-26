@@ -48,6 +48,7 @@ class DatabaseFile(private val context: Context, name: String = "qashy.db") {
         return Room.databaseBuilder<QashyDatabase>(context, file.absolutePath)
             .setDriver(SQLCipherDriver(passphrase(key), WipeDeleted, keepTheFile, true))
             .setQueryCoroutineContext(Dispatchers.IO)
+            .addCallback(SyncTriggers)
             .build()
     }
 

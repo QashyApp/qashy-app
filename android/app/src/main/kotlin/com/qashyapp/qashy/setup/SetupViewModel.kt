@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.setup
 
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.getValue
@@ -12,14 +13,20 @@ import com.qashyapp.qashy.backup.Backup
 import com.qashyapp.qashy.backup.BackupOpener
 import com.qashyapp.qashy.backup.Backups
 import com.qashyapp.qashy.backup.Documents
+import com.qashyapp.qashy.data.SHARED_CURRENCY
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.db.Budget
 import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.lock.Locker
 import com.qashyapp.qashy.money.toMinor
+import com.qashyapp.qashy.sync.PairState
+import com.qashyapp.qashy.sync.PairingFlow
+import com.qashyapp.qashy.sync.SYNC_ANDROID
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 enum class LockChoice { Standard, Password }
@@ -35,6 +42,8 @@ class SetupViewModel(
     private val locker: Locker,
     private val backups: Backups,
     documents: Documents,
+    /** Starts adding this phone to another's sync group, where Android is new enough. */
+    private val pairUp: (suspend () -> PairingFlow)? = null,
     private val onFinishing: () -> Unit = {},
 ) : ViewModel() {
     var currency by mutableStateOf(Settings().currency)
@@ -51,6 +60,47 @@ class SetupViewModel(
     fun startFresh() {
         if (restored != null) currency = Settings().currency
         restored = null
+    }
+
+    /** Set while the sheet for copying from another phone is up. */
+    var pairing by mutableStateOf<PairingFlow?>(null)
+        private set
+    private var pairingJob: Job? = null
+
+    /** The number of expenses copied from another phone, once copying has happened. */
+    var copied by mutableStateOf<Int?>(null)
+        private set
+
+    @RequiresApi(SYNC_ANDROID)
+    fun openPairing() {
+        val start = pairUp ?: return
+        if (pairingJob?.isActive == true) return
+        pairingJob = viewModelScope.launch {
+            // Already in a group: it was copied before Qashy was last closed.
+            if (locker.database().sync().members().isNotEmpty()) {
+                takeCopy()
+                return@launch
+            }
+            val flow = start()
+            pairing = flow
+            launch {
+                flow.state.first { it is PairState.Done }
+                takeCopy()
+            }
+            flow.run()
+        }
+    }
+
+    fun closePairing() {
+        pairingJob?.cancel()
+        pairing = null
+    }
+
+    private suspend fun takeCopy() {
+        val database = locker.database()
+        database.sync().shared().firstOrNull { it.name == SHARED_CURRENCY }?.let { currency = it.value }
+        store.setBackgroundSync(true)
+        copied = database.backup().counts().expenses
     }
 
     var lock by mutableStateOf(LockChoice.Standard)
@@ -108,7 +158,7 @@ class SetupViewModel(
         val backup = restored
         if (backup != null) {
             backups.restore(backup)
-        } else if (hasBudget) {
+        } else if (hasBudget && copied == null) {
             val now = System.currentTimeMillis()
             locker.database().budgets().insert(
                 Budget(UUID.randomUUID().toString(), toMinor(amount, currency), period.name.lowercase(), now, now),
@@ -116,8 +166,8 @@ class SetupViewModel(
         }
         password.clearText()
         repeated.clearText()
-        // A restored app already has its expenses, so it just opens.
-        if (backup == null) onFinishing()
+        // An app restored or copied already has its expenses, so it just opens.
+        if (backup == null && copied == null) onFinishing()
         store.finishSetup(
             currency,
             biometricLock = lock == LockChoice.Standard && biometricLock && biometrics.hasScreenLock,
