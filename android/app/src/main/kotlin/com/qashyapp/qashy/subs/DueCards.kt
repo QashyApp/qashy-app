@@ -38,6 +38,7 @@ import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.ui.rememberConfirm
 import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
 import kotlin.math.abs
@@ -95,7 +96,11 @@ fun DueCard(
 
 @Composable
 internal fun PaidButton(height: Dp, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    TextAction(stringResource(R.string.mark_paid), Qashy.colors.accent, Qashy.colors.onAccent, height, 16.dp, modifier, onClick)
+    val confirm = rememberConfirm()
+    TextAction(stringResource(R.string.mark_paid), Qashy.colors.accent, Qashy.colors.onAccent, height, 16.dp, modifier) {
+        confirm()
+        onClick()
+    }
 }
 
 @Composable

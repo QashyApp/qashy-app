@@ -181,7 +181,10 @@ internal class Painter(
         val paint = stroke(2f, color)
         paint.strokeCap = Paint.Cap.BUTT
         paint.pathEffect = DashPathEffect(floatArrayOf(6f, 4f), 0f)
+        canvas.save()
+        canvas.clipPath(card())
         canvas.drawPath(Path().apply { moveTo(0f, y); lineTo(width, y) }, paint)
+        canvas.restore()
         paint.strokeCap = Paint.Cap.ROUND
     }
 

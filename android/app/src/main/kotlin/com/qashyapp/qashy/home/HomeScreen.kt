@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,10 +58,6 @@ import com.qashyapp.qashy.budget.Standing
 import com.qashyapp.qashy.budget.budgetTitle
 import com.qashyapp.qashy.category.CategoriesViewModel
 import com.qashyapp.qashy.category.CategorySheet
-import com.qashyapp.qashy.subs.DueCard
-import com.qashyapp.qashy.subs.SubItem
-import com.qashyapp.qashy.subs.SubsViewModel
-import com.qashyapp.qashy.subs.title
 import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Expense
@@ -69,6 +66,10 @@ import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.money.formatRounded
 import com.qashyapp.qashy.rates.Rates
+import com.qashyapp.qashy.subs.DueCard
+import com.qashyapp.qashy.subs.SubItem
+import com.qashyapp.qashy.subs.SubsViewModel
+import com.qashyapp.qashy.subs.title
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.ui.AddButton
@@ -78,6 +79,7 @@ import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.SwipeAction
 import com.qashyapp.qashy.ui.SwipeRow
 import com.qashyapp.qashy.ui.regionWeekStart
+import com.qashyapp.qashy.ui.rolling
 import com.qashyapp.qashy.ui.shortDate
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -344,16 +346,19 @@ private fun Summary(
 ) {
     val standing = summary.standing
     val left = standing?.takeIf { !past }?.left
-    val figure = formatRounded(abs(left ?: summary.spent), home)
+    val amount = left ?: summary.spent
+    // Only a change to the same figure is counted through: another month's simply shows.
+    val shown = key(month, title, left == null) { rolling(amount) }
+    val figure = formatRounded(abs(shown), home)
     Column(Modifier.fillMaxWidth()) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val size = if (figure.length > 8) 46.sp else 62.sp
+            val size = if (formatRounded(abs(amount), home).length > 8) 46.sp else 62.sp
             Text(figure, Modifier.alignByBaseline(), style = QashyText.number, fontSize = size, lineHeight = size * 1.1f)
             Text(
                 stringResource(
                     when {
                         left == null -> R.string.hero_spent
-                        left < 0 -> R.string.hero_over
+                        shown < 0 -> R.string.hero_over
                         else -> R.string.hero_left
                     },
                 ),

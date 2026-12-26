@@ -26,7 +26,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -52,7 +54,11 @@ fun PasswordField(
     val ring = if (error) Qashy.colors.over else Color.Transparent
     BasicSecureTextField(
         state = state,
-        modifier = modifier.fillMaxWidth().semantics { contentDescription = hint },
+        modifier = modifier.fillMaxWidth().semantics {
+            contentDescription = hint
+            // Compose would hand accessibility services the password as typed, dots on screen or not.
+            if (!show) editableText = AnnotatedString("•".repeat(state.text.length))
+        },
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = Qashy.colors.ink, fontSize = 17.sp),
         keyboardOptions = KeyboardOptions(
             autoCorrectEnabled = false,

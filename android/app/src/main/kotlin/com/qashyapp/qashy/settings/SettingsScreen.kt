@@ -60,6 +60,7 @@ import com.qashyapp.qashy.ui.NoticeBar
 import com.qashyapp.qashy.ui.Segmented
 import com.qashyapp.qashy.ui.SwitchRow
 import com.qashyapp.qashy.ui.TabScreen
+import com.qashyapp.qashy.ui.rememberConfirm
 
 @Composable
 fun SettingsScreen(
@@ -134,6 +135,7 @@ fun SettingsScreen(
 private fun HistoryCard(preserve: Boolean, budgets: BudgetViewModel) {
     val hasHistory by budgets.hasHistory.collectAsStateWithLifecycle(false)
     var asking by rememberSaveable { mutableStateOf(false) }
+    val confirm = rememberConfirm()
     SwitchRow(
         stringResource(R.string.preserve_history),
         stringResource(R.string.preserve_history_detail),
@@ -153,6 +155,7 @@ private fun HistoryCard(preserve: Boolean, budgets: BudgetViewModel) {
                 TextButton(
                     onClick = {
                         asking = false
+                        confirm()
                         budgets.setPreserveHistory(false)
                     },
                 ) { Text(stringResource(R.string.delete)) }

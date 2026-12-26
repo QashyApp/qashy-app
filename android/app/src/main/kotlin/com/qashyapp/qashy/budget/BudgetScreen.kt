@@ -59,6 +59,7 @@ import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.SwipeAction
 import com.qashyapp.qashy.ui.SwipeRow
 import com.qashyapp.qashy.ui.regionWeekStart
+import com.qashyapp.qashy.ui.rolling
 import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
 import kotlin.math.abs
@@ -178,10 +179,11 @@ private fun BudgetItem(
     }
     val detail = listOfNotNull(scope, every, carried).joinToString(", ")
 
-    val margin = formatRounded(abs(standing.left), currency)
+    val left = rolling(standing.left)
+    val margin = formatRounded(abs(left), currency)
     val note = when {
-        finished -> stringResource(if (standing.left >= 0) R.string.note_under else R.string.note_over, margin)
-        else -> stringResource(if (standing.left >= 0) R.string.note_left else R.string.note_over, margin)
+        finished -> stringResource(if (left >= 0) R.string.note_under else R.string.note_over, margin)
+        else -> stringResource(if (left >= 0) R.string.note_left else R.string.note_over, margin)
     }
     val tag = when {
         row.onHome -> stringResource(R.string.on_home)
