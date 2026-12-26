@@ -230,6 +230,18 @@ class BackupTest {
     }
 
     @Test
+    fun `nothing larger than can be read back is written`() {
+        // The same picture over and over, so that the test itself needs little memory.
+        val picture = ByteArray(2 * 1024 * 1024)
+        fun holding(pictures: Int) = backup.copy(images = List(pictures) { Image("i$it", picture) })
+
+        assertTrue(files.write(holding(23), null).size <= MOST_BACKUP_BYTES)
+        for (password in listOf(null, "maple river 42")) {
+            assertThrows(BackupTooLarge::class.java) { files.write(holding(25), password) }
+        }
+    }
+
+    @Test
     fun `what a cut off restore still has to write reads back`() {
         for (lock in listOf(null, LockChoices(biometricLock = true, lockedReminders = false, lockedWidgets = true))) {
             val restoring = Restoring(backup.settings, lock)

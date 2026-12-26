@@ -47,9 +47,17 @@ class BackupFile(private val hasher: PasswordHasher, private val random: SecureR
         }
     }
 
-    /** Gives at the bytes written so far without copying them, and can blank them. */
+    /**
+     * Gives at the bytes written so far without copying them, and can blank them. It stops at what
+     * a backup may be, rather than grow for one that could never be read back.
+     */
     private class Plain : ByteArrayOutputStream() {
         val bytes: ByteArray get() = buf
+
+        override fun write(more: ByteArray, from: Int, length: Int) {
+            if (count + length > MOST_BACKUP_BYTES) throw BackupTooLarge()
+            super.write(more, from, length)
+        }
 
         fun wipe() = buf.fill(0)
     }

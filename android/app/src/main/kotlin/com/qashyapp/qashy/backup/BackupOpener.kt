@@ -81,6 +81,9 @@ class BackupOpener(
                 work()
             } catch (error: CancellationException) {
                 throw error
+            } catch (_: OutOfMemoryError) {
+                cancel()
+                problem = R.string.backup_too_large
             } catch (_: NewerBackup) {
                 cancel()
                 problem = R.string.restore_newer

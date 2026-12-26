@@ -177,6 +177,10 @@ class BackupViewModel(
                 throw error
             } catch (_: BackupTooLarge) {
                 notices.show(Notice(R.string.backup_too_large))
+            } catch (_: OutOfMemoryError) {
+                // All of it is in memory at once, and a phone only has so much for one app.
+                found = null
+                notices.show(Notice(R.string.backup_too_large))
             } catch (_: Exception) {
                 found = null
                 notices.show(Notice(ifNot))
