@@ -12,15 +12,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -28,12 +27,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
@@ -70,6 +74,11 @@ fun TankCard(standing: Standing, past: Boolean, line: String, spoken: String) {
     val liquid by animateColorAsState(if (over) Qashy.colors.over else Qashy.colors.accent, label = "liquid")
     val card by animateColorAsState(if (over) Qashy.colors.overWash else Qashy.colors.well, label = "card")
     val ink by animateColorAsState(if (over) Qashy.colors.onOverWash else Qashy.colors.ink, label = "ink")
+    // What the words in the water are written in.
+    val sunk = Qashy.colors.onAccent
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current.merge(TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
+    val pace = stringResource(R.string.even_pace)
 
     Box(
         Modifier
@@ -96,36 +105,34 @@ fun TankCard(standing: Standing, past: Boolean, line: String, spoken: String) {
                     close()
                 }
                 val dashes = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
+                val words = measurer.measure(pace, style)
                 onDrawBehind {
                     val height = level.value.coerceAtLeast(0f) * FULL.toPx()
-                    if (height > 0.5f) {
-                        val surface = size.height - height
+                    val surface = size.height - height
+                    val wavy = height > 0.5f
+                    if (wavy) {
                         drawRect(liquid, Offset(0f, surface), Size(size.width, height))
                         translate(-phase * period, surface - 13.dp.toPx()) { drawPath(wave, liquid) }
                     }
                     if (elapsed != null) {
                         val y = size.height - (1 - elapsed) * FULL.toPx()
                         drawLine(ink.copy(alpha = 0.6f), Offset(0f, y), Offset(size.width, y), 2.dp.toPx(), pathEffect = dashes)
+                        // The words sit on their line, and change ink where the water covers them.
+                        val end = if (layoutDirection == LayoutDirection.Rtl) 18.dp.toPx() else size.width - 18.dp.toPx() - words.size.width
+                        val at = Offset(end, y - words.size.height - 2.dp.toPx())
+                        drawText(words, ink, at)
+                        if (wavy) {
+                            clipRect(top = surface) { drawText(words, sunk, at) }
+                            val across = -phase * period
+                            val down = surface - 13.dp.toPx()
+                            translate(across, down) {
+                                clipPath(wave) { drawText(words, sunk, at - Offset(across, down)) }
+                            }
+                        }
                     }
                 }
             },
     ) {
-        if (elapsed != null) {
-            Text(
-                stringResource(R.string.even_pace),
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 18.dp)
-                    // Clear of both the line and the water.
-                    .offset {
-                        val above = maxOf(FULL * level.value + 20.dp, FULL * (1 - elapsed) + 10.dp)
-                        IntOffset(0, -above.roundToPx())
-                    },
-                color = ink,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
         Text(
             line,
             Modifier.padding(start = 18.dp, top = 16.dp, end = 18.dp),

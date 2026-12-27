@@ -23,20 +23,24 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.lock.UnlockScreen
-import com.qashyapp.qashy.setup.RecoverScreen
 import com.qashyapp.qashy.logo.LocalArt
 import com.qashyapp.qashy.settings.SecurityViewModel
+import com.qashyapp.qashy.setup.RecoverScreen
 import com.qashyapp.qashy.setup.SetupScreen
 import com.qashyapp.qashy.setup.SetupViewModel
 import com.qashyapp.qashy.shell.MainShell
-import com.qashyapp.qashy.theme.QashyTheme
 import com.qashyapp.qashy.sync.SYNC_ANDROID
+import com.qashyapp.qashy.theme.QashyTheme
+import com.qashyapp.qashy.theme.isDark
+import com.qashyapp.qashy.ui.LocalRecentCurrencies
 
 private enum class Screen { Locked, Recover, Setup, Main }
 
@@ -47,12 +51,15 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
     val locked = container.gate.locked ?: return
     val passwordOn by container.locker.passwordOn.collectAsStateWithLifecycle()
 
-    SystemBars(settings.theme)
+    SystemBars(settings.theme, settings.accent)
     Privacy(
         hideRecents = settings.hideRecents ?: (passwordOn || settings.biometricLock || container.damaged),
         blockScreenshots = settings.blockScreenshots,
     )
-    CompositionLocalProvider(LocalArt provides container.art) {
+    CompositionLocalProvider(
+        LocalArt provides container.art,
+        LocalRecentCurrencies provides container.ledger.recentCurrencies,
+    ) {
     QashyTheme(settings.theme, settings.accent) {
         Surface(Modifier.fillMaxSize()) {
             // Keeps the chosen tab through a lock.
@@ -151,12 +158,20 @@ private fun Privacy(hideRecents: Boolean, blockScreenshots: Boolean) {
 
 /** Matches the status bar icons, and the next launch's splash screen, to the chosen theme. */
 @Composable
-internal fun SystemBars(theme: ThemeMode) {
+internal fun SystemBars(theme: ThemeMode, accent: Accent) {
     val activity = LocalActivity.current as? ComponentActivity ?: return
-    LaunchedEffect(theme) {
-        val dark = theme == ThemeMode.Dark
+    LocalConfiguration.current
+    val dark = theme.isDark(activity)
+    LaunchedEffect(theme, accent, dark) {
         val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
         activity.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-        activity.splashScreen.setSplashScreenTheme(if (dark) R.style.Theme_Qashy else R.style.Theme_Qashy_Light)
+        val wallpaper = accent == Accent.Wallpaper
+        activity.splashScreen.setSplashScreenTheme(
+            when (theme) {
+                ThemeMode.Dark -> if (wallpaper) R.style.Theme_Qashy_Wallpaper else R.style.Theme_Qashy
+                ThemeMode.Light -> if (wallpaper) R.style.Theme_Qashy_Wallpaper_Light else R.style.Theme_Qashy_Light
+                ThemeMode.System -> if (wallpaper) R.style.Theme_Qashy_Wallpaper_System else R.style.Theme_Qashy_System
+            },
+        )
     }
 }

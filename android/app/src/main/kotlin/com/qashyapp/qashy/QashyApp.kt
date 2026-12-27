@@ -2,6 +2,7 @@ package com.qashyapp.qashy
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -93,6 +94,8 @@ class AppContainer(context: Context) {
                 ledger.totals,
                 ledger.subscriptions,
                 ledger.categories,
+                // Saved again unchanged, a rate is no news: a redraw that asks for one must not go round.
+                ledger.rates.distinctUntilChanged(),
             ).conflate().collect { widgets.refresh() }
         }
         scope.launch {
@@ -202,4 +205,26 @@ class AppContainer(context: Context) {
 
 class QashyApp : Application() {
     val container by lazy { AppContainer(this) }
+
+    private var phone: List<Any> = emptyList()
+
+    override fun onCreate() {
+        super.onCreate()
+        phone = phoneLook(resources.configuration)
+    }
+
+    /** Widgets that follow the phone's dark theme or wallpaper are redrawn when those change. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val now = phoneLook(newConfig)
+        if (now == phone) return
+        phone = now
+        container.inBackground { container.widgets.refresh() }
+    }
+
+    private fun phoneLook(configuration: Configuration): List<Any> = listOf(
+        configuration.isNightModeActive,
+        getColor(android.R.color.system_accent1_500),
+        getColor(android.R.color.system_neutral1_500),
+    )
 }

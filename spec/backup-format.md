@@ -62,8 +62,8 @@ Throughout:
 | Key | Value |
 | --- | --- |
 | `currency` | The home currency, which totals are in |
-| `theme` | `"Light"` or `"Dark"` |
-| `accent` | `"Blue"`, `"Marigold"`, `"Jade"` or `"Orchid"` |
+| `theme` | `"Light"`, `"Dark"` or `"System"` (same as phone) |
+| `accent` | `"Blue"`, `"Marigold"`, `"Jade"`, `"Orchid"`, `"Aqua"`, `"Lime"`, `"Tangerine"`, `"Rose"`, `"Sand"` or `"Wallpaper"` (Material You) |
 | `budgetLook` | `"Ring"`, `"Tank"` or `"Days"` |
 | `homeBudget` | Optional: the id of the budget Home shows |
 | `preserveHistory` | Whether past periods keep the amount a budget had then |

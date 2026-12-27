@@ -43,7 +43,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val NOTICE_MILLIS = 4_000L
+private const val NOTICE_MILLIS = 7_000L
 
 /** The line at the bottom after something happened, sometimes with a way back. */
 class Notice(@StringRes val text: Int, vararg val args: String, val undo: (suspend () -> Unit)? = null)

@@ -65,7 +65,17 @@ class HomeViewModel(
     /** The month Home should move to, after something was saved there. */
     var shown by mutableStateOf<YearMonth?>(null)
 
+    /** A new expense starts with this category. */
+    private var lastCategory: String? = null
+
     init {
+        viewModelScope.launch {
+            ledger.lastCategory.collect { last ->
+                lastCategory = last
+                // A sheet opened before this was known still gets it.
+                draft?.takeIf { it.editing == null && it.category == null }?.category = last
+            }
+        }
         // Locking closes the database, and nothing read from it may linger.
         viewModelScope.launch {
             opened.drop(1).filter { !it }.collect {
@@ -105,7 +115,7 @@ class HomeViewModel(
 
     fun add() {
         today = LocalDate.now()
-        draft = ExpenseDraft(null, home, today)
+        draft = ExpenseDraft(null, home, today).apply { category = lastCategory }
     }
 
     fun edit(expense: Expense) {

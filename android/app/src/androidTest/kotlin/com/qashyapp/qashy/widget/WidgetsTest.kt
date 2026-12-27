@@ -15,9 +15,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.Sandbox
 import com.qashyapp.qashy.budget.Plan
+import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.data.SealedFile
 import com.qashyapp.qashy.data.SettingsStore
+import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.db.Budget
 import com.qashyapp.qashy.db.DatabaseFile
 import com.qashyapp.qashy.db.Expense
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -127,6 +130,25 @@ class WidgetsTest {
         settings.setLockedWidgets(false)
         budget.says("locked")
         assertFalse(copy.exists())
+    }
+
+    @Test
+    fun aWidgetThatFollowsThePhoneShowsOnItsHomeScreen() = runBlocking {
+        settings.finishSetup("ILS", biometricLock = false, lockedReminders = true, lockedWidgets = false)
+        settings.setTheme(ThemeMode.System)
+        settings.setAccent(Accent.Wallpaper)
+        ledger.open(listOf("Food" to "icon:restaurant"))
+        val food = ledger.categories.first().single().id
+        val today = LocalDate.now().toEpochDay()
+        ledger.saveSubscription(
+            Subscription("s", food, "Netflix", null, "ILS", 5_490, "month", 1, today, 0, false, null, null, 1, 1),
+        )
+
+        val subs = place(SubsWidget::class.java)
+
+        // The light and dark pictures travel together, and the phone picks one.
+        subs.says("Netflix")
+        instrumentation.runOnMainSync { assertNotNull(subs.findViewById<ImageView>(R.id.picture).drawable) }
     }
 
     @Test

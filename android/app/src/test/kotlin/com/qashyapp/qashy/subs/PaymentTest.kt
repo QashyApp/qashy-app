@@ -5,6 +5,7 @@ import com.qashyapp.qashy.db.RateDao
 import com.qashyapp.qashy.money.MOST_MINOR
 import com.qashyapp.qashy.rates.Rates
 import java.time.LocalDate
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,6 +32,8 @@ class PaymentTest {
                 }
 
                 override suspend fun deleteUnused() = Unit
+
+                override fun watchAll() = emptyFlow<List<String>>()
 
                 override suspend fun lastHome(): String? = null
             }

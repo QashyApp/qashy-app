@@ -37,6 +37,8 @@ internal class Painter(
     val width: Float,
     val height: Float,
     density: Float,
+    /** The dark one of a pair that follows the phone. */
+    val night: Boolean = false,
 ) {
     val bitmap: Bitmap = Bitmap.createBitmap(
         max(1, (width * density).roundToInt()),

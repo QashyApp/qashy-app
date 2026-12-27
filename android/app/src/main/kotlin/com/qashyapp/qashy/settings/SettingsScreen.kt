@@ -34,12 +34,15 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.backup.BackupViewModel
@@ -55,6 +58,7 @@ import com.qashyapp.qashy.sync.SyncSection
 import com.qashyapp.qashy.sync.SyncViewModel
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.color
+import com.qashyapp.qashy.theme.colorsFor
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.NoticeBar
 import com.qashyapp.qashy.ui.Segmented
@@ -92,13 +96,26 @@ fun SettingsScreen(
                     Segmented(
                         options = ThemeMode.entries,
                         selected = settings.theme,
-                        label = { stringResource(if (it == ThemeMode.Light) R.string.theme_light else R.string.theme_dark) },
+                        label = {
+                            stringResource(
+                                when (it) {
+                                    ThemeMode.Light -> R.string.theme_light
+                                    ThemeMode.Dark -> R.string.theme_dark
+                                    ThemeMode.System -> R.string.theme_system
+                                },
+                            )
+                        },
                         onSelect = onTheme,
+                        // The longest of the three by far.
+                        weight = { if (it == ThemeMode.System) 1.8f else 1f },
                     )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.accent), fontWeight = FontWeight.SemiBold)
                     AccentPicker(settings.accent, onAccent)
+                    if (settings.accent == Accent.Wallpaper) {
+                        Text(stringResource(R.string.wallpaper_note), color = Qashy.colors.muted, fontSize = 13.sp)
+                    }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.budget_look), fontWeight = FontWeight.SemiBold)
@@ -187,43 +204,63 @@ private fun LinkRow(title: String, value: String, onClick: () -> Unit) {
     }
 }
 
-/** The chosen swatch squares off and gets a ring. */
+/** Two rows of swatches. The chosen one squares off and gets a ring. */
 @Composable
 private fun AccentPicker(selected: Accent, onSelect: (Accent) -> Unit) {
-    val ink = Qashy.colors.ink
-    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Accent.entries.forEach { accent ->
-            val on = accent == selected
-            val corner by animateDpAsState(
-                if (on) 16.dp else 24.dp,
-                spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium),
-                label = "corner",
-            )
-            val shape = RoundedCornerShape(corner.coerceAtLeast(0.dp))
-            val name = stringResource(accent.label)
-            Box(
-                Modifier
-                    .size(48.dp)
-                    // Outside the swatch, which keeps its full size. The corners share their centres.
-                    .drawBehind {
-                        if (!on) return@drawBehind
-                        val out = 4.dp.toPx()
-                        drawRoundRect(
-                            color = ink,
-                            topLeft = Offset(-out, -out),
-                            size = Size(size.width + 2 * out, size.height + 2 * out),
-                            cornerRadius = CornerRadius(corner.toPx() + out),
-                            style = Stroke(2.dp.toPx()),
-                        )
-                    }
-                    .clip(shape)
-                    .background(accent.color)
-                    .semantics { contentDescription = name }
-                    .selectable(on, role = Role.RadioButton) { onSelect(accent) },
-            )
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Accent.entries.chunked(ACCENTS_A_ROW).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                row.forEach { Swatch(it, it == selected) { onSelect(it) } }
+            }
         }
     }
 }
+
+@Composable
+private fun Swatch(accent: Accent, on: Boolean, onSelect: () -> Unit) {
+    val ink = Qashy.colors.ink
+    val corner by animateDpAsState(
+        if (on) 16.dp else 24.dp,
+        spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium),
+        label = "corner",
+    )
+    val shape = RoundedCornerShape(corner.coerceAtLeast(0.dp))
+    val name = stringResource(accent.label)
+    // The wallpaper's swatch is in the phone's own colors, whatever is chosen now.
+    val phone = if (accent == Accent.Wallpaper) {
+        val context = LocalContext.current
+        LocalConfiguration.current
+        colorsFor(context, ThemeMode.Dark, accent)
+    } else {
+        null
+    }
+    Box(
+        Modifier
+            .size(48.dp)
+            // Ahead of what is drawn, so that a press dips the whole swatch.
+            .selectable(on, role = Role.RadioButton, onClick = onSelect)
+            // Outside the swatch, which keeps its full size. The corners share their centres.
+            .drawBehind {
+                if (!on) return@drawBehind
+                val out = 4.dp.toPx()
+                drawRoundRect(
+                    color = ink,
+                    topLeft = Offset(-out, -out),
+                    size = Size(size.width + 2 * out, size.height + 2 * out),
+                    cornerRadius = CornerRadius(corner.toPx() + out),
+                    style = Stroke(2.dp.toPx()),
+                )
+            }
+            .clip(shape)
+            .background(phone?.accent ?: accent.color)
+            .semantics { contentDescription = name },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (phone != null) Icon(Icons.image, contentDescription = null, Modifier.size(22.dp), tint = phone.onAccent)
+    }
+}
+
+private const val ACCENTS_A_ROW = 5
 
 private val Accent.label: Int
     get() = when (this) {
@@ -231,4 +268,10 @@ private val Accent.label: Int
         Accent.Marigold -> R.string.accent_marigold
         Accent.Jade -> R.string.accent_jade
         Accent.Orchid -> R.string.accent_orchid
+        Accent.Aqua -> R.string.accent_aqua
+        Accent.Lime -> R.string.accent_lime
+        Accent.Tangerine -> R.string.accent_tangerine
+        Accent.Rose -> R.string.accent_rose
+        Accent.Sand -> R.string.accent_sand
+        Accent.Wallpaper -> R.string.accent_wallpaper
     }

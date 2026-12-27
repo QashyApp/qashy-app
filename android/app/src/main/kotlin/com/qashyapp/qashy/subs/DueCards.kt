@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -72,25 +73,35 @@ fun DueCard(
         else -> shortDate(due, today)
     }
     SlideAway(modifier.padding(bottom = 8.dp)) { leave ->
-        Row(
+        // One row, unless large text or a narrow screen would cut the price: then the buttons go below.
+        FlowRow(
             Modifier
                 .fillMaxWidth()
                 .background(Qashy.colors.card, CARD)
                 .border(1.5.dp, Qashy.colors.accent, CARD)
                 .heightIn(min = 72.dp)
                 .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             val title = item.title(category)
-            LogoTile(item.sub.logo ?: category?.logo, title, 42.dp, radius = 15.dp)
-            Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("$day, ${item.amount(home)}", color = Qashy.colors.muted, fontSize = 13.sp, maxLines = 1)
+            Row(
+                Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                LogoTile(item.sub.logo ?: category?.logo, title, 42.dp, radius = 15.dp)
+                Column {
+                    Text(title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("$day, ${item.amount(home)}", color = Qashy.colors.muted, fontSize = 13.sp, maxLines = 1, softWrap = false)
+                }
             }
-            PaidButton(40.dp) { leave(1) { onPaid() } }
-            TextAction(stringResource(R.string.skip_charge), Color.Transparent, Qashy.colors.muted, 40.dp, 8.dp) {
-                leave(-1) { onSkip() }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PaidButton(40.dp) { leave(1) { onPaid() } }
+                TextAction(stringResource(R.string.skip_charge), Color.Transparent, Qashy.colors.muted, 40.dp, 8.dp) {
+                    leave(-1) { onSkip() }
+                }
             }
         }
     }

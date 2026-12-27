@@ -21,9 +21,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
 
-enum class ThemeMode { Light, Dark }
+/** [System] is light or dark as the phone is. */
+enum class ThemeMode { Light, Dark, System }
 
-enum class Accent { Blue, Marigold, Jade, Orchid }
+/** [Wallpaper] is Material You: every color comes from the phone's wallpaper, as Android picks them. */
+enum class Accent { Blue, Marigold, Jade, Orchid, Aqua, Lime, Tangerine, Rose, Sand, Wallpaper }
 
 /** How a budget is drawn. */
 enum class BudgetLook { Ring, Tank, Days }

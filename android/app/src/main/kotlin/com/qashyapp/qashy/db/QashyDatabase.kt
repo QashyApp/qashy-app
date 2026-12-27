@@ -260,6 +260,17 @@ interface ExpenseDao {
     @Query("SELECT day, categoryId, SUM(amountMinor) AS total FROM expense GROUP BY day, categoryId")
     suspend fun totals(): List<DayTotal>
 
+    /** The category of the expense written down last, leaving out subscription charges. */
+    @Query("SELECT categoryId FROM expense WHERE subscriptionId IS NULL ORDER BY createdAt DESC LIMIT 1")
+    fun watchLastCategory(): Flow<String?>
+
+    @Query(
+        "SELECT currency FROM (SELECT currency, createdAt FROM expense " +
+            "UNION ALL SELECT currency, createdAt FROM subscription) " +
+            "GROUP BY currency ORDER BY MAX(createdAt) DESC LIMIT 4",
+    )
+    fun watchRecentCurrencies(): Flow<List<String>>
+
     /** What was paid towards subscriptions each day. */
     @Query("SELECT day, SUM(amountMinor) AS total FROM expense WHERE subscriptionId IS NOT NULL GROUP BY day")
     fun watchSubscriptionTotals(): Flow<List<DaySum>>
@@ -415,6 +426,10 @@ interface RateDao {
 
     @Upsert
     suspend fun save(rate: Rate)
+
+    /** What any conversion is worked out from, so that widgets can follow a rate as it arrives. */
+    @Query("SELECT currency || ' ' || home || ' ' || day || ' ' || rate FROM rate ORDER BY currency, home, day")
+    fun watchAll(): Flow<List<String>>
 
     /**
      * Drops rates no expense uses, which would still tell on which days something was paid in a

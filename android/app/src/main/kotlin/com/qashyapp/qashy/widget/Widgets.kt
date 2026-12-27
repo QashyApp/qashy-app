@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.util.Log
 import android.util.SizeF
 import android.view.View
@@ -18,6 +19,7 @@ import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.data.SealedFile
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.SettingsStore
+import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Subscription
 import com.qashyapp.qashy.logo.Art
@@ -165,14 +167,19 @@ class Widgets(
         } else {
             formatMoney(convert(sub.priceMinor, sub.currency, current.currency, rate), current.currency)
         }
-        val tile = tileBitmap(
-            (sub.logo ?: category?.logo)?.let { art.load(it) },
+        val drawing = (sub.logo ?: category?.logo)?.let { art.load(it) }
+        fun tile(theme: ThemeMode) = tileBitmap(
+            drawing,
             title,
-            colorsFor(current.theme, current.accent),
+            colorsFor(context, theme, current.accent),
             context.resources.getFont(R.font.bricolage_bold),
             (TILE_DP * context.resources.displayMetrics.density).roundToInt(),
         )
-        return SubFigure(title, amount, sub.due, tile)
+        return if (current.theme == ThemeMode.System) {
+            SubFigure(title, amount, sub.due, tile(ThemeMode.Light), tile(ThemeMode.Dark))
+        } else {
+            SubFigure(title, amount, sub.due, tile(current.theme))
+        }
     }
 
     /** The sizes the home screen shows this widget at, such as upright and sideways. */
@@ -191,22 +198,32 @@ class Widgets(
 
     private fun push(id: Int, current: Settings, face: Painter.() -> Face) {
         val sizes = sizes(id)
+        // One that follows the phone carries a light and a dark picture, and the home screen picks.
+        val themes = if (current.theme == ThemeMode.System) listOf(ThemeMode.Light, ThemeMode.Dark) else listOf(current.theme)
         val views = sizes.associateWith { size ->
             val density = min(
                 context.resources.displayMetrics.density,
-                sqrt(MOST_PIXELS / sizes.size / (size.width * size.height)),
+                sqrt(MOST_PIXELS / sizes.size / themes.size / (size.width * size.height)),
             )
-            val colors = colorsFor(current.theme, current.accent)
-            views(Painter(context.resources, colors, size.width, size.height, density), face)
+            val painters = themes.map {
+                val night = themes.size > 1 && it == ThemeMode.Dark
+                Painter(context.resources, colorsFor(context, it, current.accent), size.width, size.height, density, night)
+            }
+            views(painters.first(), face, night = painters.getOrNull(1))
         }
         manager.updateAppWidget(id, views.values.singleOrNull() ?: RemoteViews(views))
     }
 
     /** One widget at one size: the picture, what a tap on it opens and where the add button is. */
-    internal fun views(painter: Painter, face: Painter.() -> Face): RemoteViews {
+    internal fun views(painter: Painter, face: Painter.() -> Face, night: Painter? = null): RemoteViews {
         val drawn = painter.face()
+        night?.face()
         return RemoteViews(context.packageName, R.layout.widget).apply {
-            setImageViewBitmap(R.id.picture, painter.bitmap)
+            if (night == null) {
+                setImageViewBitmap(R.id.picture, painter.bitmap)
+            } else {
+                setIcon(R.id.picture, "setImageIcon", Icon.createWithBitmap(painter.bitmap), Icon.createWithBitmap(night.bitmap))
+            }
             setContentDescription(R.id.picture, drawn.spoken)
             setOnClickPendingIntent(R.id.picture, open(drawn.opens))
             setViewVisibility(R.id.add_top, if (drawn.add == Add.Top) View.VISIBLE else View.GONE)

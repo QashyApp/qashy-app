@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -70,7 +71,7 @@ class LookActivity : ComponentActivity() {
         setContent {
             val settings by container.settings.settings.collectAsStateWithLifecycle(null)
             val current = settings ?: return@setContent
-            SystemBars(current.theme)
+            SystemBars(current.theme, current.accent)
             QashyTheme(current.theme, current.accent) {
                 Looks(current, current.widgetLook(id)) { look ->
                     container.inBackground {
@@ -129,8 +130,10 @@ private fun Sample(look: WidgetLook, settings: Settings, chosen: Boolean) {
     val ring = if (chosen) Qashy.colors.accent else Color.Transparent
     BoxWithConstraints(Modifier.fillMaxWidth().height(TALL)) {
         val wide = maxWidth.value
-        val picture = remember(look, wide, settings.theme, settings.accent, settings.currency) {
-            val painter = Painter(context.resources, colorsFor(settings.theme, settings.accent), wide, TALL.value, density)
+        // Drawn again when the phone turns dark or its wallpaper changes, too.
+        val phone = LocalConfiguration.current
+        val picture = remember(look, wide, settings.theme, settings.accent, settings.currency, phone) {
+            val painter = Painter(context.resources, colorsFor(context, settings.theme, settings.accent), wide, TALL.value, density)
             val day = LocalDate.of(2026, 1, 18)
             val standing = sample(settings.currency).standing(day, DayOfWeek.SUNDAY)
             painter.budget(look, standing, BudgetWords(context.resources, standing, settings.currency, day), day)

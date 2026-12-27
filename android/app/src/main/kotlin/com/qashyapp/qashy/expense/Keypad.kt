@@ -3,6 +3,7 @@ package com.qashyapp.qashy.expense
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,7 +40,7 @@ private const val KEYS = "123<456+789-.0%="
 
 /** The calculator under the amount. Digits run left to right in every language. */
 @Composable
-fun Keypad(decimals: Int, onKey: (Char) -> Unit, modifier: Modifier = Modifier) {
+fun Keypad(decimals: Int, onKey: (Char) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
     val view = LocalView.current
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -56,13 +57,20 @@ fun Keypad(decimals: Int, onKey: (Char) -> Unit, modifier: Modifier = Modifier) 
                             else -> key.toString()
                         }
                         val enabled = key != '.' || decimals > 0
+                        val clear = if (key == Calculator.DELETE) stringResource(R.string.key_clear) else null
                         val operation = !key.isDigit() && key != '.'
                         Box(
                             Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .height(if (compact) 42.dp else 48.dp)
                                 .alpha(if (enabled) 1f else 0.35f)
-                                .clickable(enabled = enabled, role = Role.Button) {
+                                .combinedClickable(
+                                    enabled = enabled,
+                                    role = Role.Button,
+                                    // Holding delete clears the lot.
+                                    onLongClickLabel = clear,
+                                    onLongClick = clear?.let { { onKey(Calculator.CLEAR) } },
+                                ) {
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     onKey(key)
                                 }
@@ -93,7 +101,7 @@ fun Keypad(decimals: Int, onKey: (Char) -> Unit, modifier: Modifier = Modifier) 
 /** The amount as typed, and what it comes to when it is a sum. */
 @Composable
 fun TypedAmount(expression: String, currency: String, totalMinor: Long) {
-    val typed = expression
+    val typed = Calculator.grouped(expression)
         .replace("+", " + ")
         .replace("-", " \u2212 ")
         .ifEmpty { "0" }

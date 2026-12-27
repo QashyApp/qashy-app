@@ -17,6 +17,7 @@ import kotlin.concurrent.thread
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -75,6 +76,21 @@ class SecureChannelTest {
         assertEquals(phoneKey, heard.get(10, TimeUnit.SECONDS))
         // X25519MLKEM768, as the answering phone states in the open.
         assertEquals(0x11ec, wire.groupChosen())
+    }
+
+    /** Erasing deletes the key. Each connection asks for it anew, so none holds on to the old one. */
+    @Test
+    fun anErasedKeyIsReplacedForTheNextConnection() {
+        val old = phone.publicKey()
+        phone.erase()
+        val new = phone.publicKey()
+        assertNotEquals(old, new)
+
+        val tabletKey = tablet.publicKey()
+        val (address, heard) = answering(channel(tablet), { it == new }) { it.peerKey }
+        channel(phone).connect(address) { it == tabletKey }.close()
+
+        assertEquals(new, heard.get(10, TimeUnit.SECONDS))
     }
 
     @Test

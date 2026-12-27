@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,6 +60,7 @@ import com.qashyapp.qashy.ui.NoticeBar
 import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.SwipeAction
 import com.qashyapp.qashy.ui.SwipeRow
+import com.qashyapp.qashy.ui.fadedEdges
 import com.qashyapp.qashy.ui.regionWeekStart
 import com.qashyapp.qashy.ui.rolling
 import com.qashyapp.qashy.ui.shortDate
@@ -80,8 +82,10 @@ fun BudgetScreen(model: BudgetViewModel, categories: CategoriesViewModel, look: 
     val all by categories.categories.collectAsStateWithLifecycle(emptyList())
 
     Box(Modifier.fillMaxSize()) {
+        val list = rememberLazyListState()
         LazyColumn(
-            Modifier.fillMaxSize().statusBarsPadding(),
+            Modifier.fillMaxSize().statusBarsPadding().fadedEdges(list, Qashy.colors.background, bottom = false),
+            list,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {

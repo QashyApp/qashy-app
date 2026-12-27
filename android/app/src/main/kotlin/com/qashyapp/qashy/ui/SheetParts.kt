@@ -2,12 +2,16 @@ package com.qashyapp.qashy.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,9 +35,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -151,15 +161,20 @@ fun SheetButton(
     Box(
         modifier
             .heightIn(min = if (filled) 56.dp else 48.dp)
-            .alpha(if (enabled) 1f else 0.4f)
+            // The main button says what's missing while it's off, so it has to stay readable.
+            .alpha(if (enabled || filled) 1f else 0.4f)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .background(if (filled) Qashy.colors.accent else Qashy.colors.well, RoundedCornerShape(28.dp))
+            .background(if (filled && enabled) Qashy.colors.accent else Qashy.colors.well, RoundedCornerShape(28.dp))
             .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text,
-            color = if (filled) Qashy.colors.onAccent else color,
+            color = when {
+                !filled -> color
+                enabled -> Qashy.colors.onAccent
+                else -> Qashy.colors.muted
+            },
             fontWeight = FontWeight.Bold,
             fontSize = if (filled) 17.sp else 15.sp,
             textAlign = TextAlign.Center,
@@ -180,6 +195,72 @@ fun SheetBody(button: @Composable () -> Unit, content: @Composable ColumnScope.(
             content = content,
         )
         button()
+    }
+}
+
+/**
+ * A sheet built around the keypad. [amount], [keys] and the button stay in place, and what is between
+ * them scrolls. [head], above the amount, stays too where there is height for it, and otherwise
+ * scrolls. On a screen too short for any of that, all of it scrolls. The keys make way for the
+ * phone's keyboard.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AmountSheetBody(
+    button: @Composable () -> Unit,
+    amount: @Composable () -> Unit,
+    keys: @Composable (compact: Boolean) -> Unit,
+    title: @Composable ColumnScope.() -> Unit = {},
+    head: @Composable ColumnScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val density = LocalDensity.current
+    val height = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+    // Large text takes room of its own.
+    val room = height / density.fontScale
+    val pinned = room >= SHORTEST_PINNED
+    val roomy = room >= SHORTEST_WITH_HEAD
+    val compact = height < 760.dp
+    val typing = WindowInsets.isImeVisible
+    val scroll = rememberScrollState()
+    Column(
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        title()
+        if (roomy) head()
+        if (pinned) amount()
+        Column(
+            Modifier.weight(1f, fill = false).fadedEdges(scroll, Qashy.colors.sheet).verticalScroll(scroll),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (!roomy) head()
+            if (!pinned) amount()
+            content()
+            if (!pinned && !typing) keys(compact)
+        }
+        if (pinned && !typing) keys(compact)
+        button()
+    }
+}
+
+/** Below these heights, at the normal text size, a sheet keeps less in place. */
+private val SHORTEST_PINNED = 440.dp
+private val SHORTEST_WITH_HEAD = 700.dp
+
+/** Softens an edge that content scrolls past, on a side where there is more, into [color]. */
+fun Modifier.fadedEdges(state: ScrollableState, color: Color, bottom: Boolean = true) = drawWithContent {
+    drawContent()
+    val edge = 16.dp.toPx()
+    if (state.canScrollBackward) {
+        drawRect(Brush.verticalGradient(listOf(color, color.copy(alpha = 0f)), 0f, edge), size = Size(size.width, edge))
+    }
+    if (bottom && state.canScrollForward) {
+        drawRect(
+            Brush.verticalGradient(listOf(color.copy(alpha = 0f), color), size.height - edge, size.height),
+            topLeft = Offset(0f, size.height - edge),
+            size = Size(size.width, edge),
+        )
     }
 }
 

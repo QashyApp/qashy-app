@@ -10,11 +10,19 @@
     <string name="theme">Theme</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="theme_system">Same as phone</string>
     <string name="accent">Accent</string>
     <string name="accent_blue">Soft blue</string>
     <string name="accent_marigold">Marigold</string>
     <string name="accent_jade">Jade</string>
     <string name="accent_orchid">Orchid</string>
+    <string name="accent_aqua">Aqua</string>
+    <string name="accent_lime">Lime</string>
+    <string name="accent_tangerine">Tangerine</string>
+    <string name="accent_rose">Rose</string>
+    <string name="accent_sand">Sand</string>
+    <string name="accent_wallpaper">Material You</string>
+    <string name="wallpaper_note">Material You: the colors follow your wallpaper.</string>
 
     <string name="back">Back</string>
     <string name="next">Continue</string>
@@ -195,7 +203,12 @@
     <string name="use_rate">Use the rate</string>
     <string name="correct_too_small">That rounds to nothing in %1$s.</string>
     <string name="too_much">That\'s more than Qashy can hold</string>
+    <string name="search_currencies">Search currencies</string>
+    <string name="recent_currencies">Recent</string>
+    <string name="all_currencies">All currencies</string>
+    <string name="no_currencies">No currency by that name</string>
     <string name="key_delete">Delete digit</string>
+    <string name="key_clear">Clear the amount</string>
     <string name="key_equals">Equals</string>
     <string name="key_point">Decimal point</string>
     <string name="key_plus">Plus</string>

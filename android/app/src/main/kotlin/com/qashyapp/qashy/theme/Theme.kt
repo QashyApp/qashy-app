@@ -1,11 +1,14 @@
 package com.qashyapp.qashy.theme
 
+import android.content.Context
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -14,6 +17,8 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.ui.PressScale
@@ -41,22 +46,60 @@ data class QashyColors(
 
 val Accent.color: Color
     get() = when (this) {
-        Accent.Blue -> Color(0xFF8592FF)
+        // The wallpaper's color is the phone's to say, and Blue stands in where none is asked for.
+        Accent.Blue, Accent.Wallpaper -> Color(0xFF8592FF)
         Accent.Marigold -> Color(0xFFFFB627)
         Accent.Jade -> Color(0xFF34CF9E)
         Accent.Orchid -> Color(0xFFD896F7)
+        Accent.Aqua -> Color(0xFF3FD3E8)
+        Accent.Lime -> Color(0xFFB7E04B)
+        Accent.Tangerine -> Color(0xFFFF9650)
+        Accent.Rose -> Color(0xFFFF92C2)
+        Accent.Sand -> Color(0xFFE4C9A0)
     }
 
 private val Accent.onColor: Color
     get() = when (this) {
-        Accent.Blue -> Color(0xFF070B33)
+        Accent.Blue, Accent.Wallpaper -> Color(0xFF070B33)
         Accent.Marigold -> Color(0xFF2A1B00)
         Accent.Jade -> Color(0xFF042A1D)
         Accent.Orchid -> Color(0xFF2C0A3D)
+        Accent.Aqua -> Color(0xFF04262B)
+        Accent.Lime -> Color(0xFF1C2600)
+        Accent.Tangerine -> Color(0xFF2E1200)
+        Accent.Rose -> Color(0xFF3A0620)
+        Accent.Sand -> Color(0xFF2B1F0A)
     }
 
-internal fun colorsFor(theme: ThemeMode, accent: Accent): QashyColors = when (theme) {
-    ThemeMode.Dark -> QashyColors(
+fun ThemeMode.isDark(context: Context): Boolean = when (this) {
+    ThemeMode.Light -> false
+    ThemeMode.Dark -> true
+    ThemeMode.System -> context.resources.configuration.isNightModeActive
+}
+
+internal fun colorsFor(context: Context, theme: ThemeMode, accent: Accent): QashyColors {
+    val dark = theme.isDark(context)
+    val own = ownColors(dark, accent)
+    if (accent != Accent.Wallpaper) return own
+    // Android's colors from the wallpaper. What is over budget stays Qashy's red.
+    val phone = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    return own.copy(
+        background = if (dark) phone.surface else phone.surfaceContainer,
+        card = if (dark) phone.surfaceContainer else phone.surfaceContainerLowest,
+        well = if (dark) phone.surfaceContainerLow else phone.surfaceContainerHighest,
+        sheet = if (dark) phone.surfaceContainerHigh else phone.surfaceContainerLowest,
+        nav = if (dark) phone.surfaceContainer else phone.surfaceContainerHigh,
+        ink = phone.onSurface,
+        muted = phone.onSurfaceVariant,
+        line = phone.outlineVariant,
+        pill = phone.secondaryContainer,
+        accent = phone.primary,
+        onAccent = phone.onPrimary,
+    )
+}
+
+private fun ownColors(dark: Boolean, accent: Accent): QashyColors = when (dark) {
+    true -> QashyColors(
         background = Color(0xFF0B2130),
         card = Color(0xFF133144),
         well = Color(0xFF112C3D),
@@ -73,7 +116,7 @@ internal fun colorsFor(theme: ThemeMode, accent: Accent): QashyColors = when (th
         accent = accent.color,
         onAccent = accent.onColor,
     )
-    ThemeMode.Light -> QashyColors(
+    false -> QashyColors(
         background = Color(0xFFF1F5F6),
         card = Color(0xFFFFFFFF),
         well = Color(0xFFDFE9ED),
@@ -116,8 +159,11 @@ object Qashy {
 
 @Composable
 fun QashyTheme(theme: ThemeMode, accent: Accent, content: @Composable () -> Unit) {
-    val colors = colorsFor(theme, accent).animated()
-    val base = if (theme == ThemeMode.Dark) darkColorScheme() else lightColorScheme()
+    val context = LocalContext.current
+    // Read so that a change to the phone's dark theme or wallpaper is drawn.
+    LocalConfiguration.current
+    val colors = colorsFor(context, theme, accent).animated()
+    val base = if (theme.isDark(context)) darkColorScheme() else lightColorScheme()
     val scheme = base.copy(
         primary = colors.accent,
         onPrimary = colors.onAccent,

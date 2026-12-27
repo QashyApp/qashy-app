@@ -61,6 +61,9 @@ class Ledger(private val locker: Locker) {
     val subscriptions: Flow<List<Subscription>> = watch { it.subscriptions().watch() }
     val subscriptionTotals: Flow<List<DaySum>> = watch { it.expenses().watchSubscriptionTotals() }
     val firstDay: Flow<Long?> = watch { it.expenses().watchFirstDay() }
+    val lastCategory: Flow<String?> = watch { it.expenses().watchLastCategory() }
+    val recentCurrencies: Flow<List<String>> = watch { it.expenses().watchRecentCurrencies() }
+    val rates: Flow<List<String>> = watch { it.rates().watchAll() }
 
     /** The settings a sync group holds in common. Empty without one. */
     val sharedSettings: Flow<List<Shared>> = watch { it.sync().watchShared() }

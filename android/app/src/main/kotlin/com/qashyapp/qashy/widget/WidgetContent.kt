@@ -78,10 +78,12 @@ class SubFigure(
     val amount: String,
     val due: LocalDate,
     val tile: Bitmap?,
+    /** The tile for the dark picture, when the widgets follow the phone and [tile] is the light one. */
+    val night: Bitmap? = null,
 )
 
-/** Raised when the layout below changes; an older copy is then dropped. */
-private const val FORMAT = 1
+/** Raised when the layout below changes. A copy from 0.2.2, without dark tiles, is still read. */
+private const val FORMAT = 2
 
 internal fun encode(content: WidgetContent): ByteArray = ByteArrayOutputStream().also { bytes ->
     DataOutputStream(bytes).apply {
@@ -110,11 +112,8 @@ internal fun encode(content: WidgetContent): ByteArray = ByteArrayOutputStream()
             writeUTF(sub.name)
             writeUTF(sub.amount)
             writeLong(sub.due.toEpochDay())
-            val picture = sub.tile?.let { tile ->
-                ByteArrayOutputStream().also { tile.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
-            }
-            writeInt(picture?.size ?: 0)
-            picture?.let(::write)
+            writePicture(sub.tile)
+            writePicture(sub.night)
         }
     }
 }.toByteArray()
@@ -122,7 +121,8 @@ internal fun encode(content: WidgetContent): ByteArray = ByteArrayOutputStream()
 /** Null for a copy written in another format. */
 internal fun decodeContent(bytes: ByteArray): WidgetContent? {
     val input = DataInputStream(ByteArrayInputStream(bytes))
-    if (input.readByte().toInt() != FORMAT) return null
+    val format = input.readByte().toInt()
+    if (format !in 1..FORMAT) return null
     val currency = input.readUTF()
     val budget = if (!input.readBoolean()) {
         null
@@ -150,10 +150,22 @@ internal fun decodeContent(bytes: ByteArray): WidgetContent? {
         val name = input.readUTF()
         val amount = input.readUTF()
         val due = LocalDate.ofEpochDay(input.readLong())
-        val picture = ByteArray(input.readInt()).also(input::readFully)
-        SubFigure(name, amount, due, if (picture.isEmpty()) null else BitmapFactory.decodeByteArray(picture, 0, picture.size))
+        SubFigure(name, amount, due, input.readPicture(), if (format > 1) input.readPicture() else null)
     }
     return WidgetContent(currency, budget, subs)
+}
+
+private fun DataOutputStream.writePicture(picture: Bitmap?) {
+    val png = picture?.let {
+        ByteArrayOutputStream().also { out -> it.compress(Bitmap.CompressFormat.PNG, 100, out) }.toByteArray()
+    }
+    writeInt(png?.size ?: 0)
+    png?.let(::write)
+}
+
+private fun DataInputStream.readPicture(): Bitmap? {
+    val png = ByteArray(readInt()).also(::readFully)
+    return if (png.isEmpty()) null else BitmapFactory.decodeByteArray(png, 0, png.size)
 }
 
 private fun DataOutputStream.writeOptional(value: Long?) {

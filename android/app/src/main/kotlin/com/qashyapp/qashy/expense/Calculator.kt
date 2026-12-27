@@ -10,6 +10,7 @@ import java.math.RoundingMode
 object Calculator {
     const val DELETE = '<'
     const val EQUALS = '='
+    const val CLEAR = 'C'
 
     private const val MAX_LENGTH = 24
     private const val MAX_WHOLE_DIGITS = 7
@@ -59,6 +60,7 @@ object Calculator {
         val endsWithSign = expression.endsWith('+') || expression.endsWith('-')
         return when {
             key == DELETE -> expression.dropLast(1)
+            key == CLEAR -> ""
             key == EQUALS -> total(expression, decimals).takeIf { it.signum() > 0 }?.plain() ?: ""
             key == '+' || key == '-' -> when {
                 expression.isEmpty() -> ""
@@ -80,6 +82,12 @@ object Calculator {
             else -> expression + key
         }
     }
+
+    private val WHOLE = Regex("(?<![.\\d])\\d{4,}")
+
+    /** The expression with its thousands marked, as in 800,000: digits after a point are left alone. */
+    fun grouped(expression: String): String =
+        WHOLE.replace(expression) { it.value.reversed().chunked(3).joinToString(",").reversed() }
 
     /** "12.5" rather than "12.50", and never scientific notation. */
     private fun BigDecimal.plain(): String =

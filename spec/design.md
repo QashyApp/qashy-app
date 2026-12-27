@@ -18,6 +18,8 @@ The logo is [`brand/qashy-mark.svg`](brand/qashy-mark.svg), and [`brand/qashy-ap
 
 Material 3 underneath, with custom budget visuals, swipe rows and sheets. Large corners, springy motion, and reduced motion respected. Numbers use Bricolage Grotesque and text uses Figtree.
 
+The theme is Dark (default), Light, or Same as phone, which follows the phone's dark theme.
+
 When a change alters Home's figure, a budget's remainder or the Subs total, it counts to the new value. A small vibration confirms a save, a delete and Mark paid; it follows the phone's touch feedback setting.
 
 Accents, with the color drawn on top of each:
@@ -28,6 +30,13 @@ Accents, with the color drawn on top of each:
 | Marigold | `#FFB627` | `#2A1B00` |
 | Jade | `#34CF9E` | `#042A1D` |
 | Orchid | `#D896F7` | `#2C0A3D` |
+| Aqua | `#3FD3E8` | `#04262B` |
+| Lime | `#B7E04B` | `#1C2600` |
+| Tangerine | `#FF9650` | `#2E1200` |
+| Rose | `#FF92C2` | `#3A0620` |
+| Sand | `#E4C9A0` | `#2B1F0A` |
+
+The last choice is Material You: the whole app and the widgets take their surfaces, text and accent from the phone's wallpaper colors, and follow a change of wallpaper. Over budget stays red.
 
 | Token | Dark | Light |
 | --- | --- | --- |
@@ -47,7 +56,7 @@ Accents, with the color drawn on top of each:
 
 ## Navigation
 
-Four tabs: Home, Budget, Subs, Settings. Home has an add button for an expense, and Subs has one for a subscription.
+Four tabs: Home, Budget, Subs, Settings. Home has an add button for an expense, and Subs has one for a subscription. Content that scrolls fades out under the status bar.
 
 ## First setup
 
@@ -72,6 +81,7 @@ The choice belongs to one device. It is made in first setup and can be changed i
 With either lock on:
 
 - Qashy locks after it has been left for one minute. Right away and five minutes are the other choices.
+- The lock screen is ready without a tap: the fingerprint prompt opens by itself, and with a password and no fingerprint unlock the keyboard does.
 - The Standard lock also accepts the phone's PIN.
 - A forgotten password: the lock screen offers to erase everything and start over, after typing a confirmation.
 - Under Password lock the records are closed when the time away runs out, not only on the next visit.
@@ -94,6 +104,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - With no budget: what was spent this month and a prompt to create one.
 - "Due now": subscription charges waiting, each with Mark paid and Skip.
 - The month's expenses grouped by day.
+- Tapping the budget card opens that budget.
 - In the day bars look, today's date sits under today's bar.
 - Over budget, the tank turns red, with a little red liquid left in it and no even-pace line. The accent widget turns red too.
 
@@ -101,12 +112,13 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 
 - A sheet that drags down to close.
 - The keypad is a calculator with `+`, `−` and `%`, evaluated left to right. A percentage applies to the total so far, so `50 + 3%` is `51.50`.
-- A category is required. It is picked from a sideways-scrolling row of cards, icon above name, with a card for a new one.
+- A category is required. It is picked from a sideways-scrolling row of cards, icon above name, with a card for a new one. A new expense starts with the one used last.
 - A name and a logo are optional.
 - It is dated today unless another day, today or earlier, is picked.
-- The currency is shekel, dollar, euro or, under More, any other.
+- The currency is shekel, dollar, euro or, under More, any other. That list can be searched, and has the chosen and the recently used ones on top.
+- Amounts show commas between thousands as they are typed. Holding delete clears the amount.
 - Editing an expense opens the same sheet filled in. Everything in it can be changed.
-- The sheet's button stays at the bottom while the fields above it scroll. Budget and subscription sheets do the same.
+- The amount, the keypad and the sheet's button stay in place while the options between them scroll. Budget and subscription sheets do the same. Where large text or a very short screen leaves no room for that, more of the sheet scrolls.
 
 ## Exchange rates
 
@@ -133,7 +145,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - A charge that has an expense already, as after moving the dates back, keeps that expense as it is: marking it paid only moves to the next date, and says so.
 - Tapping one edits it, swiping left deletes it and swiping right pauses or resumes it.
 - The tab is a timeline: the monthly or yearly total, a bar of paid against still to pay, a six-month comparison, then charges by date (due now, next 7 days, later this month, next month, paused).
-- The comparison covers subscription spending only. Tapping a month compares this month with it.
+- The comparison covers subscription spending only. It starts at the first month the app was used. Tapping a month compares this month with it.
 
 ### Reminders
 
@@ -193,7 +205,7 @@ Settings, under Your data.
 
 ## Gestures
 
-- Swipe left to delete. It is deleted at once, and Undo adds it back.
+- Swipe left to delete. It is deleted at once, and Undo, which shows for seven seconds, adds it back.
 - Swipe right on an expense to edit it, on a budget to show it on Home, or on a subscription to pause or resume it.
 - Tapping a row edits it.
 

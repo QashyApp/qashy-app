@@ -50,7 +50,7 @@ import com.qashyapp.qashy.ui.CurrencySheet
 import com.qashyapp.qashy.ui.DayPicker
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.SaveFailed
-import com.qashyapp.qashy.ui.SheetBody
+import com.qashyapp.qashy.ui.AmountSheetBody
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetField
 import com.qashyapp.qashy.ui.rememberConfirm
@@ -93,7 +93,7 @@ fun ExpenseSheet(
         sheetState = sheet,
         containerColor = Qashy.colors.sheet,
     ) {
-        SheetBody(
+        AmountSheetBody(
             button = {
                 val conversion = draft.conversion()
                 val need = when {
@@ -127,9 +127,15 @@ fun ExpenseSheet(
                     enabled = need == null,
                 )
             },
+            amount = {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    TypedAmount(draft.expression, draft.currency, draft.originalMinor)
+                }
+            },
+            keys = { compact -> Keypad(fractionDigits(draft.currency), onKey = draft::press, compact = compact) },
+            head = { CurrencyPills(draft.home, draft.currency, draft::chooseCurrency, onMore = { currencies = true }) },
         ) {
-            CurrencyPills(draft.home, draft.currency, draft::chooseCurrency, onMore = { currencies = true })
-            Amount(draft, today, onDate = { dating = true }, onCorrect = { correcting = true })
+            AmountDetails(draft, today, onDate = { dating = true }, onCorrect = { correcting = true })
 
             LogoAndName(
                 draft.logo ?: category?.logo,
@@ -139,7 +145,6 @@ fun ExpenseSheet(
             )
 
             CategoryChips(categories, setOfNotNull(draft.category), onPick = { draft.category = it }, onNew = onNewCategory)
-            Keypad(fractionDigits(draft.currency), onKey = draft::press)
         }
     }
 
@@ -187,10 +192,10 @@ fun ExpenseSheet(
     }
 }
 
+/** What the amount comes to in the home currency, and the day it was spent. */
 @Composable
-private fun Amount(draft: ExpenseDraft, today: LocalDate, onDate: () -> Unit, onCorrect: () -> Unit) {
+private fun AmountDetails(draft: ExpenseDraft, today: LocalDate, onDate: () -> Unit, onCorrect: () -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        TypedAmount(draft.expression, draft.currency, draft.originalMinor)
         if (draft.currency != draft.home) {
             val conversion = draft.conversion()
             val figure = formatMoney(conversion.amount.coerceAtLeast(0), draft.home)
