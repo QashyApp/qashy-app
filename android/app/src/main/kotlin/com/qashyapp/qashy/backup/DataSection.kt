@@ -25,21 +25,26 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.db.Counts
+import com.qashyapp.qashy.expense.Calculator
 import com.qashyapp.qashy.sync.listed
-import com.qashyapp.qashy.ui.DangerButton
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.ui.DangerButton
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.Notice
 import com.qashyapp.qashy.ui.PasswordField
@@ -191,11 +196,23 @@ private fun RestoreSheet(backup: BackupViewModel, found: Backup) {
                 .padding(horizontal = 18.dp, vertical = 12.dp),
         ) {
             val theirs = found.counts
-            CountRow("", stringResource(R.string.export_backup), stringResource(R.string.restore_column_phone), header = true)
-            CountRow(stringResource(R.string.restore_expenses), "${theirs.expenses}", phone?.expenses?.toString())
-            CountRow(stringResource(R.string.restore_budgets), "${theirs.budgets}", phone?.budgets?.toString())
-            CountRow(stringResource(R.string.restore_subscriptions), "${theirs.subscriptions}", phone?.subscriptions?.toString())
-            CountRow(stringResource(R.string.categories), "${theirs.categories}", phone?.categories?.toString())
+            val heads = listOf(stringResource(R.string.export_backup), stringResource(R.string.restore_column_phone))
+            val rows = listOf<Pair<Int, (Counts) -> Int>>(
+                R.string.restore_expenses to { it.expenses },
+                R.string.restore_budgets to { it.budgets },
+                R.string.restore_subscriptions to { it.subscriptions },
+                R.string.categories to { it.categories },
+            )
+            // Only as wide as what is in them, so that the names keep their room. A heading of two
+            // words may take two lines.
+            val width = columnWidth(
+                numbers = rows.flatMap { (_, of) -> listOfNotNull(theirs, phone).map { Calculator.grouped("${of(it)}") } },
+                words = heads.flatMap { it.split(' ') },
+            )
+            CountRow("", heads[0], heads[1], width, header = true)
+            rows.forEach { (name, of) ->
+                CountRow(stringResource(name), Calculator.grouped("${of(theirs)}"), phone?.let { Calculator.grouped("${of(it)}") }, width)
+            }
         }
         val group = others.orEmpty()
         Warning(
@@ -225,15 +242,30 @@ private fun RestoreSheet(backup: BackupViewModel, found: Backup) {
     }
 }
 
+private val countStyle: TextStyle get() = QashyText.title.copy(fontSize = 16.sp, lineHeight = 20.sp)
+
+/** The width a count column needs for its widest number or heading word. */
 @Composable
-private fun CountRow(name: String, backup: String, phone: String?, header: Boolean = false) {
+private fun columnWidth(numbers: List<String>, words: List<String>): Dp {
+    val measurer = rememberTextMeasurer()
+    val number = countStyle.copy(fontWeight = FontWeight.Bold)
+    val head = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
+    val widest = maxOf(
+        numbers.maxOfOrNull { measurer.measure(it, number).size.width } ?: 0,
+        words.maxOfOrNull { measurer.measure(it, head).size.width } ?: 0,
+    )
+    return with(LocalDensity.current) { widest.toDp() } + 12.dp
+}
+
+@Composable
+private fun CountRow(name: String, backup: String, phone: String?, width: Dp, header: Boolean = false) {
     Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
-        val style = if (header) MaterialTheme.typography.bodySmall else QashyText.title.copy(fontSize = 16.sp, lineHeight = 20.sp)
+        val style = if (header) MaterialTheme.typography.bodySmall else countStyle
         Text(name, Modifier.weight(1f), color = Qashy.colors.muted)
-        Text(backup, Modifier.width(90.dp), style = style, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+        Text(backup, Modifier.width(width), style = style, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
         Text(
             phone.orEmpty(),
-            Modifier.width(90.dp),
+            Modifier.width(width),
             style = style,
             fontWeight = FontWeight.Bold,
             color = Qashy.colors.muted,

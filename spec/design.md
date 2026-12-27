@@ -118,7 +118,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - The currency is shekel, dollar, euro or, under More, any other. That list can be searched, and has the chosen and the recently used ones on top.
 - Amounts show commas between thousands as they are typed. Holding delete clears the amount.
 - Editing an expense opens the same sheet filled in. Everything in it can be changed.
-- The amount, the keypad and the sheet's button stay in place while the options between them scroll. Budget and subscription sheets do the same. Where large text or a very short screen leaves no room for that, more of the sheet scrolls.
+- The amount, the keypad and the sheet's button stay in place while the options between them scroll. Budget and subscription sheets do the same. Where large text or a very short screen leaves no room for that, more of the sheet scrolls, the keys are shorter and the categories come above the name.
 
 ## Exchange rates
 
@@ -164,6 +164,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - Its bar and ring fill with what is spent, with a mark at an even pace: past the mark is spending too fast.
 - The budget widget opens Home, its add button a new expense, and the subscriptions widget Subs.
 - They use the app's theme, accent and fonts.
+- Where a widget is too small, or the text too large, for everything, a line or a word is left out. Nothing overlaps or shrinks past reading. The subscriptions widget then writes a date short, or marks a late charge red.
 - Without Password lock they show amounts, with or without the biometric lock.
 - With Password lock, "Widgets while locked" (off to start with) keeps a copy of what widgets show outside the password: the budget's amounts and totals per day, and the next charges with their name, price, date and logo. The copy is encrypted with a key that stays in the phone's security hardware and is left out of backups. Anyone holding the phone can then read those amounts on the widgets. Switched off, the copy is deleted and widgets only say that Qashy is locked.
 - They are redrawn when what they show changes and shortly after midnight. Nothing runs in between.
@@ -184,7 +185,7 @@ Settings, under Your data.
 
 - Optional, between the owner's devices on the same Wi-Fi. No relay, account or server. Bluetooth is left for later.
 - Needs Android 17 or newer, the first with post-quantum connections built in. The rest of the app works on Android 16.
-- Devices form one group, of any size. Joining through any member joins them all, and any member can remove another. A removed device keeps its copy and stops syncing.
+- Devices form one group, of any size. Joining through any member joins them all, and any member can remove another, after being asked a second time. A removed device keeps its copy and stops syncing.
 - Pairing: both screens show the same six digits, to be compared.
 - Starting a group between two devices that both hold records asks which to keep. The other is replaced, after offering a backup.
 - That question comes up only while a group is being formed. From then on the group's records are the correct ones: a device that joins takes them, after a warning and a backup offer.

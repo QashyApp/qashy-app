@@ -303,7 +303,8 @@ private fun MonthPage(
             item(key = "empty") {
                 Text(
                     if (past) stringResource(R.string.empty_past, name) else stringResource(R.string.empty_now),
-                    Modifier.fillMaxWidth().padding(top = 32.dp, start = 24.dp, end = 24.dp),
+                    // Narrow enough that the add button never lies over it.
+                    Modifier.fillMaxWidth().padding(top = 32.dp, start = 68.dp, end = 68.dp),
                     color = Qashy.colors.muted,
                     textAlign = TextAlign.Center,
                 )

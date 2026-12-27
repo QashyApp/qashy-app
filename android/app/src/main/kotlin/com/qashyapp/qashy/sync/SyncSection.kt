@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.backup.BackupViewModel
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.ui.DangerButton
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.Notice
 import com.qashyapp.qashy.ui.Sheet
@@ -249,19 +250,25 @@ private fun DeviceSheet(device: Device, synced: String, sync: SyncViewModel, onD
             filled = true,
             enabled = name.text.isNotBlank(),
         )
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clickable(role = Role.Button) {
+        // There is no taking it back, so it is asked a second time.
+        var removing by rememberSaveable { mutableStateOf(false) }
+        if (!removing) {
+            Box(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { removing = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(stringResource(R.string.device_remove, device.name), color = Qashy.colors.over, fontWeight = FontWeight.Bold)
+            }
+        } else {
+            DangerButton(
+                stringResource(R.string.device_remove_confirm, device.name),
+                {
                     close {
                         sync.remove(device.id)
                         onDismiss()
                     }
                 },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(stringResource(R.string.device_remove, device.name), color = Qashy.colors.over, fontWeight = FontWeight.Bold)
+            )
         }
         Text(
             stringResource(R.string.device_remove_note),

@@ -26,7 +26,22 @@ val Bricolage = FontFamily(
 private fun text(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
     TextStyle(fontFamily = Figtree, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
 
+private val plain = Typography()
+
+private fun TextStyle.heading() = copy(fontFamily = Bricolage)
+
+private fun TextStyle.small() = copy(fontFamily = Figtree)
+
+/** Every style is set, so nothing of Material's own, such as a dialog, shows the phone's font. */
 val QashyTypography = Typography(
+    displayLarge = plain.displayLarge.heading(),
+    displayMedium = plain.displayMedium.heading(),
+    displaySmall = plain.displaySmall.heading(),
+    headlineLarge = plain.headlineLarge.heading(),
+    headlineMedium = plain.headlineMedium.heading(),
+    headlineSmall = plain.headlineSmall.heading(),
+    titleSmall = plain.titleSmall.small(),
+    labelMedium = plain.labelMedium.small(),
     bodyLarge = text(15, 20),
     bodyMedium = text(14, 19),
     bodySmall = text(13, 18),

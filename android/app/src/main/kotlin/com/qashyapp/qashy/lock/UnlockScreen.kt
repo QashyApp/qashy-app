@@ -41,13 +41,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -67,7 +65,7 @@ import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.ui.PasswordField
 import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.QuietButton
-import kotlinx.coroutines.flow.first
+import com.qashyapp.qashy.ui.openingFocus
 import kotlinx.coroutines.launch
 
 private val overshoot = CubicBezierEasing(0.2f, 1.4f, 0.3f, 1f)
@@ -230,16 +228,7 @@ private fun PasswordUnlock(locker: Locker, biometrics: Biometrics, onOpen: () ->
     }
 
     // Ready without a tap: the fingerprint prompt where there is one, else the keyboard.
-    val field = remember { FocusRequester() }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val window = LocalWindowInfo.current
-    LaunchedEffect(Unit) {
-        lifecycle.withResumed {}
-        if (shortcut && fingerprint()) return@LaunchedEffect
-        // The keyboard only opens for a window that has focus again.
-        snapshotFlow { window.isWindowFocused }.first { it }
-        field.requestFocus()
-    }
+    val field = openingFocus { shortcut && fingerprint() }
 
     val hint = stringResource(R.string.password_hint)
     // Typing again takes the error away.

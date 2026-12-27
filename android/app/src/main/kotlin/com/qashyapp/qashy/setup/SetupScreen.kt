@@ -58,6 +58,7 @@ import com.qashyapp.qashy.sync.rememberNearby
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.ui.Icons
+import com.qashyapp.qashy.ui.fadedEdges
 import kotlinx.coroutines.delay
 
 private val springy = CubicBezierEasing(0.2f, 1.2f, 0.4f, 1f)
@@ -215,8 +216,9 @@ internal fun SetupPage(
             .padding(start = 24.dp, end = 24.dp, top = 68.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        val scroll = rememberScrollState()
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            Modifier.weight(1f).fillMaxWidth().fadedEdges(scroll, Qashy.colors.background).verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(title, style = QashyText.title, modifier = Modifier.semantics { heading() })

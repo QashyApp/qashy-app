@@ -27,15 +27,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -59,9 +62,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -209,10 +215,10 @@ fun SheetBody(button: @Composable () -> Unit, content: @Composable ColumnScope.(
 fun AmountSheetBody(
     button: @Composable () -> Unit,
     amount: @Composable () -> Unit,
-    keys: @Composable (compact: Boolean) -> Unit,
+    keys: @Composable (keyHeight: Dp) -> Unit,
     title: @Composable ColumnScope.() -> Unit = {},
     head: @Composable ColumnScope.() -> Unit = {},
-    content: @Composable ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.(short: Boolean) -> Unit,
 ) {
     val density = LocalDensity.current
     val height = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
@@ -220,7 +226,12 @@ fun AmountSheetBody(
     val room = height / density.fontScale
     val pinned = room >= SHORTEST_PINNED
     val roomy = room >= SHORTEST_WITH_HEAD
-    val compact = height < 760.dp
+    val short = room < SHORTEST_WITH_KEYS
+    val keyHeight = when {
+        short -> 36.dp
+        height < 760.dp -> 42.dp
+        else -> 48.dp
+    }
     val typing = WindowInsets.isImeVisible
     val scroll = rememberScrollState()
     Column(
@@ -236,10 +247,10 @@ fun AmountSheetBody(
         ) {
             if (!roomy) head()
             if (!pinned) amount()
-            content()
-            if (!pinned && !typing) keys(compact)
+            content(short)
+            if (!pinned && !typing) keys(keyHeight)
         }
-        if (pinned && !typing) keys(compact)
+        if (pinned && !typing) keys(keyHeight)
         button()
     }
 }
@@ -247,6 +258,26 @@ fun AmountSheetBody(
 /** Below these heights, at the normal text size, a sheet keeps less in place. */
 private val SHORTEST_PINNED = 440.dp
 private val SHORTEST_WITH_HEAD = 700.dp
+private val SHORTEST_WITH_KEYS = 560.dp
+
+/**
+ * For a field that should have the keyboard as soon as it shows. [instead] can do something else
+ * first, and keeps the keyboard away when it returns true.
+ */
+@Composable
+fun openingFocus(instead: suspend () -> Boolean = { false }): FocusRequester {
+    val field = remember { FocusRequester() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val window = LocalWindowInfo.current
+    LaunchedEffect(Unit) {
+        lifecycle.withResumed {}
+        if (instead()) return@LaunchedEffect
+        // The keyboard only opens for a window that has focus.
+        snapshotFlow { window.isWindowFocused }.first { it }
+        field.requestFocus()
+    }
+    return field
+}
 
 /** Softens an edge that content scrolls past, on a side where there is more, into [color]. */
 fun Modifier.fadedEdges(state: ScrollableState, color: Color, bottom: Boolean = true) = drawWithContent {

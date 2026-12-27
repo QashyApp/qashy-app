@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +34,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -60,14 +63,18 @@ internal fun WelcomeStep(problem: Int?, onStart: () -> Unit, onRestore: () -> Un
     val mark = painterResource(R.drawable.ic_mark)
     val tint = ColorFilter.tint(Qashy.colors.accent)
     val logo = stringResource(R.string.logo)
+    // Where the top of the name is, once laid out.
+    var nameTop by remember { mutableFloatStateOf(Float.MAX_VALUE) }
 
     Box(Modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize().semantics { contentDescription = logo }) {
             // Upright it spills off the top. On its side it moves to the right, clear of the name.
             val wide = size.width > size.height
-            val side = if (wide) size.height else minOf(size.width * 1.385f, size.height * 0.64f)
-            val left = if (wide) size.width - side * 0.95f else -side * 0.219f
             val top = if (wide) 0f else -48.dp.toPx()
+            // The drawing ends nine tenths of the way down its square, above which the name starts.
+            val clear = (nameTop - top) / 0.9f
+            val side = if (wide) size.height else minOf(size.width * 1.385f, size.height * 0.64f, clear)
+            val left = if (wide) size.width - side * 0.95f else -side * 0.219f
             val t = entry.value
             val grow = 0.8f + 0.2f * t
             val centre = Offset(side / 2, side / 2)
@@ -109,7 +116,10 @@ internal fun WelcomeStep(problem: Int?, onStart: () -> Unit, onRestore: () -> Un
                 fontSize = 96.sp,
                 lineHeight = 96.sp,
                 letterSpacing = (-0.04).em,
-                modifier = Modifier.rise { entry.value }.semantics { heading() },
+                modifier = Modifier
+                    .onGloballyPositioned { nameTop = it.positionInRoot().y }
+                    .rise { entry.value }
+                    .semantics { heading() },
             )
             Text(
                 stringResource(R.string.tagline),

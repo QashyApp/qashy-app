@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,7 +41,7 @@ private const val KEYS = "123<456+789-.0%="
 
 /** The calculator under the amount. Digits run left to right in every language. */
 @Composable
-fun Keypad(decimals: Int, onKey: (Char) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
+fun Keypad(decimals: Int, onKey: (Char) -> Unit, modifier: Modifier = Modifier, keyHeight: Dp = 48.dp) {
     val view = LocalView.current
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -62,7 +63,7 @@ fun Keypad(decimals: Int, onKey: (Char) -> Unit, modifier: Modifier = Modifier, 
                         Box(
                             Modifier
                                 .weight(1f)
-                                .height(if (compact) 42.dp else 48.dp)
+                                .height(keyHeight)
                                 .alpha(if (enabled) 1f else 0.35f)
                                 .combinedClickable(
                                     enabled = enabled,

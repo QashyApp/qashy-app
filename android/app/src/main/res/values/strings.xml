@@ -476,6 +476,7 @@
     <string name="sync_permission">Allow Nearby devices for Qashy in your phone\'s settings to sync.</string>
     <string name="device_name_hint">Name</string>
     <string name="device_remove">Remove %1$s from the group</string>
+    <string name="device_remove_confirm">Yes, remove %1$s</string>
     <string name="device_remove_note">It keeps its copy, and stops syncing with every phone.</string>
     <string name="pair_find_note">On the other phone, open Qashy and tap Sync with another device. Keep both on the same Wi-Fi.</string>
     <string name="pair_looking">Looking…</string>
