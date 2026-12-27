@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.expense
 
+import com.qashyapp.qashy.ui.DialogButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +17,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -228,7 +228,7 @@ private fun AmountDetails(draft: ExpenseDraft, today: LocalDate, onDate: () -> U
                 .heightIn(min = 40.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .clickable(role = Role.Button, onClickLabel = stringResource(R.string.pick_date), onClick = onDate)
-                .background(Qashy.colors.well)
+                .background(Qashy.colors.well, RoundedCornerShape(20.dp))
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -268,21 +268,20 @@ private fun CorrectionDialog(draft: ExpenseDraft, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = figure != null,
-                onClick = {
+            DialogButton(
+                stringResource(R.string.save),
+                {
                     draft.corrected = figure
                     onDismiss()
                 },
-            ) { Text(stringResource(R.string.save)) }
+                enabled = figure != null,
+            )
         },
         dismissButton = {
-            TextButton(
-                onClick = {
-                    draft.corrected = null
-                    onDismiss()
-                },
-            ) { Text(stringResource(if (draft.corrected != null) R.string.use_rate else R.string.cancel)) }
+            DialogButton(stringResource(if (draft.corrected != null) R.string.use_rate else R.string.cancel), {
+                draft.corrected = null
+                onDismiss()
+            })
         },
         containerColor = Qashy.colors.sheet,
     )

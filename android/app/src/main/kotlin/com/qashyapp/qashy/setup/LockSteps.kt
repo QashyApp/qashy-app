@@ -1,5 +1,7 @@
 package com.qashyapp.qashy.setup
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
@@ -206,7 +208,7 @@ internal fun PasswordStep(setup: SetupViewModel, onNext: () -> Unit) {
             QuietButton(
                 stringResource(if (show) R.string.password_hide else R.string.password_show),
                 onClick = { show = !show },
-                modifier = Modifier.width(88.dp),
+                modifier = Modifier.widthIn(min = 88.dp).width(IntrinsicSize.Max),
             )
         }
         Box(Modifier.background(Qashy.colors.card, RoundedCornerShape(22.dp)).padding(horizontal = 18.dp)) {

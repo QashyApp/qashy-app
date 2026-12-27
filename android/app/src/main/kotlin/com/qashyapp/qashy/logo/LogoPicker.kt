@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.ui.Aside
 import com.qashyapp.qashy.ui.Segmented
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetField
@@ -108,14 +109,16 @@ fun LogoPicker(
         ) {
             // While typing, what is found needs the room more than the rest does.
             val typing = WindowInsets.isImeVisible
-            if (!typing) {
-                SheetTitle(stringResource(R.string.picker_title), size = 18.sp)
-                Segmented(
-                    options = Source.entries,
-                    selected = source,
-                    label = { stringResource(if (it == Source.Icons) R.string.picker_icons else R.string.picker_brands) },
-                    onSelect = { source = it },
-                )
+            Aside(!typing) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SheetTitle(stringResource(R.string.picker_title), size = 18.sp)
+                    Segmented(
+                        options = Source.entries,
+                        selected = source,
+                        label = { stringResource(if (it == Source.Icons) R.string.picker_icons else R.string.picker_brands) },
+                        onSelect = { source = it },
+                    )
+                }
             }
             if (source == Source.Brands) {
                 SheetField(field, stringResource(R.string.search))
@@ -162,18 +165,20 @@ fun LogoPicker(
             if (unreadable) {
                 Text(stringResource(R.string.picture_failed), color = Qashy.colors.over)
             }
-            if (!typing) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (onNone != null) {
-                    SheetButton(stringResource(R.string.no_logo), { close(onNone) }, Modifier.weight(1f))
+            Aside(!typing) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (onNone != null) {
+                        SheetButton(stringResource(R.string.no_logo), { close(onNone) }, Modifier.weight(1f))
+                    }
+                    SheetButton(
+                        stringResource(R.string.own_image),
+                        onClick = {
+                            unreadable = false
+                            photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                        Modifier.weight(1f),
+                    )
                 }
-                SheetButton(
-                    stringResource(R.string.own_image),
-                    onClick = {
-                        unreadable = false
-                        photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    },
-                    Modifier.weight(1f),
-                )
             }
         }
     }

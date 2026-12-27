@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.settings
 
+import com.qashyapp.qashy.ui.DialogButton
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -20,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -169,15 +169,13 @@ private fun HistoryCard(preserve: Boolean, budgets: BudgetViewModel) {
             title = { Text(stringResource(R.string.forget_title)) },
             text = { Text(stringResource(R.string.forget_detail)) },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        asking = false
-                        confirm()
-                        budgets.setPreserveHistory(false)
-                    },
-                ) { Text(stringResource(R.string.delete)) }
+                DialogButton(stringResource(R.string.delete), {
+                    asking = false
+                    confirm()
+                    budgets.setPreserveHistory(false)
+                })
             },
-            dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { DialogButton(stringResource(R.string.cancel), { asking = false }) },
             containerColor = Qashy.colors.sheet,
         )
     }
@@ -192,7 +190,7 @@ private fun LinkRow(title: String, value: String, onClick: () -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .background(Qashy.colors.card)
+            .background(Qashy.colors.card, RoundedCornerShape(24.dp))
             .heightIn(min = 60.dp)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,

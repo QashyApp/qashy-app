@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.shell
 
+import com.qashyapp.qashy.ui.centered
 import android.os.Build
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
@@ -187,7 +188,7 @@ fun MainShell(
     Column(Modifier.fillMaxSize()) {
         NavDisplay(
             backStack = backStack,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).centered(),
             onBack = { backStack.removeLastOrNull() },
             transitionSpec = rise,
             popTransitionSpec = rise,
@@ -239,12 +240,14 @@ private fun NavBar(selected: Tab, onSelect: (Tab) -> Unit) {
             .fillMaxWidth()
             .background(Qashy.colors.nav)
             .navigationBarsPadding()
-            .height(84.dp),
+            .height(84.dp)
+            .centered(),
     ) {
         val slot = maxWidth / Tab.entries.size
         val pill by animateDpAsState(
             slot * selected.ordinal + (slot - 64.dp) / 2,
-            spring(dampingRatio = 0.6f, stiffness = 500f),
+            // Bouncier than this and a jump across the bar carries the pill past the screen's edge.
+            spring(dampingRatio = 0.75f, stiffness = 500f),
             label = "pill",
         )
         Box(

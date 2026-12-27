@@ -10,7 +10,8 @@ Approved on 2026-12-25 for version 0.1.0, first setup included. The screens in [
 - Several currencies, with automatic exchange rates.
 - Optional sync between devices on the same Wi-Fi, with no outside relay. See [Sync](#sync).
 - Data export and widgets.
-- English only for now, with layouts that make Hebrew and right-to-left easy to add.
+- English only for now, with layouts that make Hebrew and right-to-left easy to add. Mirroring is off until there is a right-to-left language to show, so a phone set to Hebrew sees the app left to right.
+- Upright on phones. Tablets and unfolded foldables may turn, and the screens keep to a centred column there.
 
 ## Look
 

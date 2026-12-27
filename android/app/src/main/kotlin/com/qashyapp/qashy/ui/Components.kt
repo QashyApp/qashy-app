@@ -1,5 +1,9 @@
 package com.qashyapp.qashy.ui
 
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -72,6 +76,14 @@ fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = Qashy.colors.muted, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    }
+}
+
+/** A dialog's answer. */
+@Composable
+fun DialogButton(text: String, onClick: () -> Unit, enabled: Boolean = true) {
+    TextButton(onClick, enabled = enabled, colors = ButtonDefaults.textButtonColors(contentColor = Qashy.colors.accentInk)) {
+        Text(text)
     }
 }
 
@@ -179,6 +191,9 @@ fun TabScreen(title: String, content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+/** On a tablet or an unfolded phone, what would stretch from edge to edge stays in a column. */
+fun Modifier.centered() = fillMaxWidth().wrapContentWidth().widthIn(max = 600.dp).fillMaxWidth()
+
 /** Stands where a tab's content will be. */
 @Composable
 fun ComingSoon(text: String) {
@@ -199,8 +214,9 @@ fun AddButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier)
         modifier
             .padding(end = 20.dp, bottom = 18.dp)
             .size(68.dp)
-            .shadow(10.dp, RoundedCornerShape(24.dp))
+            // The shadow comes after the tap, so that it dips with the button.
             .clickable(role = Role.Button, onClick = onClick)
+            .shadow(10.dp, RoundedCornerShape(24.dp))
             .background(Qashy.colors.accent),
         contentAlignment = Alignment.Center,
     ) {

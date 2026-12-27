@@ -3,7 +3,6 @@ package com.qashyapp.qashy.sync
 import android.icu.text.ListFormatter
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -96,7 +95,7 @@ fun PairingSheet(flow: PairingFlow, onClose: () -> Unit, saveFirst: SaveFirst? =
         is PairState.Failed -> R.string.pair_failed
     }
     Sheet(stringResource(title), onClose, held = state is PairState.Copying) { close ->
-        Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val cancel = { close(onClose) }
             when (val now = state) {
                 is PairState.Searching -> Searching(now.found, flow::pick)
@@ -146,7 +145,7 @@ private fun Searching(found: List<Found>, onPick: (Found) -> Unit) {
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(22.dp))
                         .clickable(role = Role.Button) { onPick(phone) }
-                        .background(Qashy.colors.well)
+                        .background(Qashy.colors.well, RoundedCornerShape(22.dp))
                         .heightIn(min = 68.dp)
                         .padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -268,7 +267,7 @@ private fun Side(name: String, records: Standing, on: Boolean, onPick: () -> Uni
         modifier
             .clip(shape)
             .selectable(on, role = Role.RadioButton, onClick = onPick)
-            .background(Qashy.colors.well)
+            .background(Qashy.colors.well, shape)
             .then(if (ring > 0.dp) Modifier.border(ring, Qashy.colors.accent, shape) else Modifier)
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {

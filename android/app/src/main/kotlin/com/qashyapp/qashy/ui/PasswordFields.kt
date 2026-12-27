@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.ui
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -71,10 +72,11 @@ fun PasswordField(
         decorator = { field ->
             Box(
                 Modifier
-                    .height(56.dp)
+                    // Grows for a hint that large text wraps onto a second line.
+                    .heightIn(min = 56.dp)
                     .background(Qashy.colors.card, RoundedCornerShape(18.dp))
                     .border(2.dp, ring, RoundedCornerShape(18.dp))
-                    .padding(horizontal = 18.dp),
+                    .padding(horizontal = 18.dp, vertical = 6.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (state.text.isEmpty()) Text(hint, color = Qashy.colors.muted, fontSize = 17.sp)

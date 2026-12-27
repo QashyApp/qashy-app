@@ -45,74 +45,77 @@ import com.qashyapp.qashy.ui.fadedEdges
 
 @Composable
 fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
-    val categories by model.categories.collectAsStateWithLifecycle(emptyList())
-    val counts by model.counts.collectAsStateWithLifecycle(emptyList())
-    val used = counts.associate { it.categoryId to it.count }
+    val stored by model.categories.collectAsStateWithLifecycle(null)
+    val counts by model.counts.collectAsStateWithLifecycle(null)
+    val categories = stored.orEmpty()
+    val used = counts.orEmpty().associate { it.categoryId to it.count }
     val subscribed by model.subscriptionCounts.collectAsStateWithLifecycle(emptyMap())
     // The id of the category being changed, or "" for a new one.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
 
     Box(Modifier.fillMaxSize()) {
-        val list = rememberLazyListState()
-        LazyColumn(
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .fadedEdges(list, Qashy.colors.background, bottom = false)
-                .padding(horizontal = 20.dp),
-            list,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(R.string.categories),
-                        Modifier.weight(1f).semantics { heading() },
-                        style = QashyText.title,
-                    )
-                    SheetButton(stringResource(R.string.done), onDone)
-                }
-            }
-            items(categories, key = { it.id }) { category ->
-                val count = used[category.id] ?: 0
-                Row(
-                    Modifier
-                        .animateItem()
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .clickable(role = Role.Button) { editing = category.id }
-                        .background(Qashy.colors.card)
-                        .heightIn(min = 68.dp)
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    LogoTile(category.logo, category.name, 42.dp, radius = 15.dp)
-                    Column {
-                        Text(category.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (stored != null && counts != null) {
+            val list = rememberLazyListState()
+            LazyColumn(
+                Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .fadedEdges(list, Qashy.colors.background, bottom = false)
+                    .padding(horizontal = 20.dp),
+                list,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            if (count == 0) {
-                                stringResource(R.string.expenses_none)
-                            } else {
-                                pluralStringResource(R.plurals.expenses, count, count)
-                            },
-                            color = Qashy.colors.muted,
-                            fontSize = 13.sp,
+                            stringResource(R.string.categories),
+                            Modifier.weight(1f).semantics { heading() },
+                            style = QashyText.title,
                         )
+                        SheetButton(stringResource(R.string.done), onDone)
                     }
                 }
-            }
-            item {
-                SheetButton(
-                    stringResource(R.string.category_new),
-                    onClick = { editing = "" },
-                    Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 24.dp),
-                    filled = true,
-                )
+                items(categories, key = { it.id }) { category ->
+                    val count = used[category.id] ?: 0
+                    Row(
+                        Modifier
+                            .animateItem()
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .clickable(role = Role.Button) { editing = category.id }
+                            .background(Qashy.colors.card, RoundedCornerShape(22.dp))
+                            .heightIn(min = 68.dp)
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        LogoTile(category.logo, category.name, 42.dp, radius = 15.dp)
+                        Column {
+                            Text(category.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                if (count == 0) {
+                                    stringResource(R.string.expenses_none)
+                                } else {
+                                    pluralStringResource(R.plurals.expenses, count, count)
+                                },
+                                color = Qashy.colors.muted,
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
+                }
+                item {
+                    SheetButton(
+                        stringResource(R.string.category_new),
+                        onClick = { editing = "" },
+                        Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 24.dp),
+                        filled = true,
+                    )
+                }
             }
         }
         NoticeBar(model.notices, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
