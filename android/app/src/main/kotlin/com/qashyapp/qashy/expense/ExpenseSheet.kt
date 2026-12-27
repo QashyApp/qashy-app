@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +54,7 @@ import com.qashyapp.qashy.ui.SaveFailed
 import com.qashyapp.qashy.ui.AmountSheetBody
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetField
+import com.qashyapp.qashy.ui.openingFocus
 import com.qashyapp.qashy.ui.rememberConfirm
 import com.qashyapp.qashy.ui.rememberSheetCloser
 import com.qashyapp.qashy.ui.shortDate
@@ -132,19 +134,23 @@ fun ExpenseSheet(
                     TypedAmount(draft.expression, draft.currency, draft.originalMinor)
                 }
             },
-            keys = { compact -> Keypad(fractionDigits(draft.currency), onKey = draft::press, compact = compact) },
+            keys = { keyHeight -> Keypad(fractionDigits(draft.currency), onKey = draft::press, keyHeight = keyHeight) },
             head = { CurrencyPills(draft.home, draft.currency, draft::chooseCurrency, onMore = { currencies = true }) },
-        ) {
+        ) { short ->
             AmountDetails(draft, today, onDate = { dating = true }, onCorrect = { correcting = true })
 
+            val chips = @Composable {
+                CategoryChips(categories, setOfNotNull(draft.category), onPick = { draft.category = it }, onNew = onNewCategory)
+            }
+            // Where little fits, the categories come first: one has to be picked, a name doesn't.
+            if (short) chips()
             LogoAndName(
                 draft.logo ?: category?.logo,
                 draft.name,
                 category?.name ?: stringResource(R.string.name_optional),
                 onPickLogo = { picking = true },
             )
-
-            CategoryChips(categories, setOfNotNull(draft.category), onPick = { draft.category = it }, onNew = onNewCategory)
+            if (!short) chips()
         }
     }
 
@@ -251,7 +257,8 @@ private fun CorrectionDialog(draft: ExpenseDraft, onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.correct_detail))
-                SheetField(state, draft.home, keyboard = KeyboardType.Decimal, maxLength = 12)
+                val focus = Modifier.focusRequester(openingFocus())
+                SheetField(state, draft.home, focus, keyboard = KeyboardType.Decimal, maxLength = 12)
                 if (minor != null && figure == null) {
                     Text(
                         if (minor == 0L) stringResource(R.string.correct_too_small, draft.home) else stringResource(R.string.too_much),

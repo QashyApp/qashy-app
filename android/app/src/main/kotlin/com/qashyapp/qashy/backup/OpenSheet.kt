@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -18,6 +19,7 @@ import com.qashyapp.qashy.ui.PasswordField
 import com.qashyapp.qashy.ui.QuietButton
 import com.qashyapp.qashy.ui.Sheet
 import com.qashyapp.qashy.ui.SheetButton
+import com.qashyapp.qashy.ui.openingFocus
 import kotlinx.coroutines.flow.drop
 
 /** Asks for a protected backup's password. Shows nothing while there is none to ask for. */
@@ -32,6 +34,7 @@ fun OpenBackupSheet(opener: BackupOpener) {
             stringResource(R.string.password_hint),
             show = false,
             ImeAction.Done,
+            modifier = Modifier.focusRequester(openingFocus()),
             error = opener.wrong,
             onDone = opener::unlock,
         )

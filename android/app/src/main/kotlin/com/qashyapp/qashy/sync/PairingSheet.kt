@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.expense.Calculator
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.ui.DangerButton
@@ -273,7 +274,7 @@ private fun Side(name: String, records: Standing, on: Boolean, onPick: () -> Uni
     ) {
         Text(name, fontWeight = FontWeight.Bold)
         Text(
-            records.expenses.toString(),
+            Calculator.grouped(records.expenses.toString()),
             Modifier.padding(top = 6.dp),
             style = QashyText.title.copy(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold),
         )

@@ -77,11 +77,24 @@ internal fun Painter.budget(look: WidgetLook, standing: Standing, words: BudgetW
     val across = if (wide) 48f else 40f
     val bottom = height - pad - 3
 
-    /** The figure with a small word after it, on one line. */
+    /** The figure with a small word after it, on one line. The word goes where both can't be read. */
     fun figureAndWord(size: Float, baseline: Float, room: Float, figureColor: Int, wordColor: Int) {
         val wordSize = size * 0.4f
-        val took = text(words.figure, pad, baseline, size, number, figureColor, room = room - measure(words.word, wordSize, strong) - 8)
+        val beside = room - measure(words.word, wordSize, strong) - 8
+        if (!fits(words.figure, size, number, beside)) {
+            text(words.figure, pad, baseline, size, number, figureColor, room = room)
+            return
+        }
+        val took = text(words.figure, pad, baseline, size, number, figureColor, room = beside)
         text(words.word, pad + took + 8, baseline, wordSize, strong, wordColor)
+    }
+
+    /** A line at the foot of a narrow widget, only where it has room below [above] and beside the button. */
+    fun foot(value: String, above: Float, color: Int, room: Float) {
+        val baseline = height - pad - 14
+        if (baseline - above >= 15 * textScale && fits(value, 13f, label, room)) {
+            text(value, pad, baseline, 13f, label, color, room = room)
+        }
     }
 
     when (look) {
@@ -113,12 +126,9 @@ internal fun Painter.budget(look: WidgetLook, standing: Standing, words: BudgetW
             text(words.figure, x, top, 34f, number, ink, room = room)
             text(words.of, x, top + 20, 13f, label, muted, room = room)
             if (!short) {
-                if (words.days != null) {
-                    text(words.pace, x, bottom - 18, 13f, label, ink, room = beside)
-                    text(words.days, x, bottom, 13f, label, muted, room = beside)
-                } else {
-                    text(words.pace, x, bottom, 13f, label, ink, room = beside)
-                }
+                val line = if (words.days != null) bottom - 18 * textScale else bottom
+                if (fits(words.pace, 13f, label, beside)) text(words.pace, x, line, 13f, label, ink, room = beside)
+                words.days?.let { text(it, x, bottom, 13f, label, muted, room = beside) }
             }
             plus(width - pad, height - pad - across, across, accent, onAccent)
             return Add.Bottom
@@ -140,12 +150,13 @@ internal fun Painter.budget(look: WidgetLook, standing: Standing, words: BudgetW
             }
             val top = pad + rise(34f)
             text(words.figure, pad, top, 34f, number, ink, room = width - 2 * pad)
-            text(words.word, pad, top + 18, 13f, label, muted)
+            val below = top + 18 * textScale
+            text(words.word, pad, below, 13f, label, muted)
             if (height >= 140) {
-                val y = (top + 24 + height - pad - across) / 2 - 6
+                val y = (below + 6 + height - pad - across) / 2 - 6
                 bar(pad, y, width - pad, 12f, standing.share, colors.well.toArgb(), meter, standing.elapsed, ink)
             }
-            text(words.pace, pad, height - pad - 14, 13f, label, muted, room = width - 2 * pad - across - 8)
+            foot(words.pace, below, muted, width - 2 * pad - across - 8)
             plus(width - pad, height - pad - across, across, accent, onAccent)
             return Add.Bottom
         }
@@ -161,10 +172,11 @@ internal fun Painter.budget(look: WidgetLook, standing: Standing, words: BudgetW
             val room = if (wide) width - 2 * pad - size - 12 else width - 2 * pad
             val top = pad + rise(if (wide) 46f else 34f)
             text(words.figure, pad, top, if (wide) 48f else 34f, number, front, room = room)
-            text(if (wide) words.full else words.word, pad, top + 20, 13f, label, front, room = room)
+            val below = min(top + 20 * textScale, height - 8)
+            text(if (wide) words.full else words.word, pad, below, 13f, label, front, room = room)
             if (wide) {
                 if (height >= 140) {
-                    val y = (top + 24 + bottom - 14) / 2 - 7
+                    val y = (below + 4 + bottom - 14) / 2 - 7
                     val track = on.copy(alpha = 0.18f).toArgb()
                     bar(pad, y, pad + room, 14f, standing.share, track, front, standing.elapsed, front)
                 }
@@ -173,7 +185,7 @@ internal fun Painter.budget(look: WidgetLook, standing: Standing, words: BudgetW
                     text(tail, pad, bottom, 13f, label, front, room = room)
                 }
             } else {
-                text(words.pace, pad, height - pad - 14, 13f, label, front, room = width - 2 * pad - size - 8)
+                foot(words.pace, below, front, width - 2 * pad - size - 8)
             }
             plus(width - pad, height - pad - size, size, front, back)
             return Add.Bottom
@@ -188,16 +200,26 @@ internal fun Painter.budget(look: WidgetLook, standing: Standing, words: BudgetW
             val full = max(height * 0.42f, height - pad - 68)
             // Over budget, a little red is left standing.
             val level = if (red) min(SPILLED, full) else leftShare * full
-            tank(level, meter)
+            val liquid = tank(level, meter)
             val top = pad + rise(30f)
             val size = if (wide) 34f else 28f
-            text(words.figure, pad, top, size, number, writing, room = width - 2 * pad)
-            text(if (wide) words.of else words.word, pad, top + 19, 13f, label, quiet, room = width - 2 * pad)
+            val of = if (wide) words.of else words.word
+            val below = top + 19 * textScale
+            fun write(figureColor: Int, ofColor: Int) {
+                text(words.figure, pad, top, size, number, figureColor, room = width - 2 * pad)
+                text(of, pad, below, 13f, label, ofColor, room = width - 2 * pad)
+            }
+            write(writing, quiet)
+            // Early in a period the liquid stands behind the words.
+            if (liquid != null && !red) within(liquid) { write(onAccent, onAccent) }
             // Over budget, the red would stand above the line and read as money to spare.
             val elapsed = standing.elapsed?.takeIf { !red }
             if (elapsed != null) {
                 val line = height - (1 - elapsed) * full
-                dashes(line, colors.ink.copy(alpha = 0.6f).toArgb())
+                // The line starts after the words where it would strike them through.
+                val through = line > top + 4 && line < below + 5
+                val from = if (through) pad + min(measure(of, 13f, label), width - 2 * pad) + 8 else 0f
+                dashes(line, colors.ink.copy(alpha = 0.6f).toArgb(), from)
                 val over = height - max(level + 16, (1 - elapsed) * full + 6)
                 if (wide && over > top + 36) {
                     // Beside the button where it would run into it.
@@ -212,7 +234,7 @@ internal fun Painter.budget(look: WidgetLook, standing: Standing, words: BudgetW
         WidgetLook.Days -> {
             background(colors.card.toArgb())
             val button = if (wide) 40f else 36f
-            val room = width - 2 * pad - button - 10
+            val room = width - 2 * pad - button - if (wide) 10 else 6
             figureAndWord(if (wide) 28f else 24f, pad + rise(26f), room, ink, muted)
             var from = pad + button + 8
             if (wide && height >= 140) {
@@ -273,12 +295,23 @@ internal fun Painter.subscriptions(subs: List<SubFigure>, today: LocalDate): Str
         val x = pad + tile + 10
         val narrow = width < 230f
         val due = resources.dueWords(sub.due, today, withYear = !narrow)
+        val late = sub.due < today
         val amount = if (narrow) -10f else text(sub.amount, width - pad, y + 22, 15f, number, ink, Paint.Align.RIGHT, width * 0.4f)
         val room = width - pad - amount - 10 - x
         name(sub.name, x, y + 15, 14f, strong, ink, room)
-        // The amount comes first there, so it's never the part that gets cut.
-        val lead = if (narrow) text(sub.amount, x, y + 31, 12f, number, ink, room = room) + 8 else 0f
-        name(due, x + lead, y + 31, 12f, label, muted, room - lead)
+        if (narrow) {
+            // The amount comes first there, so it's never the part that gets cut. What follows is the
+            // day in words, or else just its date, or nothing. A late one is then red.
+            val short = shortDate(sub.due, sub.due)
+            val left = room - measure(sub.amount, 12f, number) - 8
+            val said = listOf(due, short).firstOrNull { measure(it, 12f, label) <= left }
+            val told = said == due
+            val red = colors.over.toArgb()
+            val lead = text(sub.amount, x, y + 31, 12f, number, if (late && said == null) red else ink, room = room) + 8
+            said?.let { text(it, x + lead, y + 31, 12f, label, if (late && !told) red else muted) }
+        } else {
+            name(due, x, y + 31, 12f, label, muted, room)
+        }
         "${sub.name}, $due, ${sub.amount}"
     }
     return spoken.joinToString(". ")

@@ -6,9 +6,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -43,6 +46,7 @@ import com.qashyapp.qashy.ui.Segmented
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetField
 import com.qashyapp.qashy.ui.SheetTitle
+import com.qashyapp.qashy.ui.fadedEdges
 import com.qashyapp.qashy.ui.rememberSheetCloser
 import kotlinx.coroutines.launch
 
@@ -62,7 +66,7 @@ private val POPULAR = listOf(
  * Picks a category icon, a bundled logo or a picture of the user's own. [onNone] is offered only
  * where having no logo makes sense.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun LogoPicker(
     onPick: (String) -> Unit,
@@ -102,19 +106,29 @@ fun LogoPicker(
             Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SheetTitle(stringResource(R.string.picker_title), size = 18.sp)
-            Segmented(
-                options = Source.entries,
-                selected = source,
-                label = { stringResource(if (it == Source.Icons) R.string.picker_icons else R.string.picker_brands) },
-                onSelect = { source = it },
-            )
+            // While typing, what is found needs the room more than the rest does.
+            val typing = WindowInsets.isImeVisible
+            if (!typing) {
+                SheetTitle(stringResource(R.string.picker_title), size = 18.sp)
+                Segmented(
+                    options = Source.entries,
+                    selected = source,
+                    label = { stringResource(if (it == Source.Icons) R.string.picker_icons else R.string.picker_brands) },
+                    onSelect = { source = it },
+                )
+            }
             if (source == Source.Brands) {
                 SheetField(field, stringResource(R.string.search))
             }
             val grid = Modifier.weight(1f).fillMaxWidth()
             if (source == Source.Icons) {
-                LazyVerticalGrid(GridCells.Fixed(4), grid, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                val state = rememberLazyGridState()
+                LazyVerticalGrid(
+                    GridCells.Fixed(4),
+                    grid.fadedEdges(state, Qashy.colors.sheet),
+                    state = state,
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
                     items(CategoryIcons.paths.keys.toList()) { name ->
                         val id = "icon:$name"
                         Choice(id, name.replace('_', ' '), showName = false) { close { onPick(id) } }
@@ -132,7 +146,7 @@ fun LogoPicker(
                 } else {
                     LazyVerticalGrid(
                         GridCells.Fixed(4),
-                        grid,
+                        grid.fadedEdges(state, Qashy.colors.sheet),
                         state = state,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -148,7 +162,7 @@ fun LogoPicker(
             if (unreadable) {
                 Text(stringResource(R.string.picture_failed), color = Qashy.colors.over)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!typing) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onNone != null) {
                     SheetButton(stringResource(R.string.no_logo), { close(onNone) }, Modifier.weight(1f))
                 }

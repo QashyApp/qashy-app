@@ -94,7 +94,7 @@ fun BudgetSheet(
                     TypedAmount(draft.expression, draft.currency, draft.amountMinor)
                 }
             },
-            keys = { compact -> Keypad(fractionDigits(draft.currency), onKey = draft::press, compact = compact) },
+            keys = { keyHeight -> Keypad(fractionDigits(draft.currency), onKey = draft::press, keyHeight = keyHeight) },
         ) {
             val derived = budgetTitle("", draft.counted, draft.kind, categories)
             SheetField(draft.name, stringResource(R.string.name_hint, derived))

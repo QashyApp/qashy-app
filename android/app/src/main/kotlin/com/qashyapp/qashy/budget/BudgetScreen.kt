@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -228,8 +229,9 @@ private fun BudgetItem(
             val fill = if (standing.left < 0) Qashy.colors.over else Qashy.colors.accent
             if (look == BudgetLook.Ring) SmallRing(standing.share, fill)
             Column(Modifier.weight(1f)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.weight(1f).alignByBaseline(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Where the name won't fit beside the amount, the amount goes under it.
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.padding(end = 8.dp).alignByBaseline(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             title,
                             Modifier.weight(1f, fill = false).alignByBaseline(),

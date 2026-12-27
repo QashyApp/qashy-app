@@ -27,6 +27,9 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+/** The most a line is squeezed to fit, as a share of its size, before it is left out. */
+private const val SQUEEZE = 0.75f
+
 /**
  * A widget drawn as one picture, which lets it use the app's own fonts and shapes: a home screen
  * can't load them into a widget's text views. Lengths are in dp.
@@ -52,7 +55,7 @@ internal class Painter(
     val strong: Typeface = resources.getFont(R.font.figtree_bold)
 
     /** Text follows the phone's size setting, within what a widget can hold. */
-    private val textScale = resources.configuration.fontScale.coerceIn(0.85f, 1.3f)
+    val textScale = resources.configuration.fontScale.coerceIn(0.85f, 1.3f)
 
     /** The corner the home screen cuts its widgets to. */
     private val radius =
@@ -112,6 +115,9 @@ internal class Painter(
         text.fontFeatureSettings = "tnum"
     }
 
+    /** Whether [value] would still be readable squeezed into [room]. A line that wouldn't be is left out. */
+    fun fits(value: String, size: Float, face: Typeface, room: Float) = measure(value, size, face) * SQUEEZE <= room
+
     /** How far down a line of [size] text its letters sit. */
     fun rise(size: Float) = size * textScale * 0.95f
 
@@ -154,9 +160,9 @@ internal class Painter(
         }
     }
 
-    /** The liquid of the tank look, standing [level] high, with its wavy top. */
-    fun tank(level: Float, color: Int) {
-        if (level <= 0.5f) return
+    /** The liquid of the tank look, standing [level] high, with its wavy top. Returns its shape. */
+    fun tank(level: Float, color: Int): Path? {
+        if (level <= 0.5f) return null
         val surface = height - level
         val period = 195f
         val wave = Path().apply {
@@ -177,15 +183,26 @@ internal class Painter(
         canvas.drawRect(0f, surface, width, height, fill)
         canvas.drawPath(wave, fill)
         canvas.restore()
+        wave.addRect(0f, surface, width, height, Path.Direction.CW)
+        return wave
     }
 
-    fun dashes(y: Float, color: Int) {
+    /** Draws [draw] only where it is under [liquid], to write what it covers in a colour that reads on it. */
+    fun within(liquid: Path, draw: () -> Unit) {
+        canvas.save()
+        canvas.clipPath(liquid)
+        draw()
+        canvas.restore()
+    }
+
+    /** A dashed line at [y], from [from] to the right edge. */
+    fun dashes(y: Float, color: Int, from: Float = 0f) {
         val paint = stroke(2f, color)
         paint.strokeCap = Paint.Cap.BUTT
         paint.pathEffect = DashPathEffect(floatArrayOf(6f, 4f), 0f)
         canvas.save()
         canvas.clipPath(card())
-        canvas.drawPath(Path().apply { moveTo(0f, y); lineTo(width, y) }, paint)
+        canvas.drawPath(Path().apply { moveTo(from, y); lineTo(width, y) }, paint)
         canvas.restore()
         paint.strokeCap = Paint.Cap.ROUND
     }

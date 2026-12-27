@@ -133,7 +133,7 @@ fun SubSheet(
                     TypedAmount(draft.expression, draft.currency, draft.priceMinor)
                 }
             },
-            keys = { compact -> Keypad(fractionDigits(draft.currency), onKey = draft::press, compact = compact) },
+            keys = { keyHeight -> Keypad(fractionDigits(draft.currency), onKey = draft::press, keyHeight = keyHeight) },
             title = {
                 SheetTitle(
                     stringResource(if (draft.editing == null) R.string.new_sub else R.string.edit_sub),
