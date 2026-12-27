@@ -1,5 +1,10 @@
 package com.qashyapp.qashy.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.ScrollableState
@@ -248,10 +253,18 @@ fun AmountSheetBody(
             if (!roomy) head()
             if (!pinned) amount()
             content(short)
-            if (!pinned && !typing) keys(keyHeight)
+            if (!pinned) Aside(!typing) { keys(keyHeight) }
         }
-        if (pinned && !typing) keys(keyHeight)
+        if (pinned) Aside(!typing) { keys(keyHeight) }
         button()
+    }
+}
+
+/** What makes way for the phone's keyboard, and comes back after it, at the keyboard's pace. */
+@Composable
+fun ColumnScope.Aside(shown: Boolean, content: @Composable () -> Unit) {
+    AnimatedVisibility(shown, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+        content()
     }
 }
 

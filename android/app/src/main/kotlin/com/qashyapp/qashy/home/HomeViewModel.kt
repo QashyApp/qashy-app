@@ -34,6 +34,9 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
+/** The day of the oldest expense, if there is one. Apart from "not read yet". */
+class FirstDay(val day: Long?)
+
 /** What one month of Home shows. */
 class MonthState(
     val summary: MonthSummary,
@@ -92,7 +95,7 @@ class HomeViewModel(
     }
 
     val categories = ledger.categories
-    val firstDay = ledger.firstDay
+    val firstDay = ledger.firstDay.map(::FirstDay)
 
     fun month(month: YearMonth, today: LocalDate, weekStart: DayOfWeek): Flow<MonthState> {
         val days = month.days()

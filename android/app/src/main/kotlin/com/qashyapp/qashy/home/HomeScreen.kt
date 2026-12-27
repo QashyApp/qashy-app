@@ -118,11 +118,11 @@ fun HomeScreen(
     val today = model.today
     val current = YearMonth.from(today)
     val weekStart = remember { regionWeekStart() }
-    val firstDay by model.firstDay.collectAsStateWithLifecycle(null)
+    val first by model.firstDay.collectAsStateWithLifecycle(null)
     val all by model.categories.collectAsStateWithLifecycle(emptyList())
     val subscriptions by remember(today) { subs.state(today) }.collectAsStateWithLifecycle(null)
     // Pages count back from this month, so a new older month never moves the one on screen.
-    val back = firstDay
+    val back = first?.day
         ?.let { ChronoUnit.MONTHS.between(YearMonth.from(LocalDate.ofEpochDay(it)), current).toInt() }
         ?.coerceAtLeast(0) ?: 0
     val pager = rememberPagerState { back + 1 }
@@ -142,32 +142,33 @@ fun HomeScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
-        HorizontalPager(
-            pager,
-            Modifier.fillMaxSize().statusBarsPadding(),
-            // The older month lies to the left, as on a timeline.
-            reverseLayout = true,
-        ) { page ->
-            val month = current.minusMonths(page.toLong())
-            MonthPage(
-                model,
-                month,
-                current,
-                today,
-                weekStart,
-                look,
-                // Charges waiting show under this month only.
-                due = if (page == 0) subscriptions?.due(today).orEmpty() else emptyList(),
-                subs = subs,
-                onNewBudget = budgets::add,
-                // The card is about the budget that is on Home.
-                onBudget = { plan, standing -> budgets.edit(BudgetRow(plan, standing, onHome = true)) },
-                older = if (page < back) ({ go(page + 1) }) else null,
-                newer = if (page > 0) ({ go(page - 1) }) else null,
-                thisMonth = if (page > 0) ({ go(0) }) else null,
-            )
+        if (first != null) {
+            HorizontalPager(
+                pager,
+                Modifier.fillMaxSize().statusBarsPadding(),
+                // The older month lies to the left, as on a timeline.
+                reverseLayout = true,
+            ) { page ->
+                val month = current.minusMonths(page.toLong())
+                MonthPage(
+                    model,
+                    month,
+                    current,
+                    today,
+                    weekStart,
+                    look,
+                    // Charges waiting show under this month only.
+                    due = if (page == 0) subscriptions?.due(today) else emptyList(),
+                    subs = subs,
+                    onNewBudget = budgets::add,
+                    // The card is about the budget that is on Home.
+                    onBudget = { plan, standing -> budgets.edit(BudgetRow(plan, standing, onHome = true)) },
+                    older = if (page < back) ({ go(page + 1) }) else null,
+                    newer = if (page > 0) ({ go(page - 1) }) else null,
+                    thisMonth = if (page > 0) ({ go(0) }) else null,
+                )
+            }
         }
-
         NoticeBar(
             model.notices,
             Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 100.dp, bottom = 24.dp),
@@ -220,7 +221,8 @@ private fun MonthPage(
     today: LocalDate,
     weekStart: DayOfWeek,
     look: BudgetLook,
-    due: List<SubItem>,
+    /** Null until they are read. */
+    due: List<SubItem>?,
     subs: SubsViewModel,
     onNewBudget: () -> Unit,
     onBudget: (Plan, Standing) -> Unit,
@@ -232,6 +234,13 @@ private fun MonthPage(
     val past = month != current
     val name = month.format(if (month.year == today.year) monthName else monthAndYear)
 
+    // Nothing is drawn until it is all here, so that nothing slides into place and the list comes
+    // back where it was left.
+    val shown = state
+    if (shown == null || due == null) {
+        Box(Modifier.fillMaxSize())
+        return
+    }
     val list = rememberLazyListState()
     LazyColumn(
         Modifier.fillMaxSize().fadedEdges(list, Qashy.colors.background, bottom = false),
@@ -256,7 +265,7 @@ private fun MonthPage(
                             .height(44.dp)
                             .clip(CircleShape)
                             .clickable(role = Role.Button, onClick = thisMonth)
-                            .background(Qashy.colors.well)
+                            .background(Qashy.colors.well, CircleShape)
                             .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -267,7 +276,6 @@ private fun MonthPage(
                 RoundButton(Icons.forward, stringResource(R.string.next_month), newer)
             }
         }
-        val shown = state ?: return@LazyColumn
         item(key = "summary") {
             val title = shown.plan?.let { budgetTitle(it, shown.categories) }.orEmpty()
             val open = shown.plan?.let { plan -> shown.summary.standing?.let { { onBudget(plan, it) } } }
@@ -343,7 +351,7 @@ private fun RoundButton(icon: ImageVector, label: String, onClick: (() -> Unit)?
             .alpha(if (onClick != null) 1f else 0.35f)
             .clip(CircleShape)
             .clickable(enabled = onClick != null, role = Role.Button) { onClick?.invoke() }
-            .background(Qashy.colors.well),
+            .background(Qashy.colors.well, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = label, Modifier.size(20.dp))
@@ -473,7 +481,7 @@ private fun verdict(standing: Standing, home: String, today: LocalDate, past: Bo
     if (past) {
         val margin = formatRounded(abs(standing.left), home)
         val line = stringResource(if (standing.left >= 0) R.string.finished_under else R.string.finished_over, margin)
-        return Words(line, "$line.", "$spent $line.")
+        return Words(line, line, "$spent $line")
     }
     val line = if (standing.gone == 0) {
         stringResource(R.string.starts, shortDate(standing.period.first, today))
@@ -510,7 +518,7 @@ private fun ExpenseRow(model: HomeViewModel, expense: Expense, category: Categor
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
                 .clickable(role = Role.Button, onClickLabel = stringResource(R.string.edit)) { model.edit(expense) }
-                .background(Qashy.colors.card)
+                .background(Qashy.colors.card, RoundedCornerShape(22.dp))
                 .heightIn(min = 68.dp)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

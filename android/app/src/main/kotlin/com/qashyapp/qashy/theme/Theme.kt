@@ -1,10 +1,12 @@
 package com.qashyapp.qashy.theme
 
 import android.content.Context
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -13,15 +15,36 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.ui.PressScale
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.hypot
+import kotlin.math.max
 
 @Immutable
 data class QashyColors(
@@ -42,7 +65,17 @@ data class QashyColors(
     val onOverWash: Color,
     val accent: Color,
     val onAccent: Color,
-)
+) {
+    val isDark: Boolean get() = background.luminance() < 0.5f
+
+    /** The accent for words and small marks. Where a pale one can't be read on a card, ink stands in. */
+    val accentInk: Color
+        get() {
+            val contrast = (maxOf(accent.luminance(), card.luminance()) + 0.05f) /
+                (minOf(accent.luminance(), card.luminance()) + 0.05f)
+            return if (contrast >= 3f) accent else ink
+        }
+}
 
 val Accent.color: Color
     get() = when (this) {
@@ -135,19 +168,62 @@ private fun ownColors(dark: Boolean, accent: Accent): QashyColors = when (dark) 
     )
 }
 
-/** Fades every color when the theme or accent changes. */
+/**
+ * Hands [content] the colors to draw in. A change between light and dark spreads from where the
+ * screen was last touched, so that no frame mixes the two: any fade between them passes through a
+ * grey where words and what is behind them meet. Other changes of color fade.
+ */
 @Composable
-private fun QashyColors.animated(): QashyColors {
-    @Composable
-    fun fade(color: Color): Color {
-        val value by animateColorAsState(color, spring(stiffness = Spring.StiffnessMediumLow), label = "color")
-        return value
+private fun Changing(to: QashyColors, content: @Composable (QashyColors) -> Unit) {
+    val screen = rememberGraphicsLayer()
+    var colors by remember { mutableStateOf(to) }
+    var before by remember { mutableStateOf<ImageBitmap?>(null) }
+    var spreads by remember { mutableStateOf(false) }
+    var touched by remember { mutableStateOf(Offset.Unspecified) }
+    val left = remember { Animatable(0f) }
+    val circle = remember { Path() }
+    LaunchedEffect(to) {
+        if (to != colors) {
+            // Without a picture of what was there, the change is simply at once.
+            before = try {
+                screen.toImageBitmap()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+            spreads = to.isDark != colors.isDark
+            left.snapTo(1f)
+            colors = to
+        }
+        left.animateTo(0f, tween(if (spreads) 450 else 300))
+        before = null
     }
-    return QashyColors(
-        fade(background), fade(card), fade(well), fade(sheet), fade(nav), fade(ink),
-        fade(muted), fade(line), fade(pill), fade(over), fade(onOver), fade(overWash), fade(onOverWash),
-        fade(accent), fade(onAccent),
-    )
+    Box(
+        Modifier
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    touched = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position
+                }
+            }
+            .drawWithContent {
+                screen.record { this@drawWithContent.drawContent() }
+                drawLayer(screen)
+                val old = before ?: return@drawWithContent
+                if (!spreads) {
+                    drawImage(old, alpha = left.value)
+                } else {
+                    val from = if (touched.isSpecified) touched else center
+                    val reach = hypot(max(from.x, size.width - from.x), max(from.y, size.height - from.y))
+                    circle.rewind()
+                    circle.addOval(Rect(from, reach * (1f - left.value)))
+                    clipPath(circle, ClipOp.Difference) { drawImage(old) }
+                }
+            },
+        propagateMinConstraints = true,
+    ) {
+        content(colors)
+    }
 }
 
 private val LocalColors = staticCompositionLocalOf<QashyColors> { error("QashyTheme is missing") }
@@ -162,31 +238,32 @@ fun QashyTheme(theme: ThemeMode, accent: Accent, content: @Composable () -> Unit
     val context = LocalContext.current
     // Read so that a change to the phone's dark theme or wallpaper is drawn.
     LocalConfiguration.current
-    val colors = colorsFor(context, theme, accent).animated()
-    val base = if (theme.isDark(context)) darkColorScheme() else lightColorScheme()
-    val scheme = base.copy(
-        primary = colors.accent,
-        onPrimary = colors.onAccent,
-        background = colors.background,
-        onBackground = colors.ink,
-        surface = colors.background,
-        onSurface = colors.ink,
-        onSurfaceVariant = colors.muted,
-        surfaceContainerLow = colors.sheet,
-        surfaceContainer = colors.card,
-        surfaceContainerHigh = colors.sheet,
-        surfaceContainerHighest = colors.well,
-        secondaryContainer = colors.pill,
-        onSecondaryContainer = colors.ink,
-        outline = colors.line,
-        outlineVariant = colors.line,
-        error = colors.over,
-    )
-    MaterialTheme(colorScheme = scheme, typography = QashyTypography) {
-        CompositionLocalProvider(
-            LocalColors provides colors,
-            LocalIndication provides PressScale,
-            content = content,
+    Changing(colorsFor(context, theme, accent)) { colors ->
+        val base = if (colors.isDark) darkColorScheme() else lightColorScheme()
+        val scheme = base.copy(
+            primary = colors.accent,
+            onPrimary = colors.onAccent,
+            background = colors.background,
+            onBackground = colors.ink,
+            surface = colors.background,
+            onSurface = colors.ink,
+            onSurfaceVariant = colors.muted,
+            surfaceContainerLow = colors.sheet,
+            surfaceContainer = colors.card,
+            surfaceContainerHigh = colors.sheet,
+            surfaceContainerHighest = colors.well,
+            secondaryContainer = colors.pill,
+            onSecondaryContainer = colors.ink,
+            outline = colors.line,
+            outlineVariant = colors.line,
+            error = colors.over,
         )
+        MaterialTheme(colorScheme = scheme, typography = QashyTypography) {
+            CompositionLocalProvider(
+                LocalColors provides colors,
+                LocalIndication provides PressScale,
+                content = content,
+            )
+        }
     }
 }

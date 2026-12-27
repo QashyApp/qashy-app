@@ -1,5 +1,7 @@
 package com.qashyapp.qashy.settings
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
@@ -85,7 +87,7 @@ fun PasswordSheet(change: PasswordChange, security: SecurityViewModel, onDismiss
             QuietButton(
                 stringResource(if (show) R.string.password_hide else R.string.password_show),
                 onClick = { show = !show },
-                modifier = Modifier.width(88.dp),
+                modifier = Modifier.widthIn(min = 88.dp).width(IntrinsicSize.Max),
             )
         }
         if (change == PasswordChange.Add) {

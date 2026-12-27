@@ -1,5 +1,7 @@
 package com.qashyapp.qashy.expense
 
+import androidx.compose.ui.unit.min
+import androidx.compose.ui.platform.LocalDensity
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -85,10 +87,13 @@ fun Keypad(decimals: Int, onKey: (Char) -> Unit, modifier: Modifier = Modifier, 
                             if (key == Calculator.DELETE) {
                                 Icon(Icons.backspace, contentDescription = null, Modifier.size(24.dp))
                             } else {
+                                // Large text stops growing where it would no longer sit in the middle.
+                                val size = with(LocalDensity.current) { min(22.sp.toDp(), keyHeight * 0.55f).toSp() }
                                 Text(
                                     if (key == '-') "\u2212" else key.toString(),
                                     style = QashyText.number,
-                                    fontSize = 22.sp,
+                                    fontSize = size,
+                                    lineHeight = size * 1.2f,
                                 )
                             }
                         }

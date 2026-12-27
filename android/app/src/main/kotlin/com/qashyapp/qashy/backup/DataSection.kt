@@ -1,8 +1,10 @@
 package com.qashyapp.qashy.backup
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -122,7 +124,7 @@ private fun DataRow(title: String, detail: String, onClick: () -> Unit) {
 @Composable
 private fun ExportSheet(backup: BackupViewModel) {
     Sheet(stringResource(R.string.export), backup::closeExport) { _ ->
-        Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Segmented(
                 options = ExportKind.entries,
                 selected = backup.kind,
@@ -261,7 +263,15 @@ private fun columnWidth(numbers: List<String>, words: List<String>): Dp {
 private fun CountRow(name: String, backup: String, phone: String?, width: Dp, header: Boolean = false) {
     Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
         val style = if (header) MaterialTheme.typography.bodySmall else countStyle
-        Text(name, Modifier.weight(1f), color = Qashy.colors.muted)
+        // A long name in large text shrinks to fit: it never breaks in the middle.
+        Text(
+            name,
+            Modifier.weight(1f),
+            color = Qashy.colors.muted,
+            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = LocalTextStyle.current.fontSize),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Text(backup, Modifier.width(width), style = style, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
         Text(
             phone.orEmpty(),

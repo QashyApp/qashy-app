@@ -1,5 +1,13 @@
 package com.qashyapp.qashy.budget
 
+import com.qashyapp.qashy.ui.bleed
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -112,24 +120,14 @@ fun BudgetSheet(
                 },
                 onSelect = { draft.kind = it },
             )
-            if (draft.kind == BudgetKind.Custom) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DateField(R.string.starts_on, draft.first, today, Modifier.weight(1f)) { picking = true }
-                    DateField(R.string.ends_on, draft.last, today, Modifier.weight(1f)) { picking = false }
+            AnimatedVisibility(draft.kind == BudgetKind.Custom) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DateField(R.string.starts_on, draft.first, today, Modifier.weight(1f)) { picking = true }
+                        DateField(R.string.ends_on, draft.last, today, Modifier.weight(1f)) { picking = false }
+                    }
+                    SwitchRow(stringResource(R.string.repeats), "", draft.repeats, { draft.repeats = it })
                 }
-                SwitchRow(stringResource(R.string.repeats), "", draft.repeats, { draft.repeats = it })
-            }
-            SwitchRow(stringResource(R.string.only_some), "", draft.limited, { draft.limited = it })
-            if (draft.limited) {
-                CategoryChips(categories, draft.categories, onPick = draft::toggle, onNew = onNewCategory, multiple = true)
-            }
-            if (draft.canCarry) {
-                SwitchRow(
-                    stringResource(R.string.carry_over),
-                    stringResource(R.string.carry_over_detail),
-                    draft.carries,
-                    { draft.carries = it },
-                )
             }
             val finished = draft.editing?.budget?.isOver(today) == true
             if (draft.editing != null && !finished) {
@@ -140,6 +138,29 @@ fun BudgetSheet(
                     { draft.onHome = it },
                     // Another budget takes its place; there is no showing none.
                     enabled = !draft.wasOnHome,
+                )
+            }
+            // Switched on by hand, the categories are brought to where they can be seen.
+            var asked by remember { mutableStateOf(false) }
+            SwitchRow(stringResource(R.string.only_some), "", draft.limited, {
+                draft.limited = it
+                asked = true
+            })
+            // As wide as the sheet, so that the chips aren't cut at its padding while they grow.
+            AnimatedVisibility(draft.limited, Modifier.bleed(20.dp)) {
+                val place = remember { BringIntoViewRequester() }
+                val grown = transition.currentState == EnterExitState.Visible
+                LaunchedEffect(grown) { if (grown && asked) place.bringIntoView() }
+                Box(Modifier.bringIntoViewRequester(place).padding(horizontal = 20.dp)) {
+                    CategoryChips(categories, draft.categories, onPick = draft::toggle, onNew = onNewCategory, multiple = true)
+                }
+            }
+            AnimatedVisibility(draft.canCarry) {
+                SwitchRow(
+                    stringResource(R.string.carry_over),
+                    stringResource(R.string.carry_over_detail),
+                    draft.carries,
+                    { draft.carries = it },
                 )
             }
         }
@@ -165,7 +186,7 @@ private fun DateField(label: Int, day: LocalDate, today: LocalDate, modifier: Mo
             .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .background(Qashy.colors.well)
+            .background(Qashy.colors.well, RoundedCornerShape(16.dp))
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.Center,
     ) {

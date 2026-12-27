@@ -80,36 +80,42 @@ fun BudgetScreen(model: BudgetViewModel, categories: CategoriesViewModel, look: 
     val today = model.today
     val weekStart = remember { regionWeekStart() }
     val rows by remember(today) { model.rows(today, weekStart) }.collectAsStateWithLifecycle(null)
-    val all by categories.categories.collectAsStateWithLifecycle(emptyList())
+    val names by categories.categories.collectAsStateWithLifecycle(null)
 
     Box(Modifier.fillMaxSize()) {
-        val list = rememberLazyListState()
-        LazyColumn(
-            Modifier.fillMaxSize().statusBarsPadding().fadedEdges(list, Qashy.colors.background, bottom = false),
-            list,
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item(key = "header") {
-                Column(Modifier.padding(bottom = 12.dp)) {
-                    Text(
-                        stringResource(R.string.tab_budget),
-                        style = QashyText.title,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    val hint = if (rows.isNullOrEmpty()) R.string.no_budget else R.string.budget_hint
-                    Text(stringResource(hint), color = Qashy.colors.muted)
+        // Nothing is drawn until it is all here, so that nothing slides into place and the list
+        // comes back where it was left.
+        val shown = rows
+        val all = names
+        if (shown != null && all != null) {
+            val list = rememberLazyListState()
+            LazyColumn(
+                Modifier.fillMaxSize().statusBarsPadding().fadedEdges(list, Qashy.colors.background, bottom = false),
+                list,
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item(key = "header") {
+                    Column(Modifier.padding(bottom = 12.dp)) {
+                        Text(
+                            stringResource(R.string.tab_budget),
+                            style = QashyText.title,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        val hint = if (shown.isEmpty()) R.string.no_budget else R.string.budget_hint
+                        Text(stringResource(hint), color = Qashy.colors.muted)
+                    }
                 }
-            }
-            items(rows.orEmpty(), key = { it.plan.budget.id }) { row ->
-                BudgetItem(model, row, all, look, today, Modifier.animateItem())
-            }
-            item(key = "new") {
-                PrimaryButton(
-                    stringResource(R.string.new_budget),
-                    onClick = model::add,
-                    Modifier.animateItem().padding(top = 6.dp),
-                )
+                items(shown, key = { it.plan.budget.id }) { row ->
+                    BudgetItem(model, row, all, look, today, Modifier.animateItem())
+                }
+                item(key = "new") {
+                    PrimaryButton(
+                        stringResource(R.string.new_budget),
+                        onClick = model::add,
+                        Modifier.animateItem().padding(top = 6.dp),
+                    )
+                }
             }
         }
         NoticeBar(model.notices, Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 16.dp))
@@ -220,7 +226,7 @@ private fun BudgetItem(
                 .fillMaxWidth()
                 .clip(CARD)
                 .clickable(role = Role.Button, onClickLabel = stringResource(R.string.edit)) { model.edit(row) }
-                .background(Qashy.colors.card)
+                .background(Qashy.colors.card, CARD)
                 .heightIn(min = 96.dp)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,

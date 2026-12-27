@@ -1,5 +1,7 @@
 package com.qashyapp.qashy.subs
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.animation.AnimatedVisibility
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -168,7 +170,7 @@ fun SubSheet(
                 },
                 onSelect = { draft.cycle = it },
             )
-            if (draft.cycle == Cycle.Custom) Every(draft)
+            AnimatedVisibility(draft.cycle == Cycle.Custom) { Every(draft) }
 
             Line(stringResource(R.string.next_charge)) {
                 Chip(
@@ -257,7 +259,7 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
             .heightIn(min = 40.dp)
             .clip(RoundedCornerShape(20.dp))
             .selectable(selected, role = Role.Button, onClick = onClick)
-            .background(if (selected) Qashy.colors.accent else Qashy.colors.well)
+            .background(if (selected) Qashy.colors.accent else Qashy.colors.well, RoundedCornerShape(20.dp))
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -293,7 +295,7 @@ private fun Step(sign: String, label: String, enabled: Boolean, onClick: () -> U
             .size(40.dp)
             .clip(CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .background(Qashy.colors.well)
+            .background(Qashy.colors.well, CircleShape)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
@@ -344,9 +346,16 @@ private fun Reminder(draft: SubDraft, lock: LockedReminders) {
         },
         enabled = !off,
     )
-    if (off) Warning(stringResource(R.string.remind_locked), icon = Icons.bellOff)
-    if (blocked && !off) Warning(stringResource(R.string.remind_blocked), icon = Icons.bellOff)
-    if (!on) return
+    AnimatedVisibility(off) { Warning(stringResource(R.string.remind_locked), icon = Icons.bellOff) }
+    AnimatedVisibility(blocked && !off) { Warning(stringResource(R.string.remind_blocked), icon = Icons.bellOff) }
+    AnimatedVisibility(on) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { ReminderTimes(draft, lock) }
+    }
+}
+
+/** How long before a charge to say, and whether to go on saying it. */
+@Composable
+private fun ColumnScope.ReminderTimes(draft: SubDraft, lock: LockedReminders) {
     if (lock == LockedReminders.Kept) Warning(stringResource(R.string.remind_kept_outside))
 
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -367,7 +376,7 @@ private fun Reminder(draft: SubDraft, lock: LockedReminders) {
         checked = draft.repeat,
         onChange = { draft.repeat = it },
     )
-    if (draft.repeat) {
+    AnimatedVisibility(draft.repeat) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             frequencies.forEach { days ->
                 Chip(frequencyName(days), selected = days == frequency, onClick = { draft.repeatDays = days })

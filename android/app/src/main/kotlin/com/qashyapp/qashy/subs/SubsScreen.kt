@@ -27,6 +27,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +47,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -107,48 +109,50 @@ fun SubsScreen(model: SubsViewModel, categories: CategoriesViewModel, rates: Rat
     var back by rememberSaveable { mutableIntStateOf(1) }
 
     Box(Modifier.fillMaxSize()) {
-        val list = rememberLazyListState()
-        LazyColumn(
-            Modifier.fillMaxSize().statusBarsPadding().fadedEdges(list, Qashy.colors.background, bottom = false),
-            list,
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 104.dp),
-        ) {
-            item(key = "header") { Header(yearly) { yearly = it } }
-            val shown = state ?: return@LazyColumn
-            if (shown.items.isNotEmpty() || shown.months.any { it.second != 0L }) {
-                item(key = "total") { Total(shown, yearly, model.home, today) }
-                item(key = "months") { Months(shown.months, back, model.home) { back = it } }
-            }
-            if (shown.items.isEmpty()) {
-                item(key = "empty") {
-                    Text(
-                        stringResource(R.string.subs_empty),
-                        Modifier.fillMaxWidth().padding(top = 32.dp, start = 24.dp, end = 24.dp),
-                        color = Qashy.colors.muted,
-                        textAlign = TextAlign.Center,
-                    )
+        // Nothing is drawn until it is all here, so that nothing slides into place and the list
+        // comes back where it was left.
+        state?.let { shown ->
+            val list = rememberLazyListState()
+            LazyColumn(
+                Modifier.fillMaxSize().statusBarsPadding().fadedEdges(list, Qashy.colors.background, bottom = false),
+                list,
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 104.dp),
+            ) {
+                item(key = "header") { Header(yearly) { yearly = it } }
+                if (shown.items.isNotEmpty() || shown.months.any { it.second != 0L }) {
+                    item(key = "total") { Total(shown, yearly, model.home, today) }
+                    item(key = "months") { Months(shown.months, back, model.home) { back = it } }
                 }
-            }
+                if (shown.items.isEmpty()) {
+                    item(key = "empty") {
+                        Text(
+                            stringResource(R.string.subs_empty),
+                            Modifier.fillMaxWidth().padding(top = 32.dp, start = 24.dp, end = 24.dp),
+                            color = Qashy.colors.muted,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
 
-            fun category(item: SubItem) = shown.categories.firstOrNull { it.id == item.sub.categoryId }
-            val due = shown.due(today)
-            if (due.isNotEmpty()) {
-                item(key = "due") { Heading(stringResource(R.string.due_now)) }
-                items(due, key = { "due ${it.sub.id} ${it.sub.settled}" }) {
-                    DueEntry(model, it, category(it), Modifier.animateItem())
+                fun category(item: SubItem) = shown.categories.firstOrNull { it.id == item.sub.categoryId }
+                val due = shown.due(today)
+                if (due.isNotEmpty()) {
+                    item(key = "due") { Heading(stringResource(R.string.due_now)) }
+                    items(due, key = { "due ${it.sub.id} ${it.sub.settled}" }) {
+                        DueEntry(model, it, category(it), Modifier.animateItem())
+                    }
                 }
-            }
-            val byId = shown.items.associateBy { it.sub.id }
-            shown.items.map { it.sub }.timeline(today).forEach { (group, subscriptions) ->
-                if (group == Group.Due) return@forEach
-                item(key = group.name) { Heading(groupName(group, today)) }
-                items(subscriptions, key = { it.id }) {
-                    val item = byId.getValue(it.id)
-                    SubRow(model, item, category(item), today, Modifier.animateItem())
+                val byId = shown.items.associateBy { it.sub.id }
+                shown.items.map { it.sub }.timeline(today).forEach { (group, subscriptions) ->
+                    if (group == Group.Due) return@forEach
+                    item(key = group.name) { Heading(groupName(group, today)) }
+                    items(subscriptions, key = { it.id }) {
+                        val item = byId.getValue(it.id)
+                        SubRow(model, item, category(item), today, Modifier.animateItem())
+                    }
                 }
             }
         }
-
         NoticeBar(
             model.notices,
             Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 100.dp, bottom = 24.dp),
@@ -212,7 +216,7 @@ private fun Header(yearly: Boolean, onChoose: (Boolean) -> Unit) {
                         .height(34.dp)
                         .clip(RoundedCornerShape(15.dp))
                         .selectable(on, role = Role.RadioButton) { onChoose(year) }
-                        .background(if (on) Qashy.colors.accent else Color.Transparent)
+                        .background(if (on) Qashy.colors.accent else Color.Transparent, RoundedCornerShape(15.dp))
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -301,7 +305,14 @@ private fun Months(months: List<Pair<YearMonth, Long>>, back: Int, home: String,
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(formatRounded(total, home), color = ink, style = QashyText.number, fontSize = 11.sp, maxLines = 1)
+                    // Smaller rather than cut off when the phone's text is large.
+                    Text(
+                        formatRounded(total, home),
+                        color = ink,
+                        style = QashyText.number,
+                        maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = 11.sp),
+                    )
                     val shape = RoundedCornerShape(8.dp)
                     Box(Modifier.fillMaxWidth().height(52.dp), contentAlignment = Alignment.BottomCenter) {
                         Box(
@@ -375,10 +386,12 @@ private fun Timeline(day: LocalDate, filled: Boolean, modifier: Modifier, conten
     val line = Qashy.colors.line
     val accent = Qashy.colors.accent
     val hollow = Qashy.colors.background
+    // Wider for large text, so that a date never stacks up letter by letter.
+    val date = 38.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.4f)
     Row(
         modifier.fillMaxWidth().drawBehind {
-            // Between the dates and the cards: 38 of date, 8 of gap, then half of the line's 12.
-            val from = 52.dp.toPx()
+            // Between the dates and the cards: the date, 8 of gap, then half of the line's 12.
+            val from = (date + 14.dp).toPx()
             val x = if (layoutDirection == LayoutDirection.Rtl) size.width - from else from
             drawLine(line, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
             val dot = Offset(x, 29.dp.toPx())
@@ -386,14 +399,18 @@ private fun Timeline(day: LocalDate, filled: Boolean, modifier: Modifier, conten
             drawCircle(accent, 4.dp.toPx(), dot, style = Stroke(2.dp.toPx()))
         },
     ) {
-        Column(Modifier.width(38.dp).padding(top = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("${day.dayOfMonth}", style = QashyText.number, fontSize = 20.sp, lineHeight = 22.sp)
-            Text(day.format(monthShort), color = Qashy.colors.muted, fontSize = 11.sp)
+        Column(Modifier.width(date).padding(top = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("${day.dayOfMonth}", style = QashyText.number, fontSize = 20.sp, lineHeight = 22.sp, softWrap = false)
+            Text(day.format(monthShort), color = Qashy.colors.muted, fontSize = 11.sp, softWrap = false)
         }
         Spacer(Modifier.width(28.dp))
         Box(Modifier.weight(1f).padding(bottom = 8.dp)) { content() }
     }
 }
+
+/** Text so large that a name and an amount no longer fit side by side. */
+@Composable
+private fun largeText(): Boolean = LocalDensity.current.fontScale > 1.3f
 
 /** A charge that has come due, waiting for Mark paid or Skip. */
 @Composable
@@ -417,8 +434,16 @@ private fun DueEntry(model: SubsViewModel, item: SubItem, category: Category?, m
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     LogoTile(sub.logo ?: category?.logo, title, 42.dp, radius = 15.dp)
-                    Text(title, Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(item.amount(model.home), style = QashyText.number, fontSize = 19.sp, maxLines = 1)
+                    val amount = @Composable { Text(item.amount(model.home), style = QashyText.number, fontSize = 19.sp, maxLines = 1) }
+                    if (largeText()) {
+                        Column(Modifier.weight(1f)) {
+                            Text(title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            amount()
+                        }
+                    } else {
+                        Text(title, Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        amount()
+                    }
                 }
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PaidButton(42.dp, Modifier.weight(1f)) { leave(1) { model.pay(sub, title) } }
@@ -459,7 +484,7 @@ private fun SubRow(model: SubsViewModel, item: SubItem, category: Category?, tod
                     .fillMaxWidth()
                     .clip(CARD)
                     .clickable(role = Role.Button, onClickLabel = stringResource(R.string.edit)) { model.edit(sub) }
-                    .background(Qashy.colors.card)
+                    .background(Qashy.colors.card, CARD)
                     .heightIn(min = 68.dp)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -467,14 +492,17 @@ private fun SubRow(model: SubsViewModel, item: SubItem, category: Category?, tod
             ) {
                 val dim = Modifier.alpha(if (sub.paused) 0.45f else 1f)
                 LogoTile(sub.logo ?: category?.logo, title, 42.dp, dim, radius = 15.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(detail, color = Qashy.colors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Column(horizontalAlignment = Alignment.End) {
+                val amount = @Composable {
                     Text(item.amount(model.home), style = QashyText.number, fontSize = 18.sp, maxLines = 1)
                     if (original != null) Text(original, color = Qashy.colors.muted, fontSize = 12.sp, maxLines = 1)
                 }
+                Column(Modifier.weight(1f)) {
+                    Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(detail, color = Qashy.colors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // Under the name when the text is large, which otherwise has no room left.
+                    if (largeText()) amount()
+                }
+                if (!largeText()) Column(horizontalAlignment = Alignment.End) { amount() }
                 if (!sub.paused) {
                     // Paying ahead of time.
                     val pay = stringResource(R.string.mark_paid_named, title)
@@ -490,7 +518,7 @@ private fun SubRow(model: SubsViewModel, item: SubItem, category: Category?, tod
                             .border(1.5.dp, Qashy.colors.line, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.check, contentDescription = pay, Modifier.size(18.dp), tint = Qashy.colors.accent)
+                        Icon(Icons.check, contentDescription = pay, Modifier.size(18.dp), tint = Qashy.colors.accentInk)
                     }
                 }
             }

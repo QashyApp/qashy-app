@@ -1,5 +1,7 @@
 package com.qashyapp.qashy
 
+import com.qashyapp.qashy.ui.centered
+import androidx.compose.foundation.layout.Box
 import android.graphics.Color
 import android.os.Build
 import android.view.WindowManager
@@ -94,36 +96,40 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                                 app.erase()
                             },
                         )
-                        Screen.Recover -> RecoverScreen(
-                            locker = container.locker,
-                            lostSettings = container.settings.wasSetUp,
-                            screenLock = biometrics.hasScreenLock,
-                            onContinue = { currency ->
-                                app.recover(
-                                    currency,
-                                    biometricLock = !passwordOn && biometrics.hasScreenLock,
-                                    recovered = container::recovered,
-                                )
-                            },
-                        )
-                        Screen.Setup -> SetupScreen(
-                            viewModel {
-                                SetupViewModel(
-                                    container.settings,
-                                    container.locker,
-                                    container.backups,
-                                    container.documents,
-                                    pairUp = if (Build.VERSION.SDK_INT >= SYNC_ANDROID) {
-                                        { container.sync.pairing(fresh = true) { emptyMap() } }
-                                    } else {
-                                        null
-                                    },
-                                ) {
-                                    container.addFirstExpense = true
-                                }
-                            },
-                            biometrics,
-                        )
+                        Screen.Recover -> Box(Modifier.centered()) {
+                            RecoverScreen(
+                                locker = container.locker,
+                                lostSettings = container.settings.wasSetUp,
+                                screenLock = biometrics.hasScreenLock,
+                                onContinue = { currency ->
+                                    app.recover(
+                                        currency,
+                                        biometricLock = !passwordOn && biometrics.hasScreenLock,
+                                        recovered = container::recovered,
+                                    )
+                                },
+                            )
+                        }
+                        Screen.Setup -> Box(Modifier.centered()) {
+                            SetupScreen(
+                                viewModel {
+                                    SetupViewModel(
+                                        container.settings,
+                                        container.locker,
+                                        container.backups,
+                                        container.documents,
+                                        pairUp = if (Build.VERSION.SDK_INT >= SYNC_ANDROID) {
+                                            { container.sync.pairing(fresh = true) { emptyMap() } }
+                                        } else {
+                                            null
+                                        },
+                                    ) {
+                                        container.addFirstExpense = true
+                                    }
+                                },
+                                biometrics,
+                            )
+                        }
                         Screen.Main -> kept.SaveableStateProvider(Screen.Main) {
                             MainShell(
                                 settings,

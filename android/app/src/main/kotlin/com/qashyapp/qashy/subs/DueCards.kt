@@ -126,12 +126,13 @@ internal fun TextAction(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(height / 2)
     Box(
         modifier
             .heightIn(min = height)
-            .clip(RoundedCornerShape(height / 2))
+            .clip(shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .background(fill)
+            .background(fill, shape)
             .padding(horizontal = padding),
         contentAlignment = Alignment.Center,
     ) {

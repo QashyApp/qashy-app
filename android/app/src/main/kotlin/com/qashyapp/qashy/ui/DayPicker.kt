@@ -5,8 +5,6 @@ import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -42,17 +40,23 @@ fun DayPicker(
             }
         },
     )
+    val colors = DatePickerDefaults.colors(
+        containerColor = Qashy.colors.sheet,
+        todayContentColor = Qashy.colors.accentInk,
+        todayDateBorderColor = Qashy.colors.accentInk,
+        currentYearContentColor = Qashy.colors.accentInk,
+    )
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = {
+            DialogButton(stringResource(R.string.ok), {
                 state.selectedDateMillis?.let { onPick(LocalDate.ofEpochDay(Math.floorDiv(it, MILLIS_PER_DAY))) }
                     ?: onDismiss()
-            }) { Text(stringResource(R.string.ok)) }
+            })
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-        colors = DatePickerDefaults.colors(containerColor = Qashy.colors.sheet),
+        dismissButton = { DialogButton(stringResource(R.string.cancel), onDismiss) },
+        colors = colors,
     ) {
-        DatePicker(state, colors = DatePickerDefaults.colors(containerColor = Qashy.colors.sheet))
+        DatePicker(state, colors = colors)
     }
 }

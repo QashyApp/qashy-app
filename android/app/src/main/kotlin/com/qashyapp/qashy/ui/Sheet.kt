@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -54,6 +55,8 @@ fun Sheet(
             Modifier
                 .fillMaxWidth()
                 .imePadding()
+                // What comes and goes grows the sheet rather than jumping it.
+                .animateContentSize()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
