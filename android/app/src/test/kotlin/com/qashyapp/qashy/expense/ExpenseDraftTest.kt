@@ -62,6 +62,21 @@ class ExpenseDraftTest {
     }
 
     @Test
+    fun anotherDayKeepsAFigureTypedByHand() {
+        val draft = draft()
+        draft.chooseCurrency("USD")
+        draft.type("10")
+        draft.corrected = BigDecimal("34.50")
+        draft.chooseDay(today.minusDays(3))
+        assertEquals(Conversion(3_450, null, pending = false, Source.Typed), draft.conversion(rate))
+
+        // So does one that was saved before.
+        val saved = draft(dollars.copy(rate = null))
+        saved.chooseDay(today.minusDays(3))
+        assertEquals(Conversion(3_300, null, pending = false, Source.Typed), saved.conversion(rate))
+    }
+
+    @Test
     fun editingSomethingElseKeepsTheFigureItWasSavedWith() {
         val draft = draft(dollars)
         draft.category = "other"

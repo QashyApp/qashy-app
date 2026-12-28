@@ -322,6 +322,13 @@ class BackupTest {
     }
 
     @Test
+    fun `the spreadsheet leaves an amount empty until there is a rate`() {
+        val waiting = plain.copy(amountMinor = 0, currency = "USD", originalMinor = 340, ratePending = true)
+        val row = spreadsheet(listOf(waiting), backup.categories, "ILS").decodeToString().trim().lines()[1]
+        assertEquals("2026-12-25,,Groceries,,ILS,3.40,USD,", row)
+    }
+
+    @Test
     fun `a name can't become a spreadsheet formula`() {
         val named = listOf("=1+1", "+972", "-5", "@all").mapIndexed { at, name -> plain.copy(id = "$at", name = name) }
         val names = spreadsheet(named, backup.categories, "ILS").decodeToString()

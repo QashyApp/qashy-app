@@ -97,6 +97,7 @@ fun SubSheet(
     lock: LockedReminders,
     onNewCategory: () -> Unit,
     onSave: () -> Unit,
+    onPause: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -197,7 +198,18 @@ fun SubSheet(
             Reminder(draft, lock)
 
             if (!short) chips()
-            if (draft.editing != null) DeleteButton { close(onDelete) }
+            draft.editing?.let { saved ->
+                // Here too, as a charge that is due has no swipe to pause it by.
+                SheetButton(
+                    stringResource(if (saved.paused) R.string.resume else R.string.pause),
+                    onClick = {
+                        confirm()
+                        close(onPause)
+                    },
+                    Modifier.fillMaxWidth(),
+                )
+                DeleteButton { close(onDelete) }
+            }
         }
     }
 

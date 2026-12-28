@@ -260,12 +260,21 @@ class SubsViewModel(
         }
     }
 
-    fun togglePause(sub: Subscription, title: String) {
+    /** From its own sheet: what was changed there is kept too, if it adds up. */
+    fun togglePause(draft: SubDraft, title: String) {
+        val saved = draft.editing ?: return
+        if (this.draft !== draft) return
+        this.draft = null
+        val edited = draft.build() ?: saved
+        togglePause(saved, title, edited, draft.picture?.takeIf { it.id == edited.logo })
+    }
+
+    fun togglePause(sub: Subscription, title: String, edited: Subscription = sub, picture: PickedImage? = null) {
         change(sub) {
-            val flipped = sub.copy(paused = !sub.paused, updatedAt = System.currentTimeMillis())
+            val flipped = edited.copy(paused = !sub.paused, updatedAt = System.currentTimeMillis())
             // What went unpaid up to today is not asked for on resume. Undo brings it all back.
             val next = if (flipped.paused) flipped else flipped.from(LocalDate.now())
-            ledger.saveSubscription(next)
+            ledger.saveSubscription(next, picture)
             notices.show(
                 Notice(if (next.paused) R.string.paused_notice else R.string.resumed_notice, title, about = setOf(sub.id), undo = {
                     ledger.saveSubscription(sub)

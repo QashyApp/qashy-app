@@ -193,6 +193,10 @@ fun SubEditor(
             },
             onNewCategory = { making = true },
             onSave = { model.save(draft) },
+            onPause = {
+                val named = draft.name.text.trim().toString()
+                model.togglePause(draft, named.ifEmpty { all.firstOrNull { it.id == draft.category }?.name.orEmpty() })
+            },
             onDelete = {
                 draft.editing?.let { sub ->
                     model.close()

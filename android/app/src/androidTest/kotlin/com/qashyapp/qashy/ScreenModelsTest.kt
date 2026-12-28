@@ -20,6 +20,7 @@ import com.qashyapp.qashy.rates.fillPending
 import com.qashyapp.qashy.subs.ReminderCopy
 import com.qashyapp.qashy.subs.Reminders
 import com.qashyapp.qashy.subs.SubsViewModel
+import com.qashyapp.qashy.subs.due
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -201,6 +202,25 @@ class ScreenModelsTest {
 
         // Three weeks back to the day: the one due today stays.
         assertEquals(today, resumed.due)
+    }
+
+    @Test
+    fun pausingFromTheSheetKeepsWhatWasChanged() = runBlocking {
+        val due = sub(categories().getValue("Food"))
+        ledger.saveSubscription(due)
+        val model = subs(Rates({ locker.database().rates() }))
+
+        onMain {
+            model.edit(due)
+            model.draft!!.run {
+                press('0')
+                model.togglePause(this, "Music")
+            }
+        }
+        val paused = withTimeout(20_000) { ledger.subscriptions.first { it.single().paused }.single() }
+
+        assertNull(model.draft)
+        assertEquals(10_000L, paused.priceMinor)
     }
 
     @Test

@@ -21,7 +21,8 @@ fun spreadsheet(expenses: List<Expense>, categories: List<Category>, currency: S
             LocalDate.ofEpochDay(it.day).toString(),
             cell(it.name),
             cell(names[it.categoryId].orEmpty()),
-            fromMinor(it.amountMinor, currency).toPlainString(),
+            // Empty while it waits for a first rate: a 0 would be added up as if it were the figure.
+            if (it.ratePending && it.rate == null) "" else fromMinor(it.amountMinor, currency).toPlainString(),
             currency,
             fromMinor(it.originalMinor, it.currency).toPlainString(),
             it.currency,

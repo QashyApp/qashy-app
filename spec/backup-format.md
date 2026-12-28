@@ -127,4 +127,4 @@ Settings about the lock, and those that only mean something on one device, are n
 
 ## The spreadsheet
 
-The other export is the expenses alone, as CSV, oldest first: `Date`, `Name`, `Category`, `Amount`, `Currency`, `Original amount`, `Original currency`, `Rate`. It is UTF-8 with a byte order mark and CRLF line ends. A name that a spreadsheet could read as a formula gets a leading `'`. It can't be restored.
+The other export is the expenses alone, as CSV, oldest first: `Date`, `Name`, `Category`, `Amount`, `Currency`, `Original amount`, `Original currency`, `Rate`. It is UTF-8 with a byte order mark and CRLF line ends. `Amount` is empty while an expense still waits for its first exchange rate. A name that a spreadsheet could read as a formula gets a leading `'`. It can't be restored.

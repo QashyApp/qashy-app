@@ -99,7 +99,8 @@ class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
     fun chooseDay(value: LocalDate) {
         if (value == day) return
         day = value
-        forgetRate()
+        // The rate is the day's own. What the bank took, typed in by hand, stays as typed.
+        found = null
     }
 
     /** Starts this new one as [expense] over again: all of it but the date, which stays today. */
@@ -122,10 +123,11 @@ class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
         corrected = null
     }
 
-    /** Nothing that decides the home figure has been touched since it was saved. */
+    /** Nothing that decides the home figure has been touched since it was saved. One typed by hand has no day. */
     private val untouched: Expense?
         get() = editing?.takeIf {
-            it.currency == currency && it.day == day.toEpochDay() && it.originalMinor == originalMinor
+            val typed = it.rate == null && !it.ratePending
+            it.currency == currency && it.originalMinor == originalMinor && (typed || it.day == day.toEpochDay())
         }
 
     fun conversion(rate: Found? = found): Conversion {
