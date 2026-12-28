@@ -27,6 +27,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -77,6 +79,10 @@ class SyncJob : JobService() {
 class SyncService : Service() {
     private val scope = MainScope()
     private var started = false
+    private val container by lazy { (application as QashyApp).container }
+
+    /** A password that keeps the records shut keeps them from syncing. */
+    private val locked get() = container.locker.passwordOn.value && container.locker.opened.value == null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -88,13 +94,16 @@ class SyncService : Service() {
         }
         if (!started) {
             started = true
-            val container = (application as QashyApp).container
             scope.launch {
                 // Android may have restarted it after the switch was turned off.
                 if (!container.settings.settings.first().instantSync) {
                     stopSelf()
                 } else {
                     container.openForSync()
+                    launch {
+                        combine(container.locker.opened, container.locker.passwordOn) { _, _ -> locked }.distinctUntilChanged()
+                            .collect { getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification()) }
+                    }
                     container.sync.keepRunning()
                 }
             }
@@ -118,8 +127,8 @@ class SyncService : Service() {
         )
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_sync)
-            .setContentTitle(getString(R.string.sync_ready))
-            .setContentText(getString(R.string.sync_ready_note))
+            .setContentTitle(getString(if (locked) R.string.sync_unlock else R.string.sync_ready))
+            .setContentText(if (locked) null else getString(R.string.sync_ready_note))
             .setContentIntent(open)
             .setOngoing(true)
             .build()

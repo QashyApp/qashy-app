@@ -241,8 +241,8 @@ Settings, under Your data.
 - Restoring a backup in a group reaches every device, so what was added since the backup is deleted on all of them, also on one that was away and syncs later. It says so clearly first. What is added after the restore stays.
 - A phone filled from a backup of a whole other phone has that phone's records and not its key. It leaves the group and asks to be paired again.
 - Settings that change the numbers are shared: the home currency and "Preserve budget limit history". The look, the budget on Home and the lock stay on each device.
-- While Qashy is open, a change goes out a moment after it is made. Closed, it checks about every 30 minutes, which is on once paired. "Instant sync", off to start with, stays ready under a permanent notification.
-- A device with Password lock syncs only while unlocked. A device on Standard holds the same records with less protection.
+- While Qashy is open, a change goes out a moment after it is made. Closed, it checks about every 30 minutes, which is on once paired and catches up when another device is open or has Instant sync on. "Instant sync", off to start with, stays ready under a permanent notification.
+- A device with Password lock syncs only while unlocked, and the notification says so while it is locked. A device on Standard holds the same records with less protection.
 - Not hidden: someone on the same Wi-Fi can tell a phone in a group is there, and know it again by its public key. They get no records and can't pose as it.
 
 ## Categories
