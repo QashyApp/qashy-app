@@ -99,21 +99,13 @@ private val CARD: Shape
 
 /** What subscriptions come to, then each charge down a line of dates, soonest first. */
 @Composable
-fun SubsScreen(
-    model: SubsViewModel,
-    categories: CategoriesViewModel,
-    rates: Rates,
-    lockedReminders: Boolean,
-    swipes: Swipes,
-) {
+fun SubsScreen(model: SubsViewModel, swipes: Swipes) {
     LifecycleResumeEffect(Unit) {
         model.resume()
         onPauseOrDispose {}
     }
     val today = model.today
     val state by remember(today) { model.state(today) }.collectAsStateWithLifecycle(null)
-    val all by categories.categories.collectAsStateWithLifecycle(emptyList())
-    val passwordOn by model.passwordOn.collectAsStateWithLifecycle()
     var yearly by rememberSaveable { mutableStateOf(false) }
     // How many months back is compared with this one.
     var back by rememberSaveable { mutableIntStateOf(1) }
@@ -163,51 +155,63 @@ fun SubsScreen(
                 }
             }
         }
-    }
+    }}
 
-    model.draft?.let { draft ->
-        var making by rememberSaveable { mutableStateOf(false) }
-        // A sheet that comes back after a failed save is a new one, ready to be tapped.
-        key(draft.failures) {
-            SubSheet(
-                draft,
-                all,
-                model.today,
-                rates,
-                model.home,
-                when {
-                    !passwordOn -> LockedReminders.Open
-                    lockedReminders -> LockedReminders.Kept
-                    else -> LockedReminders.Off
-                },
-                onNewCategory = { making = true },
-                onSave = { model.save(draft) },
-                onDelete = {
-                    draft.editing?.let { sub ->
-                        model.close()
-                        model.delete(sub, sub.name.ifEmpty { all.firstOrNull { it.id == sub.categoryId }?.name.orEmpty() })
-                    }
-                },
-                onDismiss = model::close,
-            )
-        }
-        if (making) {
-            CategorySheet(
-                category = null,
-                others = all,
-                expenses = 0,
-                onSave = { name, logo, picture ->
-                    val before = draft.category
-                    draft.category = categories.save(null, name, logo, picture) {
-                        draft.category = before
-                        draft.failures++
-                    }
-                    making = false
-                },
-                onDelete = {},
-                onDismiss = { making = false },
-            )
-        }
+/**
+ * The subscription sheet, while there is a subscription being added or changed. [all] is the
+ * categories, read before it opens.
+ */
+@Composable
+fun SubEditor(
+    model: SubsViewModel,
+    categories: CategoriesViewModel,
+    all: List<Category>,
+    rates: Rates,
+    lockedReminders: Boolean,
+) {
+    val draft = model.draft ?: return
+    val passwordOn by model.passwordOn.collectAsStateWithLifecycle()
+    var making by rememberSaveable { mutableStateOf(false) }
+    // A sheet that comes back after a failed save is a new one, ready to be tapped.
+    key(draft.failures) {
+        SubSheet(
+            draft,
+            all,
+            model.today,
+            rates,
+            model.home,
+            when {
+                !passwordOn -> LockedReminders.Open
+                lockedReminders -> LockedReminders.Kept
+                else -> LockedReminders.Off
+            },
+            onNewCategory = { making = true },
+            onSave = { model.save(draft) },
+            onDelete = {
+                draft.editing?.let { sub ->
+                    model.close()
+                    model.delete(sub, sub.name.ifEmpty { all.firstOrNull { it.id == sub.categoryId }?.name.orEmpty() })
+                }
+            },
+            onDismiss = model::close,
+        )
+    }
+    if (making) {
+        CategorySheet(
+            category = null,
+            others = all,
+            expenses = 0,
+            onSave = { name, logo, picture ->
+                val before = draft.category
+                draft.category = categories.save(null, name, logo, picture) {
+                    draft.category = before
+                    draft.failures++
+                }
+                making = false
+            },
+            onDelete = {},
+            onDismiss = { making = false },
+        )
     }
 }
 

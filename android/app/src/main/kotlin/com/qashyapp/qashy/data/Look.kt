@@ -18,6 +18,41 @@ enum class Swipe { Delete, Edit, Duplicate, Own, Off }
 /** What a swipe each way does on one list's rows. */
 data class Swipes(val left: Swipe, val right: Swipe)
 
+/** A part of Home that can be moved or put away. Declared in the order Home starts with. */
+enum class HomeBlock { Budget, Due, Upcoming, Categories, Budgets, Expenses }
+
+/** The order Home's blocks come in, and which of them are put away. */
+data class HomeLayout(
+    val order: List<HomeBlock> = HomeBlock.entries,
+    val hidden: Set<HomeBlock> = setOf(HomeBlock.Upcoming, HomeBlock.Categories, HomeBlock.Budgets),
+) {
+    val shown: List<HomeBlock> get() = order.filterNot { it in hidden }
+
+    /** The blocks that are up put in the order of [now]. Those put away keep their places. */
+    fun ordered(now: List<HomeBlock>): HomeLayout {
+        val next = now.iterator()
+        return copy(order = order.map { if (it in hidden) it else next.next() })
+    }
+
+    companion object {
+        /**
+         * [order] and [hidden] as read back, over [mine] where one says nothing. A block that [order]
+         * doesn't know, such as one a newer Qashy brings, is up or away as [mine] has it.
+         */
+        fun read(order: List<HomeBlock>?, hidden: Set<HomeBlock>?, mine: HomeLayout = HomeLayout()): HomeLayout {
+            val unsaid = if (order == null) emptySet() else mine.hidden - order.toSet()
+            return HomeLayout(order?.let(::complete) ?: mine.order, hidden?.let { it + unsaid } ?: mine.hidden)
+        }
+
+        /** Each block of [kept] once, and any it lacks in its usual place. */
+        private fun complete(kept: List<HomeBlock>): List<HomeBlock> {
+            val order = kept.distinct().toMutableList()
+            HomeBlock.entries.forEach { if (it !in order) order.add(minOf(it.ordinal, order.size), it) }
+            return order
+        }
+    }
+}
+
 /**
  * How the app is shaped and handled, as chosen under Appearance. It stays on this phone and goes into its
  * backups. Left alone, the app looks as it did before there was a choice.
@@ -32,6 +67,7 @@ data class Look(
     val expenses: Swipes = Swipes(Swipe.Delete, Swipe.Edit),
     val budgets: Swipes = Swipes(Swipe.Delete, Swipe.Own),
     val subs: Swipes = Swipes(Swipe.Delete, Swipe.Own),
+    val home: HomeLayout = HomeLayout(),
 ) {
     /** Where the + goes: beside needs the pill, so under a dock it waits in the corner. */
     val plusAt: PlusPlace

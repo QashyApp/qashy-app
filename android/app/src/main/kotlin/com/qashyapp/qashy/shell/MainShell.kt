@@ -60,12 +60,14 @@ import com.qashyapp.qashy.data.BarStyle
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.ThemeMode
+import com.qashyapp.qashy.home.AllExpensesScreen
 import com.qashyapp.qashy.home.ExpenseEditor
 import com.qashyapp.qashy.home.HomeScreen
 import com.qashyapp.qashy.home.HomeViewModel
 import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.settings.SecurityViewModel
 import com.qashyapp.qashy.settings.SettingsScreen
+import com.qashyapp.qashy.subs.SubEditor
 import com.qashyapp.qashy.subs.SubsScreen
 import com.qashyapp.qashy.subs.SubsViewModel
 import com.qashyapp.qashy.sync.SYNC_ANDROID
@@ -74,6 +76,7 @@ import com.qashyapp.qashy.ui.Floating
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.LocalFloating
 import com.qashyapp.qashy.ui.NoticeBar
+import java.time.YearMonth
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -97,6 +100,10 @@ private sealed interface Route : NavKey {
 
     @Serializable
     data object Appearance : Route
+
+    /** A month's expenses, as 2026-12. */
+    @Serializable
+    data class Expenses(val month: String) : Route
 }
 
 /** The four tabs. Back from any of them returns to Home. */
@@ -164,6 +171,7 @@ fun MainShell(
 
     fun select(tab: Tab) {
         // Read the stack here, not a value from composition: the bar may keep an earlier copy of this function.
+        if (tab != Tab.Home) home.arranging = false
         if (Route.Of(tab) == backStack.last()) return
         while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
         if (tab != Tab.Home) backStack.add(Route.Of(tab))
@@ -182,6 +190,7 @@ fun MainShell(
             AppRequest.Subs -> select(Tab.Subs)
             AppRequest.NewExpense -> {
                 select(Tab.Home)
+                home.arranging = false
                 // What is already being typed stays.
                 if (home.draft == null) home.add()
             }
@@ -202,8 +211,8 @@ fun MainShell(
     val top = backStack.lastOrNull()
     // The last tab stays lit while the bar slides away from a screen above it.
     val tab = backStack.filterIsInstance<Route.Of>().last().tab
-    // The bar is up on a tab, and under Appearance, where its choices show on it.
-    val up = top is Route.Of || top == Route.Appearance
+    // The bar is up on a tab, on a month's expenses, and under Appearance, where its choices show on it.
+    val up = top is Route.Of || top is Route.Expenses || top == Route.Appearance
     val shown = animateFloatAsState(if (up) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "bar")
     val floating = animateFloatAsState(if (pill) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "float")
     val height = animateDpAsState(fit.height, spring(stiffness = Spring.StiffnessMediumLow), label = "height")
@@ -212,6 +221,8 @@ fun MainShell(
     val corner = look.plusAt == PlusPlace.Corner
     val add = when {
         corner && tab != Tab.Home && tab != Tab.Subs -> null
+        // While Home's blocks are moved about, the corner + steps off them.
+        corner && tab == Tab.Home && home.arranging -> null
         tab == Tab.Budget -> Add(R.string.new_budget, budgets::add)
         tab == Tab.Subs -> Add(R.string.add_sub, subs::add)
         else -> Add(R.string.add_expense, home::add)
@@ -234,11 +245,21 @@ fun MainShell(
                 entryProvider = entryProvider {
                     entry<Route.Of> { route ->
                         when (route.tab) {
-                            Tab.Home -> HomeScreen(home, categories, budgets, subs, settings.budgetLook, settings.look.expenses) {
+                            Tab.Home -> HomeScreen(
+                                home,
+                                categories,
+                                budgets,
+                                subs,
+                                settings.budgetLook,
+                                settings.look.expenses,
+                                settings.look.home,
+                                onLayout = { layout -> onLook { it.copy(home = layout) } },
+                                onSeeAll = { month -> open(Route.Expenses(month.toString())) },
+                            ) {
                                 container.addFirstExpense.also { container.addFirstExpense = false }
                             }
                             Tab.Budget -> BudgetScreen(budgets, categories, settings.budgetLook, settings.look.budgets)
-                            Tab.Subs -> SubsScreen(subs, categories, container.rates, settings.lockedReminders, settings.look.subs)
+                            Tab.Subs -> SubsScreen(subs, settings.look.subs)
                             Tab.Settings -> SettingsScreen(
                                 settings,
                                 security,
@@ -255,7 +276,20 @@ fun MainShell(
                     }
                     entry<Route.Categories> { CategoriesScreen(categories) { backStack.remove(Route.Categories) } }
                     entry<Route.Appearance> {
-                        AppearanceScreen(settings, onTheme, onAccent, budgets::setLook, onLook) { backStack.remove(Route.Appearance) }
+                        AppearanceScreen(
+                            settings,
+                            onTheme,
+                            onAccent,
+                            budgets::setLook,
+                            onLook,
+                            onArrange = {
+                                select(Tab.Home)
+                                home.arranging = true
+                            },
+                        ) { backStack.remove(Route.Appearance) }
+                    }
+                    entry<Route.Expenses> { route ->
+                        AllExpensesScreen(home, YearMonth.parse(route.month), settings.look.expenses) { backStack.remove(route) }
                     }
                 },
             )
@@ -282,7 +316,11 @@ fun MainShell(
         if (there) Floats(look, tab, fit, height.value, floating.value, inset, add, { shown.value }, ::select)
     }
 
-    // An expense half typed waits on its own tab while another is opened from outside.
+    // What is half typed waits on its own tab while another is opened from outside.
     val draftedOn = remember(home.draft) { tab }
     if (home.draft == null || draftedOn == tab) ExpenseEditor(home, categories, container.rates)
+    // Read ahead of the subscription sheet, so that it opens with its category in sight.
+    val all by categories.categories.collectAsStateWithLifecycle(emptyList())
+    val subOn = remember(subs.draft) { tab }
+    if (subs.draft == null || subOn == tab) SubEditor(subs, categories, all, container.rates, settings.lockedReminders)
 }

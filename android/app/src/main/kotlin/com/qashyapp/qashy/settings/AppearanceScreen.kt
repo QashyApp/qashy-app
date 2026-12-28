@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -38,6 +40,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -82,6 +85,7 @@ fun AppearanceScreen(
     onAccent: (Accent) -> Unit,
     onBudgetLook: (BudgetLook) -> Unit,
     onLook: ((Look) -> Look) -> Unit,
+    onArrange: () -> Unit,
     onDone: () -> Unit,
 ) {
     val scroll = rememberScrollState()
@@ -177,6 +181,28 @@ fun AppearanceScreen(
             }
         }
         SwipeChoices(settings.look, onLook)
+        ArrangeRow(settings.look.home.shown.size, onArrange)
+    }
+}
+
+/** The way to Home's blocks, saying how many are up. */
+@Composable
+private fun ArrangeRow(shown: Int, onClick: () -> Unit) {
+    val shape = rounded(28.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .background(Qashy.colors.card, shape)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = Qashy.room.inside, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(stringResource(R.string.arrange_home), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+        Text(pluralStringResource(R.plurals.blocks_shown, shown, shown), color = Qashy.colors.muted, fontSize = 13.sp)
+        Icon(Icons.forward, contentDescription = null, Modifier.size(18.dp), tint = Qashy.colors.muted)
     }
 }
 
