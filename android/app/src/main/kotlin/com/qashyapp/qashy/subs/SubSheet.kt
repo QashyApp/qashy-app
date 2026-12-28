@@ -21,9 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.qashyapp.qashy.ui.BottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,7 +69,7 @@ import com.qashyapp.qashy.ui.SheetTitle
 import com.qashyapp.qashy.ui.SwitchRow
 import com.qashyapp.qashy.ui.Warning
 import com.qashyapp.qashy.ui.rememberConfirm
-import com.qashyapp.qashy.ui.rememberSheetCloser
+import com.qashyapp.qashy.ui.WindowSheet
 import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
 
@@ -106,11 +104,9 @@ fun SubSheet(
     var dating by rememberSaveable { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf(false) }
     val category = categories.firstOrNull { it.id == draft.category }
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val close = rememberSheetCloser(sheet)
     val confirm = rememberConfirm()
 
-    BottomSheet(onDismiss, sheet) {
+    WindowSheet(onDismiss) { close ->
         AmountSheetBody(
             button = {
                 val need = when {

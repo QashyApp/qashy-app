@@ -19,9 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.qashyapp.qashy.ui.BottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +48,7 @@ import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetField
 import com.qashyapp.qashy.ui.SwitchRow
 import com.qashyapp.qashy.ui.rememberConfirm
-import com.qashyapp.qashy.ui.rememberSheetCloser
+import com.qashyapp.qashy.ui.WindowSheet
 import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
 
@@ -70,11 +68,9 @@ fun BudgetSheet(
     onDismiss: () -> Unit,
 ) {
     var picking by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val close = rememberSheetCloser(sheet)
     val confirm = rememberConfirm()
 
-    BottomSheet(onDismiss, sheet) {
+    WindowSheet(onDismiss) { close ->
         AmountSheetBody(
             button = {
                 val need = when {

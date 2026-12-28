@@ -134,9 +134,13 @@ internal val LocalSheets = staticCompositionLocalOf { mutableIntStateOf(0) }
  * blurs, so it comes out the same on every phone.
  */
 @Composable
-internal fun Modifier.behindSheets(under: Int): Modifier {
+internal fun Modifier.behindSheets(under: Int): Modifier = blurredWhen(LocalSheets.current.intValue > under)
+
+/** Blurs this under glass while something is up over it. */
+@Composable
+internal fun Modifier.blurredWhen(covered: Boolean): Modifier {
     if (Qashy.glass == null) return this
-    val blurred = rememberBlurOn() && LocalSheets.current.intValue > under
+    val blurred = rememberBlurOn() && covered
     val here by animateFloatAsState(if (blurred) 1f else 0f, tween(260), label = "behind")
     return graphicsLayer {
         val radius = 20.dp.toPx() * here
@@ -147,7 +151,7 @@ internal fun Modifier.behindSheets(under: Int): Modifier {
 /** The handle, with the light along the sheet's top edge. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LitHandle(glass: Glass) {
+internal fun LitHandle(glass: Glass) {
     val shape = BottomSheetDefaults.ExpandedShape
     Box(
         Modifier.fillMaxWidth().drawWithCache {
