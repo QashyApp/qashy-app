@@ -26,6 +26,15 @@ class ExpenseDraftTest {
     )
 
     @Test
+    fun aCopyTakesAllButTheDateAndTheOldRate() {
+        val old = dollars.copy(name = "Book", day = today.toEpochDay() - 40, subscriptionId = "s")
+        val draft = draft().apply { copy(old) }
+        assertEquals(today, draft.day)
+        assertEquals("Book", draft.name.text.toString())
+        assertEquals(Conversion(3_200, "3.2", pending = false, Source.Rate), draft.conversion(rate))
+    }
+
+    @Test
     fun aForeignAmountComesHomeAtTheDaysRate() {
         val draft = draft()
         draft.chooseCurrency("USD")

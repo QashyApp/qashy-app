@@ -28,6 +28,12 @@ fun ExpenseEditor(model: HomeViewModel, categories: CategoriesViewModel, rates: 
             rates,
             onNewCategory = { making = true },
             onSave = { model.save(draft, it) },
+            onDelete = {
+                draft.editing?.let { expense ->
+                    model.close()
+                    model.delete(expense, expense.name.ifEmpty { all.firstOrNull { it.id == expense.categoryId }?.name.orEmpty() })
+                }
+            },
             onDismiss = model::close,
         )
     }

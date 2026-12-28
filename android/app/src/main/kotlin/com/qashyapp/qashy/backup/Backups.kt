@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.room3.withWriteTransaction
 import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.data.Ledger
+import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.SHARED_CURRENCY
 import com.qashyapp.qashy.data.SHARED_HISTORY
 import com.qashyapp.qashy.data.Settings
@@ -110,7 +111,12 @@ class Backups(
     }
 }
 
-private fun Settings.carried() = BackupSettings(currency, theme, accent, budgetLook, homeBudget, preserveHistory, BackupLook(look.corners, look.spacing, look.bar, look.plus, look.names))
+private fun Settings.carried() = BackupSettings(currency, theme, accent, budgetLook, homeBudget, preserveHistory, look.carried())
+
+private fun Look.carried() = BackupLook(
+    corners, spacing, bar, plus, names,
+    expenses.left, expenses.right, budgets.left, budgets.right, subs.left, subs.right,
+)
 
 /** The backup's budgets taken apart again into the rows they are stored as. */
 internal fun Backup.tables() = Tables(

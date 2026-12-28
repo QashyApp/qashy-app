@@ -145,15 +145,40 @@ class HomeViewModel(
                 }
                 null
             } ?: return@launch
-            shown = YearMonth.from(LocalDate.ofEpochDay(expense.day))
             if (editing == null) {
-                val amount = formatMoney(expense.amountMinor, home)
-                notices.show(Notice(R.string.added_to, amount, categoryName, undo = { ledger.delete(expense.id) }))
+                added(expense, categoryName)
+            } else {
+                shown = YearMonth.from(LocalDate.ofEpochDay(expense.day))
             }
             refreshRates()
             // What an edit replaced is gone for good too.
             if (editing != null) ledger.clean()
         }
+    }
+
+    /** The same expense again, dated today and at today's rate, as if typed in anew. */
+    fun duplicate(expense: Expense, categoryName: String) {
+        today = LocalDate.now()
+        val again = ExpenseDraft(null, home, today).apply { copy(expense) }
+        viewModelScope.write(ledger, notices) {
+            // Only an amount too large at today's rate leaves nothing to save.
+            val new = again.build(rates) ?: return@write notices.show(Notice(R.string.too_much))
+            ledger.save(new)
+            added(new, categoryName)
+            refreshRates()
+        }
+    }
+
+    /** Shows the month it went into, and says so, with a way back. */
+    private fun added(expense: Expense, categoryName: String) {
+        shown = YearMonth.from(LocalDate.ofEpochDay(expense.day))
+        // Without any rate yet there is no home figure, so the one paid is said.
+        val amount = if (expense.ratePending && expense.amountMinor == 0L) {
+            formatMoney(expense.originalMinor, expense.currency)
+        } else {
+            formatMoney(expense.amountMinor, home)
+        }
+        notices.show(Notice(R.string.added_to, amount, categoryName, undo = { ledger.delete(expense.id) }))
     }
 
     fun delete(expense: Expense, name: String) {

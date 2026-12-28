@@ -270,6 +270,12 @@ private fun look(json: JSONObject) = BackupLook(
     bar = json.choice("bar"),
     plus = json.choice("plus"),
     names = json.opt("names") as? Boolean,
+    expenseLeft = json.choice("expenseLeft"),
+    expenseRight = json.choice("expenseRight"),
+    budgetLeft = json.choice("budgetLeft"),
+    budgetRight = json.choice("budgetRight"),
+    subLeft = json.choice("subLeft"),
+    subRight = json.choice("subRight"),
 )
 
 private inline fun <reified T : Enum<T>> JSONObject.choice(key: String): T? = enumValues<T>().firstOrNull { it.name == opt(key) }
@@ -280,6 +286,12 @@ private fun BackupLook.toJson() = JSONObject()
     .putOpt("bar", bar?.name)
     .putOpt("plus", plus?.name)
     .putOpt("names", names)
+    .putOpt("expenseLeft", expenseLeft?.name)
+    .putOpt("expenseRight", expenseRight?.name)
+    .putOpt("budgetLeft", budgetLeft?.name)
+    .putOpt("budgetRight", budgetRight?.name)
+    .putOpt("subLeft", subLeft?.name)
+    .putOpt("subRight", subRight?.name)
 
 internal fun category(json: JSONObject) = Category(
     id = json.text("id"),

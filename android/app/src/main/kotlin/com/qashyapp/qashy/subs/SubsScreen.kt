@@ -69,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.category.CategoriesViewModel
 import com.qashyapp.qashy.category.CategorySheet
+import com.qashyapp.qashy.data.Swipes
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.money.formatMoney
@@ -84,6 +85,7 @@ import com.qashyapp.qashy.ui.SwipeRow
 import com.qashyapp.qashy.ui.fadedEdges
 import com.qashyapp.qashy.ui.rememberConfirm
 import com.qashyapp.qashy.ui.rolling
+import com.qashyapp.qashy.ui.swipeAction
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -97,7 +99,13 @@ private val CARD: Shape
 
 /** What subscriptions come to, then each charge down a line of dates, soonest first. */
 @Composable
-fun SubsScreen(model: SubsViewModel, categories: CategoriesViewModel, rates: Rates, lockedReminders: Boolean) {
+fun SubsScreen(
+    model: SubsViewModel,
+    categories: CategoriesViewModel,
+    rates: Rates,
+    lockedReminders: Boolean,
+    swipes: Swipes,
+) {
     LifecycleResumeEffect(Unit) {
         model.resume()
         onPauseOrDispose {}
@@ -150,7 +158,7 @@ fun SubsScreen(model: SubsViewModel, categories: CategoriesViewModel, rates: Rat
                     item(key = group.name) { Heading(groupName(group, today)) }
                     items(subscriptions, key = { it.id }) {
                         val item = byId.getValue(it.id)
-                        SubRow(model, item, category(item), today, Modifier.animateItem())
+                        SubRow(model, item, category(item), swipes, today, Modifier.animateItem())
                     }
                 }
             }
@@ -174,6 +182,12 @@ fun SubsScreen(model: SubsViewModel, categories: CategoriesViewModel, rates: Rat
                 },
                 onNewCategory = { making = true },
                 onSave = { model.save(draft) },
+                onDelete = {
+                    draft.editing?.let { sub ->
+                        model.close()
+                        model.delete(sub, sub.name.ifEmpty { all.firstOrNull { it.id == sub.categoryId }?.name.orEmpty() })
+                    }
+                },
                 onDismiss = model::close,
             )
         }
@@ -459,7 +473,14 @@ private fun DueEntry(model: SubsViewModel, item: SubItem, category: Category?, m
 
 /** An upcoming or paused one. Swipe left deletes it, right pauses or resumes it, a tap edits. */
 @Composable
-private fun SubRow(model: SubsViewModel, item: SubItem, category: Category?, today: LocalDate, modifier: Modifier) {
+private fun SubRow(
+    model: SubsViewModel,
+    item: SubItem,
+    category: Category?,
+    swipes: Swipes,
+    today: LocalDate,
+    modifier: Modifier,
+) {
     val sub = item.sub
     val title = item.title(category)
     val days = daysUntil(today, sub.due)
@@ -471,14 +492,19 @@ private fun SubRow(model: SubsViewModel, item: SubItem, category: Category?, tod
     }
     val original = if (sub.currency != model.home && item.home != null) formatMoney(sub.priceMinor, sub.currency) else null
 
+    val delete = { model.delete(sub, title) }
+    val edit = { model.edit(sub) }
+    val duplicate = { model.duplicate(sub) }
+    val pause = SwipeAction(stringResource(if (sub.paused) R.string.resume else R.string.pause)) {
+        model.togglePause(sub, title)
+    }
+
     Timeline(sub.due, filled = false, modifier) {
         SwipeRow(
             // The swipe stays in the card's own space, off the date and its line.
             modifier = Modifier.clip(CARD),
-            toLeft = SwipeAction(stringResource(R.string.delete), destructive = true) { model.delete(sub, title) },
-            toRight = SwipeAction(stringResource(if (sub.paused) R.string.resume else R.string.pause)) {
-                model.togglePause(sub, title)
-            },
+            toLeft = swipeAction(swipes.left, delete, edit, duplicate, pause),
+            toRight = swipeAction(swipes.right, delete, edit, duplicate, pause),
         ) {
             Row(
                 Modifier

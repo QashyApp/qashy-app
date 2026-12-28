@@ -28,12 +28,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.qashyapp.qashy.R
+import com.qashyapp.qashy.data.Swipe
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.rounded
 import kotlin.math.abs
@@ -44,8 +47,19 @@ import kotlinx.coroutines.launch
 /** How long a row that was sent away may take to go. */
 internal const val STILL_HERE_MILLIS = 1_000L
 
-/** What a swipe one way does. A [destructive] one takes the row away with it. */
-class SwipeAction(val label: String, val destructive: Boolean = false, val run: () -> Unit)
+/** What a swipe one way does. A [destructive] one takes the row away with it, and a [quiet] one is toned down. */
+class SwipeAction(val label: String, val destructive: Boolean = false, val quiet: Boolean = false, val run: () -> Unit)
+
+/** What [swipe] does on a row that can do these, or null where the row stays put. [own] is what only its list has. */
+@Composable
+fun swipeAction(swipe: Swipe, delete: () -> Unit, edit: () -> Unit, duplicate: () -> Unit, own: SwipeAction? = null) =
+    when (swipe) {
+        Swipe.Delete -> SwipeAction(stringResource(R.string.delete), destructive = true, run = delete)
+        Swipe.Edit -> SwipeAction(stringResource(R.string.edit), run = edit)
+        Swipe.Duplicate -> SwipeAction(stringResource(R.string.duplicate), quiet = true, run = duplicate)
+        Swipe.Own -> own
+        Swipe.Off -> null
+    }
 
 /**
  * A row that swipes each way to do something, showing what as it goes. A side without an action
@@ -74,7 +88,7 @@ fun SwipeRow(
             .fillMaxWidth()
             .onSizeChanged { width = it.width.toFloat() }
             .semantics {
-                customActions = listOfNotNull(toRight, toLeft).map { action ->
+                customActions = listOfNotNull(toRight, toLeft).distinctBy { it.label }.map { action ->
                     CustomAccessibilityAction(action.label) { action.run(); true }
                 }
             },
@@ -85,7 +99,13 @@ fun SwipeRow(
                 Modifier
                     .matchParentSize()
                     .clip(shape)
-                    .background(if (shown.destructive) Qashy.colors.over else Qashy.colors.accent)
+                    .background(
+                        when {
+                            shown.destructive -> Qashy.colors.over
+                            shown.quiet -> Qashy.colors.pill
+                            else -> Qashy.colors.accent
+                        },
+                    )
                     .padding(horizontal = 24.dp),
                 contentAlignment = if (drag < 0) Alignment.CenterEnd else Alignment.CenterStart,
             ) {
@@ -96,7 +116,11 @@ fun SwipeRow(
                         scaleX = scale
                         scaleY = scale
                     },
-                    color = if (shown.destructive) Qashy.colors.background else Qashy.colors.onAccent,
+                    color = when {
+                        shown.destructive -> Qashy.colors.background
+                        shown.quiet -> Qashy.colors.ink
+                        else -> Qashy.colors.onAccent
+                    },
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -118,6 +142,8 @@ fun SwipeRow(
                         }
                     },
                     Orientation.Horizontal,
+                    // Off both ways, the drag is left to what is around the row.
+                    enabled = toLeft != null || toRight != null,
                     reverseDirection = false,
                     onDragStopped = {
                         val at = drag

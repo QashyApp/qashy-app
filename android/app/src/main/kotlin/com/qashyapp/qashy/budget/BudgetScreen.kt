@@ -53,6 +53,8 @@ import com.qashyapp.qashy.R
 import com.qashyapp.qashy.category.CategoriesViewModel
 import com.qashyapp.qashy.category.CategorySheet
 import com.qashyapp.qashy.data.BudgetLook
+import com.qashyapp.qashy.data.Swipe
+import com.qashyapp.qashy.data.Swipes
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.money.formatRounded
@@ -67,6 +69,7 @@ import com.qashyapp.qashy.ui.fadedEdges
 import com.qashyapp.qashy.ui.regionWeekStart
 import com.qashyapp.qashy.ui.rolling
 import com.qashyapp.qashy.ui.shortDate
+import com.qashyapp.qashy.ui.swipeAction
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -75,7 +78,7 @@ private val CARD: Shape
 
 /** Every budget, how it stands now, and the way to change them. */
 @Composable
-fun BudgetScreen(model: BudgetViewModel, categories: CategoriesViewModel, look: BudgetLook) {
+fun BudgetScreen(model: BudgetViewModel, categories: CategoriesViewModel, look: BudgetLook, swipes: Swipes) {
     LifecycleResumeEffect(Unit) {
         model.resume()
         onPauseOrDispose {}
@@ -105,12 +108,12 @@ fun BudgetScreen(model: BudgetViewModel, categories: CategoriesViewModel, look: 
                             style = QashyText.title,
                             modifier = Modifier.semantics { heading() },
                         )
-                        val hint = if (shown.isEmpty()) R.string.no_budget else R.string.budget_hint
-                        Text(stringResource(hint), color = Qashy.colors.muted)
+                        val hint = if (shown.isEmpty()) stringResource(R.string.no_budget) else swipeHint(swipes)
+                        Text(hint, color = Qashy.colors.muted)
                     }
                 }
                 items(shown, key = { it.plan.budget.id }) { row ->
-                    BudgetItem(model, row, all, look, today, Modifier.animateItem())
+                    BudgetItem(model, row, all, look, swipes, today, Modifier.animateItem())
                 }
                 item(key = "new") {
                     PrimaryButton(
@@ -131,6 +134,8 @@ fun BudgetEditor(model: BudgetViewModel, categories: CategoriesViewModel) {
     val draft = model.draft ?: return
     val all by categories.categories.collectAsStateWithLifecycle(emptyList())
     var making by rememberSaveable { mutableStateOf(false) }
+    // What a delete will say was deleted: the name it had, whatever has been typed over it.
+    val named = draft.editing?.let { budgetTitle(it, all) }.orEmpty()
     // A sheet that comes back after a failed save is a new one, ready to be tapped.
     key(draft.failures) {
         BudgetSheet(
@@ -139,6 +144,12 @@ fun BudgetEditor(model: BudgetViewModel, categories: CategoriesViewModel) {
             model.today,
             onNewCategory = { making = true },
             onSave = { model.save(draft) },
+            onDelete = {
+                draft.editing?.let { plan ->
+                    model.close()
+                    model.delete(plan, named)
+                }
+            },
             onDismiss = model::close,
         )
     }
@@ -162,12 +173,35 @@ fun BudgetEditor(model: BudgetViewModel, categories: CategoriesViewModel) {
     }
 }
 
+/** What a tap and each swipe on a budget do, as chosen under Appearance. */
+@Composable
+private fun swipeHint(swipes: Swipes): String {
+    @Composable
+    fun phrase(swipe: Swipe): String? = when (swipe) {
+        Swipe.Delete -> stringResource(R.string.to_delete)
+        Swipe.Edit -> stringResource(R.string.to_edit)
+        Swipe.Duplicate -> stringResource(R.string.to_duplicate)
+        Swipe.Own -> stringResource(R.string.for_home)
+        Swipe.Off -> null
+    }
+    val right = phrase(swipes.right)
+    val left = phrase(swipes.left)
+    return when {
+        right != null && right == left -> stringResource(R.string.hint_swipe_either, right)
+        right != null && left != null -> stringResource(R.string.hint_swipes, right, left)
+        right != null -> stringResource(R.string.hint_swipe_right, right)
+        left != null -> stringResource(R.string.hint_swipe_left, left)
+        else -> stringResource(R.string.tap_to_edit)
+    }
+}
+
 @Composable
 private fun BudgetItem(
     model: BudgetViewModel,
     row: BudgetRow,
     categories: List<Category>,
     look: BudgetLook,
+    swipes: Swipes,
     today: LocalDate,
     modifier: Modifier,
 ) {
@@ -215,12 +249,14 @@ private fun BudgetItem(
     }
 
     val room = Qashy.room
-    val delete = stringResource(R.string.delete)
-    val home = stringResource(R.string.show_on_home)
+    val delete = { model.delete(plan, title) }
+    val edit = { model.edit(row) }
+    val duplicate = { model.duplicate(row) }
+    // A finished budget has nothing left to say on Home.
+    val home = if (finished) null else SwipeAction(stringResource(R.string.show_on_home)) { model.showOnHome(plan, title) }
     SwipeRow(
-        toLeft = SwipeAction(delete, destructive = true) { model.delete(plan, title) },
-        // A finished budget has nothing left to say on Home.
-        toRight = if (finished) null else SwipeAction(home) { model.showOnHome(plan, title) },
+        toLeft = swipeAction(swipes.left, delete, edit, duplicate, home),
+        toRight = swipeAction(swipes.right, delete, edit, duplicate, home),
         modifier = modifier,
         shape = CARD,
     ) {

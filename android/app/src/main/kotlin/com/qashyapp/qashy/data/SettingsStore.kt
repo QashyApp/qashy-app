@@ -103,9 +103,17 @@ private val SPACING = stringPreferencesKey("spacing")
 private val BAR = stringPreferencesKey("bar")
 private val PLUS = stringPreferencesKey("plus")
 private val NAMES = booleanPreferencesKey("names")
+private val EXPENSE_SWIPES = swipeKeys("expense")
+private val BUDGET_SWIPES = swipeKeys("budget")
+private val SUB_SWIPES = swipeKeys("sub")
 private const val WIDGET_LOOK = "widget_look_"
 
 private fun widgetLook(id: Int) = stringPreferencesKey("$WIDGET_LOOK$id")
+
+private class SwipeKeys(val left: Preferences.Key<String>, val right: Preferences.Key<String>)
+
+private fun swipeKeys(list: String) =
+    SwipeKeys(stringPreferencesKey("${list}_swipe_left"), stringPreferencesKey("${list}_swipe_right"))
 
 /** Settings live outside the database, so they can be read while it is still locked. */
 class SettingsStore(context: Context) {
@@ -257,7 +265,18 @@ class SettingsStore(context: Context) {
         this[BAR] = look.bar.name
         this[PLUS] = look.plus.name
         this[NAMES] = look.names
+        put(EXPENSE_SWIPES, look.expenses)
+        put(BUDGET_SWIPES, look.budgets)
+        put(SUB_SWIPES, look.subs)
     }
+
+    private fun MutablePreferences.put(keys: SwipeKeys, swipes: Swipes) {
+        this[keys.left] = swipes.left.name
+        this[keys.right] = swipes.right.name
+    }
+
+    private fun Preferences.swipes(keys: SwipeKeys, plain: Swipes) =
+        Swipes(enumOr(this[keys.left], plain.left), enumOr(this[keys.right], plain.right))
 
     private fun Preferences.look(): Look {
         val plain = Look()
@@ -267,6 +286,9 @@ class SettingsStore(context: Context) {
             enumOr(this[BAR], plain.bar),
             enumOr(this[PLUS], plain.plus),
             this[NAMES] ?: plain.names,
+            swipes(EXPENSE_SWIPES, plain.expenses),
+            swipes(BUDGET_SWIPES, plain.budgets),
+            swipes(SUB_SWIPES, plain.subs),
         )
     }
 

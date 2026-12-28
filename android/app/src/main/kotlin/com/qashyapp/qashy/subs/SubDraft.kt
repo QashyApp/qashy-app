@@ -1,6 +1,7 @@
 package com.qashyapp.qashy.subs
 
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,29 @@ class SubDraft(val editing: Subscription?, home: String, today: LocalDate) {
     val priceMinor: Long get() = toMinor(total, currency)
     val named: Boolean get() = name.text.isNotBlank() || logo != null
 
+    /** What the dates came from: the one being edited or copied. */
+    private var dated = editing
+
+    /** Fills this new one in as [sub] is. A charge already overdue falls [today] instead. */
+    fun copy(sub: Subscription, today: LocalDate) {
+        currency = sub.currency
+        expression = fromMinor(sub.priceMinor, sub.currency).plain()
+        name.setTextAndPlaceCursorAtEnd(sub.name)
+        logo = sub.logo
+        category = sub.categoryId
+        cycle = sub.cycle
+        if (cycle == Cycle.Custom) {
+            every = sub.every
+            unit = sub.unit
+        }
+        next = maxOf(sub.due, today)
+        dated = sub
+        remind = sub.remindDays != null
+        sub.remindDays?.let { remindDays = it }
+        repeat = sub.repeatDays != null
+        sub.repeatDays?.let { repeatDays = it }
+    }
+
     fun press(key: Char) {
         expression = Calculator.press(expression, key, fractionDigits(currency))
     }
@@ -82,7 +106,7 @@ class SubDraft(val editing: Subscription?, home: String, today: LocalDate) {
         val price = priceMinor
         if (price <= 0 || !named) return null
         // Its charges keep being counted from where they were unless the dates were touched.
-        val same = editing?.takeIf { it.unit == chosenUnit && it.every == chosenEvery && it.due == next }
+        val same = dated?.takeIf { it.unit == chosenUnit && it.every == chosenEvery && it.due == next }
         val now = System.currentTimeMillis()
         return Subscription(
             id = editing?.id ?: Ledger.newId(),

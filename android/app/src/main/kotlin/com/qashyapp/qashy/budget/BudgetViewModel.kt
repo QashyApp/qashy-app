@@ -78,6 +78,12 @@ class BudgetViewModel(
         draft = BudgetDraft(row.plan, currency, today, row.onHome)
     }
 
+    /** A new budget's sheet, filled in as this one: nothing is made until it is saved. */
+    fun duplicate(row: BudgetRow) {
+        today = LocalDate.now()
+        draft = BudgetDraft(null, currency, today, wasOnHome = false).apply { copy(row.plan, today) }
+    }
+
     fun close() {
         draft = null
     }

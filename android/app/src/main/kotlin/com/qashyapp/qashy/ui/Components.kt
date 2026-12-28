@@ -102,38 +102,44 @@ fun <T> Segmented(
     weight: (T) -> Float = { 1f },
     /** Which can be chosen as things stand. */
     enabled: (T) -> Boolean = { true },
+    /** How many share a row. The rest run on to further rows of the same well. */
+    perRow: Int = options.size,
 ) {
-    Row(
+    Column(
         modifier
             .fillMaxWidth()
             .background(Qashy.colors.well, rounded(24.dp))
             .padding(4.dp)
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        options.forEach { option ->
-            val on = option == selected
-            val fill by animateColorAsState(if (on) Qashy.colors.accent else Color.Transparent, label = "segment")
-            Box(
-                Modifier
-                    .weight(weight(option))
-                    .heightIn(min = 44.dp)
-                    .selectable(on, enabled = enabled(option), role = Role.RadioButton) { onSelect(option) }
-                    .alpha(if (enabled(option)) 1f else 0.4f)
-                    .background(fill, rounded(20.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                // A long word in large text shrinks to fit: it never breaks in the middle.
-                Text(
-                    label(option),
-                    Modifier.padding(horizontal = 2.dp),
-                    color = if (on) Qashy.colors.onAccent else Qashy.colors.ink,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = LocalTextStyle.current.fontSize),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        options.chunked(perRow).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                row.forEach { option ->
+                    val on = option == selected
+                    val fill by animateColorAsState(if (on) Qashy.colors.accent else Color.Transparent, label = "segment")
+                    Box(
+                        Modifier
+                            .weight(weight(option))
+                            .heightIn(min = 44.dp)
+                            .selectable(on, enabled = enabled(option), role = Role.RadioButton) { onSelect(option) }
+                            .alpha(if (enabled(option)) 1f else 0.4f)
+                            .background(fill, rounded(20.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        // A long word in large text shrinks to fit: it never breaks in the middle.
+                        Text(
+                            label(option),
+                            Modifier.padding(horizontal = 2.dp),
+                            color = if (on) Qashy.colors.onAccent else Qashy.colors.ink,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = LocalTextStyle.current.fontSize),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
     }
