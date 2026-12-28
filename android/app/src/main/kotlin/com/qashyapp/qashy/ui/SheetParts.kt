@@ -314,7 +314,8 @@ fun openingFocus(instead: suspend () -> Boolean = { false }): FocusRequester {
 @Composable
 fun Modifier.fadedEdges(state: ScrollableState, color: Color, bottom: Boolean = true): Modifier {
     val glass = Qashy.glass != null
-    val drawn = drawWithContent {
+    // Built on its own: hung on this chain, the chain would be taken twice.
+    val drawn = Modifier.drawWithContent {
         drawContent()
         val edge = 16.dp.toPx()
         // Under glass the band takes away from what is drawn; flat, it paints over it.
@@ -328,7 +329,7 @@ fun Modifier.fadedEdges(state: ScrollableState, color: Color, bottom: Boolean = 
         if (state.canScrollBackward) band(if (glass) clear else solid, if (glass) solid else clear, 0f)
         if (bottom && state.canScrollForward) band(if (glass) solid else clear, if (glass) clear else solid, size.height - edge)
     }
-    if (!glass) return drawn
+    if (!glass) return then(drawn)
     return graphicsLayer {
         val fading = state.canScrollBackward || bottom && state.canScrollForward
         compositingStrategy = if (fading) CompositingStrategy.Offscreen else CompositingStrategy.Auto
