@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -414,9 +415,12 @@ private fun Tabs(
             val y = markTop.toPx() + markHeight.toPx() / 2
             layout(0, 0) { drop.place((x - w / 2f).roundToInt(), (y - h / 2f).roundToInt()) }
         }
-        if (!lensOn) {
-            Box(if (glass == null) placed.background(Qashy.colors.pill, markShape) else placed.background(glass.mark, markShape).lit(markShape, glass))
+        val mark = if (glass == null) {
+            Modifier.background(Qashy.colors.pill, markShape)
+        } else {
+            Modifier.background(glass.mark, markShape).lit(markShape, glass)
         }
+        if (!lensOn) Box(placed.then(mark))
 
         // Under a dock with names the icons keep one height, chosen or not; otherwise they are centred.
         val hung = !pill && named
@@ -459,19 +463,24 @@ private fun Tabs(
         }
         if (lensOn && glass != null && pane != null) {
             val through = rememberCombinedBackdrop(pane, labels)
+            // It bends, shines and casts its shadow as far as it has lifted, while the mark it was fades.
+            fun raised() = lift.coerceIn(0f, 1f)
             Box(
                 placed.drawBackdrop(
                     backdrop = through,
                     shape = { markShape },
                     effects = {
-                        colorControls(brightness = 0.03f, saturation = 1.5f)
-                        lens(12.dp.toPx(), glass.bend.toPx() / 4, depthEffect = true)
+                        val up = raised()
+                        colorControls(brightness = 0.03f * up, saturation = 1f + 0.5f * up)
+                        lens(12.dp.toPx() * up, glass.bend.toPx() / 4 * up, depthEffect = true)
                     },
-                    highlight = { Highlight.Default },
-                    shadow = { Shadow(radius = 16.dp, offset = DpOffset(0.dp, 6.dp), color = glass.shade) },
-                    onDrawSurface = { drawRect(Color.White.copy(alpha = 0.04f)) },
+                    highlight = { Highlight.Default.copy(alpha = raised()) },
+                    shadow = { Shadow(radius = 16.dp, offset = DpOffset(0.dp, 6.dp), color = glass.shade, alpha = raised()) },
+                    onDrawSurface = { drawRect(Color.White.copy(alpha = 0.04f * raised())) },
                 ),
-            )
+            ) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - raised() }.then(mark))
+            }
         }
     }
 }
