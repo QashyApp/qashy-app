@@ -12,16 +12,18 @@ import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.lerp
-import com.qashyapp.qashy.data.paints
+import androidx.compose.ui.graphics.luminance
 import com.qashyapp.qashy.AppRequest
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.budget.chosen
 import com.qashyapp.qashy.data.Ledger
+import com.qashyapp.qashy.data.OwnLook
 import com.qashyapp.qashy.data.SealedFile
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.ThemeMode
+import com.qashyapp.qashy.data.paints
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Subscription
 import com.qashyapp.qashy.logo.Art
@@ -30,8 +32,12 @@ import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.opening
 import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.subs.due
+import com.qashyapp.qashy.theme.Glass
+import com.qashyapp.qashy.theme.QashyColors
 import com.qashyapp.qashy.theme.colorsFor
 import com.qashyapp.qashy.theme.glassFor
+import com.qashyapp.qashy.theme.onCard
+import com.qashyapp.qashy.theme.rgbColor
 import com.qashyapp.qashy.ui.regionWeekStart
 import java.time.LocalDate
 import java.time.ZoneId
@@ -176,11 +182,8 @@ class Widgets(
             context.resources.getFont(R.font.bricolage_bold),
             (TILE_DP * context.resources.displayMetrics.density).roundToInt(),
         )
-        return if (current.theme == ThemeMode.System) {
-            SubFigure(title, amount, sub.due, tile(ThemeMode.Light), tile(ThemeMode.Dark))
-        } else {
-            SubFigure(title, amount, sub.due, tile(current.theme))
-        }
+        // Both, as a widget may have a card of its own that is dark under a light app, or the reverse.
+        return SubFigure(title, amount, sub.due, tile(ThemeMode.Light), tile(ThemeMode.Dark))
     }
 
     /** The sizes the home screen shows this widget at, such as upright and sideways. */
@@ -209,10 +212,8 @@ class Widgets(
                 screen.density,
                 sqrt(most / sizes.size / themes.size / (size.width * size.height)),
             )
-            val painters = themes.map {
-                val night = themes.size > 1 && it == ThemeMode.Dark
-                painter(context, current, it, size.width, size.height, density, night)
-            }
+            val own = current.widgetLook(id).own
+            val painters = themes.map { painter(context, current, it, size.width, size.height, density, own) }
             views(painters.first(), face, night = painters.getOrNull(1))
         }
         manager.updateAppWidget(id, views.values.singleOrNull() ?: RemoteViews(views))
@@ -258,7 +259,8 @@ class Widgets(
         val day = today()
         val standing = figures.standing(day, regionWeekStart())
         val words = BudgetWords(context.resources, standing, shown.content.currency, day)
-        val add = painter.budget(current.widgetLook(id), standing, words, day)
+        val look = current.widgetLook(id)
+        val add = painter.budget(look.chart, look.filled, standing, words, day)
         return Face(words.spoken, AppRequest.Home, add)
     }
 
@@ -271,7 +273,7 @@ class Widgets(
     }
 }
 
-/** A painter for a widget in [theme], dressed as [current] has it. */
+/** A painter for a widget in [theme], dressed as [current] has it, or as the widget's [own] look does. */
 internal fun painter(
     context: Context,
     current: Settings,
@@ -279,19 +281,27 @@ internal fun painter(
     width: Float,
     height: Float,
     density: Float,
-    night: Boolean = false,
+    own: OwnLook? = null,
 ): Painter {
-    val own = colorsFor(context, theme, current.paints)
-    val glass = if (current.look.style != Style.Glass) {
-        null
-    } else {
-        // Widgets have no lights of their own: the wallpaper is behind them.
-        glassFor(own, current.look.clarity, current.look.bend, emptyList())
+    val paints = current.paints.copy(customAccent = own?.accent ?: current.customAccent)
+    val card = own?.background?.let(::rgbColor)
+    // A card color of its own decides whether the dark or the light palette reads on it.
+    val mode = when {
+        card == null -> theme
+        card.luminance() < 0.35f -> ThemeMode.Dark
+        else -> ThemeMode.Light
     }
+    var colors = colorsFor(context, mode, paints)
+    if (card != null) colors = colors.onCard(card)
+    val glass = if ((own?.style ?: current.look.style) != Style.Glass) null else widgetGlass(colors, current)
     // Over a wallpaper the quieter words are drawn a little stronger.
-    val colors = if (glass == null) own else own.copy(muted = lerp(own.muted, own.ink, 0.35f))
-    return Painter(context.resources, colors, width, height, density, night, glass)
+    if (glass != null) colors = colors.copy(muted = lerp(colors.muted, colors.ink, 0.35f))
+    return Painter(context.resources, colors, width, height, density, glass, own?.opacity?.div(100f))
 }
+
+/** Widgets have no lights of their own: the wallpaper is behind them. */
+internal fun widgetGlass(colors: QashyColors, current: Settings): Glass =
+    glassFor(colors, current.look.clarity, current.look.bend, emptyList())
 
 /** What was drawn: how to say it, what a tap opens and where the add button is. */
 internal class Face(val spoken: String, val opens: AppRequest, val add: Add = Add.None)

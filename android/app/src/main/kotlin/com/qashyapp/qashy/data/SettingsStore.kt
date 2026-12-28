@@ -35,9 +35,6 @@ enum class Accent { Blue, Marigold, Jade, Orchid, Aqua, Lime, Tangerine, Rose, S
 /** How a budget is drawn. */
 enum class BudgetLook { Ring, Tank, Days }
 
-/** How a budget widget is drawn: Home's looks, and two of its own. */
-enum class WidgetLook { Ring, Number, Accent, Tank, Days }
-
 data class Settings(
     val setupDone: Boolean = false,
     val currency: String = "ILS",
@@ -80,11 +77,14 @@ data class Settings(
     /** The looks kept under Appearance, oldest first. */
     val savedLooks: List<SavedLook> = emptyList(),
 ) {
-    fun widgetLook(id: Int): WidgetLook = widgetLooks[id] ?: when (budgetLook) {
-        BudgetLook.Ring -> WidgetLook.Ring
-        BudgetLook.Tank -> WidgetLook.Tank
-        BudgetLook.Days -> WidgetLook.Days
-    }
+    /** A widget nobody has dressed yet draws its budget as Home does. */
+    fun widgetLook(id: Int): WidgetLook = widgetLooks[id] ?: WidgetLook(
+        when (budgetLook) {
+            BudgetLook.Ring -> WidgetChart.Ring
+            BudgetLook.Tank -> WidgetChart.Tank
+            BudgetLook.Days -> WidgetChart.Days
+        },
+    )
 }
 
 /** The app's colors as chosen: an accent or one picked by hand, and what its surfaces are tinted with. */
@@ -488,7 +488,7 @@ class SettingsStore(context: Context) {
     }
 
     suspend fun setWidgetLook(id: Int, look: WidgetLook) {
-        store.edit { it[widgetLook(id)] = look.name }
+        store.edit { it[widgetLook(id)] = look.stored() }
     }
 
     /** For widgets that have been taken off the home screen. */
@@ -524,7 +524,7 @@ class SettingsStore(context: Context) {
             savedLooks = this[SAVED_LOOKS]?.let(::keptLooks).orEmpty(),
             widgetLooks = asMap().entries.mapNotNull { (key, value) ->
                 val id = key.name.removePrefix(WIDGET_LOOK).takeIf { it != key.name }?.toIntOrNull()
-                val look = WidgetLook.entries.firstOrNull { it.name == value }
+                val look = (value as? String)?.let(::readWidgetLook)
                 if (id == null || look == null) null else id to look
             }.toMap(),
         )

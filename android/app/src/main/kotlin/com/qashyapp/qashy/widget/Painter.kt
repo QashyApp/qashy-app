@@ -51,10 +51,10 @@ internal class Painter(
     val width: Float,
     val height: Float,
     density: Float,
-    /** The dark one of a pair that follows the phone. */
-    val night: Boolean = false,
     /** Under the Glass style, what it is made of: the wallpaper shows through, unblurred. */
     private val glass: Glass? = null,
+    /** How solid the card is, from 0 to 1, where the widget says. Null leaves it to the style. */
+    private val opacity: Float? = null,
 ) {
     val bitmap: Bitmap = Bitmap.createBitmap(
         max(1, (width * density).roundToInt()),
@@ -91,10 +91,12 @@ internal class Painter(
     fun background(color: Int, filled: Boolean = false) {
         if (glass == null) {
             fill.color = color
+            fill.alpha = (fill.alpha * (opacity ?: 1f)).roundToInt()
             canvas.drawPath(card(), fill)
+            fill.alpha = 255
             return
         }
-        glassy(RectF(0f, 0f, width, height), radius, color, if (filled) DROP else glass.widget, filled)
+        glassy(RectF(0f, 0f, width, height), radius, color, opacity ?: if (filled) DROP else glass.widget, filled)
     }
 
     /** A rounded piece of glass: its color as solid as [solid], the light on it and its thin lit edge. */
@@ -164,7 +166,7 @@ internal class Painter(
         text.color = color
         text.fontFeatureSettings = "tnum"
         // Over a wallpaper, light words get a soft shadow to stand on.
-        if (glass != null && Color.luminance(color) > 0.3f) {
+        if ((glass != null || (opacity ?: 1f) < 0.7f) && Color.luminance(color) > 0.3f) {
             text.setShadowLayer(3f, 0f, 1f, SHADOW)
         } else {
             text.clearShadowLayer()
@@ -200,7 +202,7 @@ internal class Painter(
     }
 
     /** A circle [across] wide, filled clockwise from the top to [share], with a mark at [mark]. */
-    fun ring(cx: Float, cy: Float, across: Float, share: Float, track: Int, color: Int, mark: Float?) {
+    fun ring(cx: Float, cy: Float, across: Float, share: Float, track: Int, color: Int, mark: Float?, markColor: Int) {
         val thick = across * 0.11f
         val r = (across - thick) / 2
         val round = RectF(cx - r, cy - r, cx + r, cy + r)
@@ -212,7 +214,7 @@ internal class Painter(
             val y = sin(angle).toFloat()
             val inner = r - thick / 2 - 1
             val outer = r + thick / 2 + 1
-            canvas.drawLine(cx + x * inner, cy + y * inner, cx + x * outer, cy + y * outer, stroke(2.5f, colors.ink.toArgb()))
+            canvas.drawLine(cx + x * inner, cy + y * inner, cx + x * outer, cy + y * outer, stroke(2.5f, markColor))
         }
     }
 

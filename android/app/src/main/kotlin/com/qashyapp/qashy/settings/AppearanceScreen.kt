@@ -653,7 +653,7 @@ private val RAINBOW = listOf(0xFFFF6B6B, 0xFFFFD166, 0xFF7BD88F, 0xFF4FC3F7, 0xF
 /** The price of the sample, in the smallest unit of the home currency. */
 private const val SAMPLE_MINOR = 1_600L
 
-private val Accent.label: Int
+internal val Accent.label: Int
     get() = when (this) {
         Accent.Blue -> R.string.accent_blue
         Accent.Marigold -> R.string.accent_marigold

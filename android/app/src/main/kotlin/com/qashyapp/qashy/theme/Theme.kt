@@ -156,6 +156,22 @@ internal fun colorsFor(context: Context, theme: ThemeMode, paints: Paints): Qash
     return colors
 }
 
+/** These colors on a card of [card] instead of their own, with writing and an accent that show on it. */
+internal fun QashyColors.onCard(card: Color): QashyColors {
+    val ink = inkOn(card)
+    val accent = seen(this.accent, card)
+    return copy(
+        background = card,
+        card = card,
+        ink = ink,
+        muted = lerp(ink, card, 0.28f),
+        well = ink.copy(alpha = 0.12f),
+        pill = ink.copy(alpha = 0.16f),
+        accent = accent,
+        onAccent = inkOn(accent),
+    )
+}
+
 /** Android's colors from the wallpaper. What is over budget stays Qashy's red. */
 private fun QashyColors.fromWallpaper(context: Context, dark: Boolean): QashyColors {
     val phone = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)

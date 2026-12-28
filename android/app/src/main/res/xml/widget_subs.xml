@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="com.qashyapp.qashy.widget.LookActivity"
     android:description="@string/widget_subs_description"
     android:initialLayout="@layout/widget_loading"
     android:maxResizeHeight="450dp"
@@ -12,4 +13,5 @@
     android:resizeMode="horizontal|vertical"
     android:targetCellHeight="2"
     android:targetCellWidth="4"
-    android:updatePeriodMillis="0" />
+    android:updatePeriodMillis="0"
+    android:widgetFeatures="reconfigurable|configuration_optional" />

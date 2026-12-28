@@ -3,4 +3,9 @@
     <style name="Theme.Qashy.System" parent="Theme.Qashy" />
 
     <style name="Theme.Qashy.Wallpaper.System" parent="Theme.Qashy.Wallpaper" />
+
+    <style name="Theme.Qashy.Widget" parent="Theme.Qashy">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowShowWallpaper">true</item>
+    </style>
 </resources>
