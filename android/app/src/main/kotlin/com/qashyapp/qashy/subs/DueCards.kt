@@ -1,8 +1,8 @@
 package com.qashyapp.qashy.subs
 
+import com.qashyapp.qashy.theme.held
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +22,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -134,9 +133,9 @@ internal fun TextAction(
     Box(
         modifier
             .heightIn(min = height)
-            .clip(shape)
+            .held(shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .background(fill, shape)
+            .pane(fill, shape, filled = fill == Qashy.colors.accent)
             .padding(horizontal = padding),
         contentAlignment = Alignment.Center,
     ) {

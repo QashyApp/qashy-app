@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.ui
 
+import com.qashyapp.qashy.theme.pane
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -131,7 +132,7 @@ fun NoResetWarning() {
         },
         Modifier
             .fillMaxWidth()
-            .background(Qashy.colors.well, rounded(22.dp))
+            .pane(Qashy.colors.well, rounded(22.dp))
             .padding(horizontal = 18.dp, vertical = 14.dp),
         style = MaterialTheme.typography.bodyMedium,
     )

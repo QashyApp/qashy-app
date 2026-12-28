@@ -1,9 +1,9 @@
 package com.qashyapp.qashy.home
 
+import com.qashyapp.qashy.theme.held
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.core.animate
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -32,7 +32,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -377,9 +376,9 @@ private fun Chip(text: String, spoken: String, onClick: () -> Unit) {
     Box(
         Modifier
             .heightIn(min = 40.dp)
-            .clip(shape)
+            .held(shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .background(Qashy.colors.well, shape)
+            .pane(Qashy.colors.well, shape)
             .padding(horizontal = 14.dp)
             .semantics { contentDescription = spoken },
         contentAlignment = Alignment.Center,

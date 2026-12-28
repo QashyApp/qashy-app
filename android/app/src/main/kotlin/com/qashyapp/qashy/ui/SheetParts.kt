@@ -5,7 +5,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
@@ -74,6 +73,8 @@ import androidx.lifecycle.withResumed
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.cast
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rounded
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -126,7 +127,7 @@ fun SheetField(
             Box(
                 Modifier
                     .heightIn(min = 48.dp)
-                    .background(Qashy.colors.well, rounded(16.dp))
+                    .pane(Qashy.colors.well, rounded(16.dp))
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -153,7 +154,7 @@ fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.4f)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .background(Qashy.colors.over, rounded(28.dp))
+            .pane(Qashy.colors.over, rounded(28.dp), filled = true)
             .padding(horizontal = 20.dp, vertical = 17.dp),
         color = Qashy.colors.background,
         fontWeight = FontWeight.Bold,
@@ -172,13 +173,17 @@ fun SheetButton(
     enabled: Boolean = true,
     color: Color = Qashy.colors.ink,
 ) {
+    val shape = rounded(28.dp)
+    val main = filled && enabled
+    val fill = if (main) Qashy.colors.accent else Qashy.colors.well
     Box(
         modifier
             .heightIn(min = if (filled) 56.dp else 48.dp)
             // The main button says what's missing while it's off, so it has to stay readable.
             .alpha(if (enabled || filled) 1f else 0.4f)
+            .then(if (main) Modifier.cast(fill, shape) else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .background(if (filled && enabled) Qashy.colors.accent else Qashy.colors.well, rounded(28.dp))
+            .pane(fill, shape, filled = main)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -295,40 +300,37 @@ fun openingFocus(instead: suspend () -> Boolean = { false }): FocusRequester {
     return field
 }
 
-/** Softens an edge that content scrolls past, on a side where there is more, into [color]. */
 /**
- * The top of a screen, where what scrolls up fades out. Glass has lights behind it that a band of
- * the background would cover, so there it is the content itself that fades.
+ * Softens an edge that content scrolls past, on a side where there is more, into [color]. Under glass
+ * the content itself fades, as what lies behind it is not one color to fade into.
  */
 @Composable
-fun Modifier.fadedTop(state: ScrollableState): Modifier {
-    if (Qashy.glass == null) return fadedEdges(state, Qashy.colors.background, bottom = false)
-    return graphicsLayer {
-        compositingStrategy = if (state.canScrollBackward) CompositingStrategy.Offscreen else CompositingStrategy.Auto
-    }.drawWithContent {
+fun Modifier.fadedEdges(state: ScrollableState, color: Color, bottom: Boolean = true): Modifier {
+    val glass = Qashy.glass != null
+    val drawn = drawWithContent {
         drawContent()
-        if (state.canScrollBackward) {
-            val edge = 16.dp.toPx()
-            val fade = Brush.verticalGradient(listOf(Color.Transparent, Color.Black), 0f, edge)
-            drawRect(fade, size = Size(size.width, edge), blendMode = BlendMode.DstIn)
+        val edge = 16.dp.toPx()
+        // Under glass the band takes away from what is drawn; flat, it paints over it.
+        val solid = if (glass) Color.Black else color
+        val clear = solid.copy(alpha = 0f)
+        fun band(from: Color, to: Color, top: Float) {
+            val brush = Brush.verticalGradient(listOf(from, to), top, top + edge)
+            val mode = if (glass) BlendMode.DstIn else BlendMode.SrcOver
+            drawRect(brush, Offset(0f, top), Size(size.width, edge), blendMode = mode)
         }
+        if (state.canScrollBackward) band(if (glass) clear else solid, if (glass) solid else clear, 0f)
+        if (bottom && state.canScrollForward) band(if (glass) solid else clear, if (glass) clear else solid, size.height - edge)
     }
+    if (!glass) return drawn
+    return graphicsLayer {
+        val fading = state.canScrollBackward || bottom && state.canScrollForward
+        compositingStrategy = if (fading) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }.then(drawn)
 }
 
-fun Modifier.fadedEdges(state: ScrollableState, color: Color, bottom: Boolean = true) = drawWithContent {
-    drawContent()
-    val edge = 16.dp.toPx()
-    if (state.canScrollBackward) {
-        drawRect(Brush.verticalGradient(listOf(color, color.copy(alpha = 0f)), 0f, edge), size = Size(size.width, edge))
-    }
-    if (bottom && state.canScrollForward) {
-        drawRect(
-            Brush.verticalGradient(listOf(color.copy(alpha = 0f), color), size.height - edge, size.height),
-            topLeft = Offset(0f, size.height - edge),
-            size = Size(size.width, edge),
-        )
-    }
-}
+/** The top of a screen, where what scrolls up fades out. */
+@Composable
+fun Modifier.fadedTop(state: ScrollableState): Modifier = fadedEdges(state, Qashy.colors.background, bottom = false)
 
 /** At the foot of a sheet that changes something. It doesn't ask first: Undo follows. */
 @Composable

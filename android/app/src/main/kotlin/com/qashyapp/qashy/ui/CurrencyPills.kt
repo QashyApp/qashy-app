@@ -1,7 +1,7 @@
 package com.qashyapp.qashy.ui
 
+import com.qashyapp.qashy.theme.pane
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +44,7 @@ fun CurrencyPills(home: String, selected: String, onSelect: (String) -> Unit, on
                 fill,
                 if (on) Qashy.colors.onAccent else Qashy.colors.ink,
                 Modifier.selectable(on, role = Role.RadioButton) { onSelect(code) },
+                filled = on,
             )
         }
         Pill(
@@ -56,12 +57,12 @@ fun CurrencyPills(home: String, selected: String, onSelect: (String) -> Unit, on
 }
 
 @Composable
-private fun Pill(text: String, fill: Color, ink: Color, modifier: Modifier) {
+private fun Pill(text: String, fill: Color, ink: Color, modifier: Modifier, filled: Boolean = false) {
     Box(
         modifier
             .widthIn(min = 56.dp)
             .heightIn(min = 40.dp)
-            .background(fill, rounded(20.dp))
+            .pane(fill, rounded(20.dp), filled)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {

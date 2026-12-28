@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.subs
 
+import com.qashyapp.qashy.theme.held
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -230,9 +231,9 @@ private fun Header(yearly: Boolean, onChoose: (Boolean) -> Unit) {
                 Box(
                     Modifier
                         .height(34.dp)
-                        .clip(rounded(15.dp))
+                        .held(rounded(15.dp))
                         .selectable(on, role = Role.RadioButton) { onChoose(year) }
-                        .background(if (on) Qashy.colors.accent else Color.Transparent, rounded(15.dp))
+                        .then(if (on) Modifier.pane(Qashy.colors.accent, rounded(15.dp), filled = true) else Modifier)
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {

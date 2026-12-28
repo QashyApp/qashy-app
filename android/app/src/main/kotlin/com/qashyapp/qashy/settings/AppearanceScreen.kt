@@ -441,7 +441,7 @@ private fun Swatch(accent: Accent, on: Boolean, onSelect: () -> Unit) {
                 )
             }
             .clip(shape)
-            .background(phone?.accent ?: accent.color)
+            .pane(phone?.accent ?: accent.color, shape, filled = true)
             .semantics { contentDescription = name },
         contentAlignment = Alignment.Center,
     ) {

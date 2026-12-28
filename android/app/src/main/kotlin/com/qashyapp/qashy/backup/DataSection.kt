@@ -5,7 +5,6 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -195,7 +194,7 @@ private fun RestoreSheet(backup: BackupViewModel, found: Backup) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(Qashy.colors.well, rounded(22.dp))
+                .pane(Qashy.colors.well, rounded(22.dp))
                 .padding(horizontal = 18.dp, vertical = 12.dp),
         ) {
             val theirs = found.counts

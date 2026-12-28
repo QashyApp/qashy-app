@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,12 +35,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -48,6 +51,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.qashyapp.qashy.theme.cast
+import com.qashyapp.qashy.theme.held
 import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
@@ -55,12 +60,15 @@ import com.qashyapp.qashy.theme.rounded
 
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val shape = rounded(28.dp)
+    val fill = if (enabled) Qashy.colors.accent else Qashy.colors.well
     Box(
         modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
+            .then(if (enabled) Modifier.cast(fill, shape) else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .background(if (enabled) Qashy.colors.accent else Qashy.colors.well, rounded(28.dp))
+            .pane(fill, shape, filled = enabled)
             .padding(horizontal = 20.dp, vertical = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -106,39 +114,62 @@ fun <T> Segmented(
     /** How many share a row. The rest run on to further rows of the same well. */
     perRow: Int = options.size,
 ) {
-    Column(
+    // Under glass one drop runs between the choices, and can be dragged; flat, each fills itself.
+    val glass = Qashy.glass
+    val choices = remember { Choices<T>() }
+    Box(
         modifier
             .fillMaxWidth()
-            .background(Qashy.colors.well, rounded(24.dp))
-            .padding(4.dp)
-            .selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .pane(Qashy.colors.well, rounded(24.dp))
+            .padding(4.dp),
     ) {
-        options.chunked(perRow).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                row.forEach { option ->
-                    val on = option == selected
-                    val fill by animateColorAsState(if (on) Qashy.colors.accent else Color.Transparent, label = "segment")
-                    Box(
+        if (glass != null) {
+            choices.places[selected]?.let {
+                Drop(it, choices.dragged != null, choices.dragged, Qashy.colors.accent, rounded(20.dp))
+            }
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (glass != null) {
+                        Modifier.onPlaced { choices.room = it }.draggedOver(choices, selected, enabled, onSelect)
+                    } else {
                         Modifier
-                            .weight(weight(option))
-                            .heightIn(min = 44.dp)
-                            .selectable(on, enabled = enabled(option), role = Role.RadioButton) { onSelect(option) }
-                            .alpha(if (enabled(option)) 1f else 0.4f)
-                            .background(fill, rounded(20.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        // A long word in large text shrinks to fit: it never breaks in the middle.
-                        Text(
-                            label(option),
-                            Modifier.padding(horizontal = 2.dp),
-                            color = if (on) Qashy.colors.onAccent else Qashy.colors.ink,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = LocalTextStyle.current.fontSize),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    },
+                )
+                .selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            options.chunked(perRow).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    row.forEach { option ->
+                        val on = option == selected
+                        // What the drop is on, or is being dragged over.
+                        val covered = if (glass == null) on else option == (choices.over ?: selected)
+                        val fill by animateColorAsState(if (on && glass == null) Qashy.colors.accent else Color.Transparent, label = "segment")
+                        Box(
+                            Modifier
+                                .weight(weight(option))
+                                .heightIn(min = 44.dp)
+                                .then(if (glass != null) choices.place(option) else Modifier)
+                                .selectable(on, enabled = enabled(option), role = Role.RadioButton) { onSelect(option) }
+                                .alpha(if (enabled(option)) 1f else 0.4f)
+                                .background(fill, rounded(20.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            // A long word in large text shrinks to fit: it never breaks in the middle.
+                            Text(
+                                label(option),
+                                Modifier.padding(horizontal = 2.dp),
+                                color = if (covered) Qashy.colors.onAccent else Qashy.colors.ink,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = LocalTextStyle.current.fontSize),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
@@ -156,11 +187,13 @@ fun SwitchRow(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val glass = Qashy.glass
+    val touches = remember { MutableInteractionSource() }
     Row(
         modifier
             .fillMaxWidth()
-            .clip(rounded(16.dp))
-            .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .held(rounded(16.dp))
+            .toggleable(checked, touches, LocalIndication.current, enabled, Role.Switch, onChange)
             .alpha(if (enabled) 1f else 0.6f)
             // Compact closes up around the switch, but not below a finger's width.
             .heightIn(min = 48.dp)
@@ -174,17 +207,21 @@ fun SwitchRow(
                 Text(detail, color = Qashy.colors.muted, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
             }
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = Qashy.colors.accent,
-                uncheckedThumbColor = Qashy.colors.muted,
-                uncheckedTrackColor = Qashy.colors.line,
-                uncheckedBorderColor = Color.Transparent,
-            ),
-        )
+        if (glass != null) {
+            GlassSwitch(checked, touches)
+        } else {
+            Switch(
+                checked = checked,
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = Qashy.colors.accent,
+                    uncheckedThumbColor = Qashy.colors.muted,
+                    uncheckedTrackColor = Qashy.colors.line,
+                    uncheckedBorderColor = Color.Transparent,
+                ),
+            )
+        }
     }
 }
 

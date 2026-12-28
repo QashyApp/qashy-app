@@ -1,9 +1,9 @@
 package com.qashyapp.qashy.category
 
+import com.qashyapp.qashy.theme.pane
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -86,7 +86,7 @@ fun CategoryChips(
                             Modifier.selectable(on, role = Role.RadioButton) { onPick(category.id) }
                         },
                     )
-                    .background(fill, RoundedCornerShape(corner.coerceAtLeast(0.dp))),
+                    .pane(fill, RoundedCornerShape(corner.coerceAtLeast(0.dp)), filled = on),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
             ) {

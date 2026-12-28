@@ -1,7 +1,7 @@
 package com.qashyapp.qashy.home
 
+import com.qashyapp.qashy.theme.held
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -247,9 +247,9 @@ private fun MonthPage(
                     Box(
                         Modifier
                             .height(44.dp)
-                            .clip(rounded(22.dp))
+                            .held(rounded(22.dp))
                             .clickable(role = Role.Button, onClick = thisMonth)
-                            .background(Qashy.colors.well, rounded(22.dp))
+                            .pane(Qashy.colors.well, rounded(22.dp))
                             .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -425,9 +425,9 @@ internal fun RoundButton(icon: ImageVector, label: String, onClick: (() -> Unit)
         Modifier
             .size(44.dp)
             .alpha(if (onClick != null) 1f else 0.35f)
-            .clip(rounded(22.dp))
+            .held(rounded(22.dp))
             .then(press)
-            .background(if (on == true) Qashy.colors.accent else Qashy.colors.well, rounded(22.dp)),
+            .pane(if (on == true) Qashy.colors.accent else Qashy.colors.well, rounded(22.dp), filled = on == true),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

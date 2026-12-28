@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -13,7 +15,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.qashyapp.qashy.data.Clarity
 
@@ -39,6 +43,8 @@ data class Glass(
     val shade: Color,
     /** The drop that marks the chosen tab while it is at rest. */
     val mark: Color,
+    /** How solid a sheet is over the blurred screen behind it. */
+    val sheet: Float,
 )
 
 internal fun glassFor(dark: Boolean, clarity: Clarity, glows: List<Color>): Glass {
@@ -55,6 +61,7 @@ internal fun glassFor(dark: Boolean, clarity: Clarity, glows: List<Color>): Glas
             limit = 0.34f,
             shade = Color(0xFF000810).copy(alpha = 0.45f),
             mark = Color(0xFFAAD2EB).copy(alpha = 0.14f),
+            sheet = if (tinted) 0.86f else 0.72f,
         )
     } else {
         Glass(
@@ -68,6 +75,7 @@ internal fun glassFor(dark: Boolean, clarity: Clarity, glows: List<Color>): Glas
             limit = 0.66f,
             shade = Color(0xFF143C55).copy(alpha = 0.18f),
             mark = Color(0xFF0C2430).copy(alpha = 0.08f),
+            sheet = if (tinted) 0.92f else 0.82f,
         )
     }
 }
@@ -91,6 +99,13 @@ internal fun QashyColors.underGlass(): QashyColors = if (isDark) {
     )
 }
 
+/** On a light sheet glass's own wells would be white on white, so there they are inked. */
+internal fun QashyColors.onLightSheet(): QashyColors = copy(
+    card = Color(0xFF0C2430).copy(alpha = 0.04f),
+    well = Color(0xFF0C2430).copy(alpha = 0.06f),
+    line = Color(0xFF0C2430).copy(alpha = 0.12f),
+)
+
 /** What lies behind everything under glass: the background with three soft lights on it. */
 fun Modifier.ambient(background: Color, glass: Glass): Modifier = drawWithCache {
     val radius = 220.dp.toPx()
@@ -113,30 +128,52 @@ fun Modifier.ambient(background: Color, glass: Glass): Modifier = drawWithCache 
     }
 }
 
-/** A card's or a well's fill. Under glass it also has a little light on it, and a lit edge. */
+/**
+ * The fill of a card, a well or a button. Under glass it also has a little light on it, and a lit edge.
+ * The [filled] ones, a chosen chip or the button to press, are drops of colored glass.
+ */
 @Composable
-fun Modifier.pane(color: Color, shape: Shape): Modifier {
+fun Modifier.pane(color: Color, shape: Shape, filled: Boolean = false): Modifier {
     val glass = Qashy.glass ?: return background(color, shape)
-    return background(color, shape).lit(shape, glass)
+    if (!filled) return background(color, shape).lit(shape, glass)
+    return background(color.copy(alpha = color.alpha * 0.86f), shape).lit(shape, DropSheen, DropRim, DropRimFaint)
 }
 
+/** Under glass, the button that matters most casts a little of its color. Goes before what is pressed. */
+@Composable
+fun Modifier.cast(color: Color, shape: Shape): Modifier {
+    if (Qashy.glass == null) return this
+    val shadow = Shadow(radius = 14.dp, color = color, spread = (-4).dp, offset = DpOffset(0.dp, 6.dp), alpha = 0.35f)
+    return dropShadow(shape, shadow)
+}
+
+/** A clip that keeps a press inside its shape. Under glass a press may swell past it. */
+@Composable
+fun Modifier.held(shape: Shape): Modifier = if (Qashy.glass == null) clip(shape) else this
+
+private val DropSheen = listOf(Color.White.copy(alpha = 0.22f), Color.Transparent, Color.White.copy(alpha = 0.16f))
+private val DropRim = Color.White.copy(alpha = 0.55f)
+private val DropRimFaint = Color.White.copy(alpha = 0.08f)
+
 /** The light on a piece of glass, and the thin line around it. */
-fun Modifier.lit(shape: Shape, glass: Glass): Modifier = drawWithCache {
+fun Modifier.lit(shape: Shape, glass: Glass): Modifier = lit(shape, glass.sheen, glass.rim, glass.rimFaint)
+
+private fun Modifier.lit(shape: Shape, light: List<Color>, edge: Color, faint: Color): Modifier = drawWithCache {
     val line = 1.dp.toPx()
     val inner = Size(size.width - line, size.height - line)
     val outline = shape.createOutline(inner, layoutDirection, this)
     val sheen = Brush.linearGradient(
-        0f to glass.sheen[0],
-        0.45f to glass.sheen[1],
-        1f to glass.sheen[2],
+        0f to light[0],
+        0.45f to light[1],
+        1f to light[2],
         start = Offset.Zero,
         end = Offset(size.width * 0.27f, size.height),
     )
     val rim = Brush.linearGradient(
-        0f to glass.rim,
-        0.28f to glass.rimFaint,
-        0.68f to glass.rimFaint,
-        1f to glass.rim.copy(alpha = glass.rim.alpha * 0.7f),
+        0f to edge,
+        0.28f to faint,
+        0.68f to faint,
+        1f to edge.copy(alpha = edge.alpha * 0.7f),
         start = Offset.Zero,
         end = Offset(size.width, size.height),
     )

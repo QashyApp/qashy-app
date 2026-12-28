@@ -50,6 +50,7 @@ import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.Spacing
 import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.ThemeMode
+import com.qashyapp.qashy.ui.LiquidPress
 import com.qashyapp.qashy.ui.PressScale
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.hypot
@@ -325,10 +326,18 @@ fun QashyTheme(theme: ThemeMode, accent: Accent, look: Look, content: @Composabl
             CompositionLocalProvider(
                 LocalColors provides colors,
                 LocalGlass provides glass,
-                LocalIndication provides PressScale,
+                LocalIndication provides if (glass != null) LiquidPress else PressScale,
             ) {
                 Shaped(look, content)
             }
         }
     }
+}
+
+/** What a sheet holds. */
+@Composable
+internal fun OnSheet(content: @Composable () -> Unit) {
+    val colors = Qashy.colors
+    if (Qashy.glass == null || colors.isDark) return content()
+    CompositionLocalProvider(LocalColors provides colors.onLightSheet(), content = content)
 }
