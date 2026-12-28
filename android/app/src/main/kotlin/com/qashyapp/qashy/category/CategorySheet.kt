@@ -15,7 +15,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -27,6 +26,7 @@ import com.qashyapp.qashy.logo.LogoPicker
 import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.logo.PickedImage
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.held
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Sheet
 import com.qashyapp.qashy.ui.SheetButton
@@ -65,7 +65,7 @@ fun CategorySheet(
                 name,
                 96.dp,
                 Modifier
-                    .clip(rounded(32.dp))
+                    .held(rounded(32.dp))
                     .clickable(role = Role.Button, onClickLabel = change) { picking = true },
                 radius = 32.dp,
             )

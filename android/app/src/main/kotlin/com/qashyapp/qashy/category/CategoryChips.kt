@@ -30,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +40,7 @@ import com.qashyapp.qashy.R
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.held
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.bleed
@@ -108,7 +108,7 @@ fun CategoryChips(
                 Modifier
                     .width(82.dp)
                     .height(88.dp)
-                    .clip(rounded(26.dp))
+                    .held(rounded(26.dp))
                     .clickable(role = Role.Button, onClick = onNew)
                     .border(1.5.dp, line, rounded(26.dp)),
                 horizontalAlignment = Alignment.CenterHorizontally,

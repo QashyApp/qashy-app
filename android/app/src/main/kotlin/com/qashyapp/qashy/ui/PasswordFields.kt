@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -76,7 +76,7 @@ fun PasswordField(
                 Modifier
                     // Grows for a hint that large text wraps onto a second line.
                     .heightIn(min = 56.dp)
-                    .background(Qashy.colors.card, rounded(18.dp))
+                    .pane(Qashy.colors.well, rounded(18.dp))
                     .border(2.dp, ring, rounded(18.dp))
                     .padding(horizontal = 18.dp, vertical = 6.dp),
                 contentAlignment = Alignment.CenterStart,
@@ -111,11 +111,12 @@ fun StrengthMeter(strength: Int, empty: Boolean) {
         }
         Text(
             word,
-            Modifier.width(72.dp),
+            Modifier.widthIn(min = 72.dp),
             color = Qashy.colors.muted,
             fontWeight = FontWeight.Bold,
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.End,
+            maxLines = 1,
         )
     }
 }

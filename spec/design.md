@@ -144,7 +144,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - A past month shows what was spent and how a monthly budget ended. A weekly or custom budget shows in the current month only.
 - The chosen budget: what is left, a per-day figure, and a ring with an even-pace mark. A tank and day bars are other looks, picked in Settings.
 - With no budget: what was spent this month and a prompt to create one.
-- "Due now": subscription charges waiting, each with Mark paid and Skip.
+- "Due now": subscription charges waiting, each with Mark paid and Skip. A tap edits the subscription.
 - The month's expenses grouped by day.
 - Below the big figure, Home is made of blocks: Budget card, Due now, Coming up, By category, All budgets and Expenses. The pencil at the top, or Arrange Home under Appearance, lists them to drag, hide and show. It starts with the budget card, Due now and the expenses.
 - Coming up: the next two subscription charges, this month only. A tap edits the subscription.

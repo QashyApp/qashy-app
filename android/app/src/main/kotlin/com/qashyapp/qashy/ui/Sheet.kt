@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -122,9 +123,17 @@ fun BottomSheet(
         properties = properties,
     ) {
         // Under a sheet that opens over this one, this one's own words blur too.
-        Column(Modifier.behindSheets(under + 1)) { OnSheet { content() } }
+        Box {
+            Column(Modifier.behindSheets(under + 1)) { OnSheet { content() } }
+            // What is saved is read once the sheet has gone: no key may still change it on the way.
+            if (state.targetValue == SheetValue.Hidden) TouchShield(Modifier.matchParentSize())
+        }
     }
 }
+
+/** Lies over what is on its way out, and takes the touches meant for it. */
+@Composable
+internal fun TouchShield(modifier: Modifier) = Box(modifier.pointerInput(Unit) {})
 
 /** How many sheets are up. */
 internal val LocalSheets = staticCompositionLocalOf { mutableIntStateOf(0) }

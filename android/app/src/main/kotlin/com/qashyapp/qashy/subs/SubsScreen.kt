@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -82,9 +84,11 @@ import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.LocalFloating
+import com.qashyapp.qashy.ui.Segmented
 import com.qashyapp.qashy.ui.SwipeAction
 import com.qashyapp.qashy.ui.SwipeRow
 import com.qashyapp.qashy.ui.fadedTop
+import com.qashyapp.qashy.ui.largeText
 import com.qashyapp.qashy.ui.rememberConfirm
 import com.qashyapp.qashy.ui.rolling
 import com.qashyapp.qashy.ui.swipeAction
@@ -141,7 +145,7 @@ fun SubsScreen(model: SubsViewModel, swipes: Swipes) {
                 fun category(item: SubItem) = shown.categories.firstOrNull { it.id == item.sub.categoryId }
                 val due = shown.due(today)
                 if (due.isNotEmpty()) {
-                    item(key = "due") { Heading(stringResource(R.string.due_now)) }
+                    item(key = "due") { Heading(stringResource(R.string.due_now), Modifier.animateItem()) }
                     items(due, key = { "due ${it.sub.id} ${it.sub.settled}" }) {
                         DueEntry(model, it, category(it), Modifier.animateItem())
                     }
@@ -149,7 +153,7 @@ fun SubsScreen(model: SubsViewModel, swipes: Swipes) {
                 val byId = shown.items.associateBy { it.sub.id }
                 shown.items.map { it.sub }.timeline(today).forEach { (group, subscriptions) ->
                     if (group == Group.Due) return@forEach
-                    item(key = group.name) { Heading(groupName(group, today)) }
+                    item(key = group.name) { Heading(groupName(group, today), Modifier.animateItem()) }
                     items(subscriptions, key = { it.id }) {
                         val item = byId.getValue(it.id)
                         SubRow(model, item, category(item), swipes, today, Modifier.animateItem())
@@ -222,30 +226,13 @@ fun SubEditor(
 private fun Header(yearly: Boolean, onChoose: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.tab_subs), Modifier.weight(1f).semantics { heading() }, style = QashyText.title)
-        Row(
-            Modifier.pane(Qashy.colors.well, rounded(18.dp)).padding(3.dp).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            listOf(false, true).forEach { year ->
-                val on = year == yearly
-                Box(
-                    Modifier
-                        .height(34.dp)
-                        .held(rounded(15.dp))
-                        .selectable(on, role = Role.RadioButton) { onChoose(year) }
-                        .then(if (on) Modifier.pane(Qashy.colors.accent, rounded(15.dp), filled = true) else Modifier)
-                        .padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        stringResource(if (year) R.string.view_year else R.string.view_month),
-                        color = if (on) Qashy.colors.onAccent else Qashy.colors.ink,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
-                    )
-                }
-            }
-        }
+        Segmented(
+            listOf(false, true),
+            yearly,
+            label = { year -> stringResource(if (year) R.string.view_year else R.string.view_month) },
+            onSelect = onChoose,
+            Modifier.width(if (largeText()) 200.dp else 168.dp),
+        )
     }
 }
 
@@ -278,7 +265,8 @@ private fun Total(state: SubsState, yearly: Boolean, home: String, today: LocalD
         ) {
             Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).fillMaxHeight().background(Qashy.colors.accent, RoundedCornerShape(4.dp)))
         }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        // One under the other where large text leaves no room side by side.
+        FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             val month = today.format(monthName)
             Text(stringResource(R.string.paid_in, formatRounded(state.paid, home), month), color = Qashy.colors.muted, fontSize = 13.sp)
             Text(stringResource(R.string.to_go, formatRounded(state.toPay, home)), color = Qashy.colors.muted, fontSize = 13.sp)
@@ -349,7 +337,12 @@ private fun Months(months: List<Pair<YearMonth, Long>>, back: Int, home: String,
                                 .then(if (picked) Modifier.border(2.dp, Qashy.colors.ink, shape) else Modifier),
                         )
                     }
-                    Text(month.format(monthShort), color = ink, fontSize = 12.sp)
+                    Text(
+                        month.format(monthShort),
+                        color = ink,
+                        maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
+                    )
                 }
             }
         }
@@ -386,10 +379,10 @@ private fun Months(months: List<Pair<YearMonth, Long>>, back: Int, home: String,
 }
 
 @Composable
-private fun Heading(text: String) {
+private fun Heading(text: String, modifier: Modifier) {
     Text(
         text,
-        Modifier.padding(start = 4.dp, end = 4.dp, top = Qashy.room.section - 4.dp, bottom = 6.dp).semantics { heading() },
+        modifier.padding(start = 4.dp, end = 4.dp, top = Qashy.room.section - 4.dp, bottom = 6.dp).semantics { heading() },
         color = Qashy.colors.muted,
         fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
@@ -437,9 +430,9 @@ private fun Timeline(day: LocalDate, filled: Boolean, modifier: Modifier, conten
     }
 }
 
-/** Text so large that a name and an amount no longer fit side by side. */
+/** What a card leaves free above and below, more of it around large text. */
 @Composable
-private fun largeText(): Boolean = LocalDensity.current.fontScale > 1.3f
+private fun cardPad(): Dp = if (largeText()) 8.dp else 0.dp
 
 /** A charge that has come due, waiting for Mark paid or Skip. */
 @Composable
@@ -453,7 +446,7 @@ private fun DueEntry(model: SubsViewModel, item: SubItem, category: Category?, m
                     .fillMaxWidth()
                     .pane(Qashy.colors.card, CARD)
                     .border(1.5.dp, Qashy.colors.accent, CARD)
-                    .padding(Qashy.room.rowSide - 4.dp),
+                    .padding(horizontal = Qashy.room.rowSide - 4.dp, vertical = Qashy.room.rowSide - 4.dp + cardPad() / 2),
             ) {
                 Row(
                     Modifier
@@ -474,10 +467,20 @@ private fun DueEntry(model: SubsViewModel, item: SubItem, category: Category?, m
                         amount()
                     }
                 }
-                Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PaidButton(42.dp, Modifier.weight(1f)) { leave(1) { model.pay(sub, title) } }
-                    TextAction(stringResource(R.string.skip_charge), Qashy.colors.well, Qashy.colors.ink, 42.dp, 18.dp) {
+                val skip = @Composable { modifier: Modifier ->
+                    TextAction(stringResource(R.string.skip_charge), Qashy.colors.well, Qashy.colors.ink, 42.dp, 18.dp, modifier) {
                         leave(-1) { model.skip(sub, title) }
+                    }
+                }
+                if (largeText()) {
+                    Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PaidButton(42.dp, Modifier.fillMaxWidth()) { leave(1) { model.pay(sub, title) } }
+                        skip(Modifier.fillMaxWidth())
+                    }
+                } else {
+                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PaidButton(42.dp, Modifier.weight(1f)) { leave(1) { model.pay(sub, title) } }
+                        skip(Modifier)
                     }
                 }
             }
@@ -527,7 +530,7 @@ private fun SubRow(
                     .clickable(role = Role.Button, onClickLabel = stringResource(R.string.edit)) { model.edit(sub) }
                     .pane(Qashy.colors.card, CARD)
                     .heightIn(min = Qashy.room.row)
-                    .padding(horizontal = Qashy.room.rowSide - 4.dp, vertical = Qashy.room.rowPad),
+                    .padding(horizontal = Qashy.room.rowSide - 4.dp, vertical = Qashy.room.rowPad + cardPad()),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -537,21 +540,14 @@ private fun SubRow(
                     Text(item.amount(model.home), style = QashyText.number, fontSize = 18.sp, maxLines = 1)
                     if (original != null) Text(original, color = Qashy.colors.muted, fontSize = 12.sp, maxLines = 1)
                 }
-                Column(Modifier.weight(1f)) {
-                    Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(detail, color = Qashy.colors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    // Under the name when the text is large, which otherwise has no room left.
-                    if (largeText()) amount()
-                }
-                if (!largeText()) Column(horizontalAlignment = Alignment.End) { amount() }
-                if (!sub.paused) {
-                    // Paying ahead of time.
+                // Paying ahead of time.
+                val check = @Composable {
                     val pay = stringResource(R.string.mark_paid_named, title)
                     val confirm = rememberConfirm()
                     Box(
                         Modifier
                             .size(40.dp)
-                            .clip(rounded(20.dp))
+                            .held(rounded(20.dp))
                             .clickable(role = Role.Button) {
                                 confirm()
                                 model.pay(sub, title)
@@ -561,6 +557,21 @@ private fun SubRow(
                     ) {
                         Icon(Icons.check, contentDescription = pay, Modifier.size(18.dp), tint = Qashy.colors.accentInk)
                     }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(detail, color = Qashy.colors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // Under the name when the text is large, which otherwise has no room left.
+                    if (largeText()) {
+                        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) { amount() }
+                            if (!sub.paused) check()
+                        }
+                    }
+                }
+                if (!largeText()) {
+                    Column(horizontalAlignment = Alignment.End) { amount() }
+                    if (!sub.paused) check()
                 }
             }
         }

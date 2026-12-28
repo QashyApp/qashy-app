@@ -32,6 +32,7 @@ import com.qashyapp.qashy.sync.SyncHub
 import com.qashyapp.qashy.sync.SyncJob
 import com.qashyapp.qashy.sync.SyncService
 import com.qashyapp.qashy.sync.SyncStore
+import com.qashyapp.qashy.ui.noticeMillis
 import com.qashyapp.qashy.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.view.accessibility.AccessibilityManager
 
 /** Every shared part of the app is created here and handed to whoever needs it. */
 class AppContainer(context: Context) {
@@ -214,6 +216,11 @@ class QashyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         phone = phoneLook(resources.configuration)
+        val accessibility = getSystemService(AccessibilityManager::class.java)
+        noticeMillis = { plain, tappable ->
+            val holds = AccessibilityManager.FLAG_CONTENT_TEXT or if (tappable) AccessibilityManager.FLAG_CONTENT_CONTROLS else 0
+            accessibility.getRecommendedTimeoutMillis(plain.toInt(), holds).toLong()
+        }
     }
 
     /** Widgets that follow the phone's dark theme or wallpaper are redrawn when those change. */

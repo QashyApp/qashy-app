@@ -33,6 +33,11 @@ private const val CHANNEL = "reminders"
 private const val DUE = "due"
 const val ACTION_REMIND = "com.qashyapp.qashy.REMIND"
 
+/** Whether a reminder would show: notifications can be off for all of Qashy, or for reminders alone. */
+fun remindersAllowed(context: Context): Boolean = context.getSystemService(NotificationManager::class.java).run {
+    areNotificationsEnabled() && getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+}
+
 /**
  * Subscription reminders. One alarm is booked at a time, for the next day that has something to
  * say, and nothing runs in between. While a password keeps the database closed they are made from
@@ -177,8 +182,7 @@ class Reminders(
     }
 
     /** False while notifications are off, for Qashy or for reminders. */
-    private fun canShow() = allowed() && notifications.areNotificationsEnabled() &&
-        notifications.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+    private fun canShow() = allowed() && remindersAllowed(context)
 
     /** False when it could not be shown, so that it is not counted as said. */
     private fun show(subscription: Subscription, day: LocalDate): Boolean {

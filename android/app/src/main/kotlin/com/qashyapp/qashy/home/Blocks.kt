@@ -22,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
@@ -54,6 +53,7 @@ import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Icons
+import com.qashyapp.qashy.ui.largeText
 import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
 import kotlin.math.abs
@@ -94,7 +94,7 @@ internal fun UpcomingRow(
         item.amount(home),
         modifier
             .padding(bottom = Qashy.room.gap)
-            .clip(rounded(22.dp))
+            .held(rounded(22.dp))
             .clickable(role = Role.Button, onClickLabel = stringResource(R.string.edit), onClick = onClick),
     )
 }
@@ -154,7 +154,7 @@ internal fun BudgetTiles(
     onOpen: (Plan, Standing) -> Unit,
 ) {
     // Large text needs the whole width.
-    val across = if (LocalDensity.current.fontScale > 1.3f) 1 else 2
+    val across = if (largeText()) 1 else 2
     Column(verticalArrangement = Arrangement.spacedBy(Qashy.room.gap)) {
         budgets.chunked(across).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(Qashy.room.gap)) {

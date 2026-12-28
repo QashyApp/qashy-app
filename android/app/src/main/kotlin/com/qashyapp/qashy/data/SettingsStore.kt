@@ -346,12 +346,13 @@ class SettingsStore(context: Context) {
         return was
     }
 
-    /** A deleted look back where it was. */
+    /** A deleted look back where it was, in place of the same one saved again since. */
     suspend fun putBackLook(saved: SavedLook, index: Int) {
         store.edit {
             val looks = it.toSettings().savedLooks
             if (looks.any { other -> other.id == saved.id }) return@edit
-            it.put(looks.toMutableList().apply { add(index.coerceAtMost(size), saved) })
+            val others = looks.filterNot { other -> other.copy(id = saved.id, name = saved.name) == saved }
+            it.put(others.toMutableList().apply { add(index.coerceAtMost(size), saved) })
         }
     }
 

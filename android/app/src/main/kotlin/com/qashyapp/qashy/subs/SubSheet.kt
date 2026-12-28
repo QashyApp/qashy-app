@@ -2,7 +2,6 @@ package com.qashyapp.qashy.subs
 
 import com.qashyapp.qashy.theme.held
 import com.qashyapp.qashy.theme.pane
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.animation.AnimatedVisibility
 import android.Manifest
 import android.content.pm.PackageManager
@@ -23,7 +22,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -68,10 +66,12 @@ import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetTitle
 import com.qashyapp.qashy.ui.SwitchRow
 import com.qashyapp.qashy.ui.Warning
+import com.qashyapp.qashy.ui.lastOf
 import com.qashyapp.qashy.ui.rememberConfirm
 import com.qashyapp.qashy.ui.WindowSheet
 import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
+import androidx.lifecycle.compose.LifecycleResumeEffect
 
 /** What a password lock does to reminders. */
 enum class LockedReminders {
@@ -142,37 +142,50 @@ fun SubSheet(
             },
             head = { CurrencyPills(home, draft.currency, draft::chooseCurrency, onMore = { currencies = true }) },
         ) { short ->
-            if (draft.currency != home && draft.priceMinor > 0) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { AtTodaysRate(draft, home, today, rates) }
-            }
             val chips = @Composable {
                 CategoryChips(categories, setOfNotNull(draft.category), onPick = { draft.category = it }, onNew = onNewCategory)
             }
-            // Where little fits, the categories come first, as for an expense.
-            if (short) chips()
-            LogoAndName(
-                draft.logo ?: category?.logo,
-                draft.name,
-                stringResource(R.string.sub_name),
-                onPickLogo = { picking = true },
-            )
-
-            Segmented(
-                Cycle.entries,
-                draft.cycle,
-                label = {
-                    stringResource(
-                        when (it) {
-                            Cycle.Week -> R.string.weekly
-                            Cycle.Month -> R.string.monthly
-                            Cycle.Year -> R.string.yearly
-                            Cycle.Custom -> R.string.custom
-                        },
+            // What comes and goes stands with its neighbour and takes its own gap along.
+            Column {
+                val rate = atTodaysRate(draft, home, today, rates)
+                val shown = lastOf(rate)
+                AnimatedVisibility(rate != null) {
+                    Text(
+                        shown.orEmpty(),
+                        Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                        color = Qashy.colors.muted,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
                     )
-                },
-                onSelect = { draft.cycle = it },
-            )
-            AnimatedVisibility(draft.cycle == Cycle.Custom) { Every(draft) }
+                }
+                // Where little fits, the categories come first, as for an expense.
+                if (short) Box(Modifier.padding(bottom = 10.dp)) { chips() }
+                LogoAndName(
+                    draft.logo ?: category?.logo,
+                    draft.name,
+                    stringResource(R.string.sub_name),
+                    onPickLogo = { picking = true },
+                )
+            }
+
+            Column {
+                Segmented(
+                    Cycle.entries,
+                    draft.cycle,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                Cycle.Week -> R.string.weekly
+                                Cycle.Month -> R.string.monthly
+                                Cycle.Year -> R.string.yearly
+                                Cycle.Custom -> R.string.custom
+                            },
+                        )
+                    },
+                    onSelect = { draft.cycle = it },
+                )
+                AnimatedVisibility(draft.cycle == Cycle.Custom) { Every(draft, Modifier.padding(top = 10.dp)) }
+            }
 
             Line(stringResource(R.string.next_charge)) {
                 Chip(
@@ -232,14 +245,15 @@ fun SubSheet(
 
 /** What a foreign price comes to now, when there is a rate to say. */
 @Composable
-private fun AtTodaysRate(draft: SubDraft, home: String, today: LocalDate, rates: Rates) {
+private fun atTodaysRate(draft: SubDraft, home: String, today: LocalDate, rates: Rates): String? {
+    if (draft.currency == home) return null
     val rate by produceState<java.math.BigDecimal?>(null, draft.currency, today) {
         value = rates.kept(draft.currency, home, today)?.rate
         rates.rate(draft.currency, home, today)?.let { value = it.rate }
     }
-    val found = rate ?: return
+    val found = rate?.takeIf { draft.priceMinor > 0 } ?: return null
     val figure = formatRounded(convert(draft.priceMinor, draft.currency, home, found), home)
-    Text(stringResource(R.string.about_today, figure), color = Qashy.colors.muted, fontSize = 14.sp)
+    return stringResource(R.string.about_today, figure)
 }
 
 /** A label with its control at the far end. */
@@ -308,8 +322,8 @@ private fun Step(sign: String, label: String, enabled: Boolean, onClick: () -> U
 
 /** "Every 2 months", for a cycle of one's own. */
 @Composable
-private fun Every(draft: SubDraft) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Every(draft: SubDraft, modifier: Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.every), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
         Stepper(draft.every, 1..MAX_EVERY) { draft.every = it }
         Chip(
@@ -324,65 +338,80 @@ private fun Every(draft: SubDraft) {
 @Composable
 private fun Reminder(draft: SubDraft, lock: LockedReminders) {
     val context = LocalContext.current
-    fun allowed() = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    fun mayAsk() = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
     var blocked by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         draft.remind = granted
-        blocked = !granted
+        blocked = !remindersAllowed(context)
     }
-    // One restored from elsewhere may want a reminder that this phone hasn't allowed.
-    LaunchedEffect(draft) { if (draft.remind && !allowed()) blocked = true }
+    // One restored from elsewhere may want a reminder that this phone hasn't allowed. Looked at again
+    // on every return, as from the phone's settings.
+    LifecycleResumeEffect(draft) {
+        if (draft.remind || blocked) blocked = !remindersAllowed(context)
+        onPauseOrDispose {}
+    }
 
     val off = lock == LockedReminders.Off
     val on = draft.remind && !off
-    SwitchRow(
-        title = stringResource(R.string.remind_me),
-        detail = "",
-        checked = on,
-        onChange = { wanted ->
-            if (wanted && !allowed()) {
-                ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                draft.remind = wanted
-                blocked = false
-            }
-        },
-        enabled = !off,
-    )
-    AnimatedVisibility(off) { Warning(stringResource(R.string.remind_locked), icon = Icons.bellOff) }
-    AnimatedVisibility(blocked && !off) { Warning(stringResource(R.string.remind_blocked), icon = Icons.bellOff) }
-    AnimatedVisibility(on) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { ReminderTimes(draft, lock) }
+    Column {
+        val apart = Modifier.padding(top = 10.dp)
+        SwitchRow(
+            title = stringResource(R.string.remind_me),
+            detail = "",
+            checked = on,
+            onChange = { wanted ->
+                if (wanted && mayAsk()) {
+                    ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    draft.remind = wanted
+                    blocked = wanted && !remindersAllowed(context)
+                }
+            },
+            enabled = !off,
+        )
+        AnimatedVisibility(off) { Warning(stringResource(R.string.remind_locked), apart, Icons.bellOff) }
+        AnimatedVisibility(blocked && !off) { Warning(stringResource(R.string.remind_blocked), apart, Icons.bellOff) }
+        AnimatedVisibility(on) {
+            Column(apart, verticalArrangement = Arrangement.spacedBy(10.dp)) { ReminderTimes(draft, lock) }
+        }
     }
 }
 
 /** How long before a charge to say, and whether to go on saying it. */
 @Composable
-private fun ColumnScope.ReminderTimes(draft: SubDraft, lock: LockedReminders) {
+private fun ReminderTimes(draft: SubDraft, lock: LockedReminders) {
     if (lock == LockedReminders.Kept) Warning(stringResource(R.string.remind_kept_outside))
 
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Stepper(draft.remindDays, 1..MAX_REMIND_DAYS) { draft.remindDays = it }
         Text(pluralStringResource(R.plurals.days_before, draft.remindDays), fontWeight = FontWeight.SemiBold)
     }
-    val frequencies = repeatsFor(draft.remindDays)
+    val frequencies = repeatsFor(draft.remindDays).ifEmpty { null }
+    val shown = lastOf(frequencies).orEmpty()
     val frequency = draft.frequency.takeIf { draft.repeat }
-    Text(
-        frequency?.let { stringResource(R.string.until_due, frequencyName(it)) } ?: stringResource(R.string.once_then),
-        color = Qashy.colors.muted,
-        fontSize = 13.sp,
-    )
-    if (frequencies.isEmpty()) return
-    SwitchRow(
-        title = stringResource(R.string.repeat_alert),
-        detail = "",
-        checked = draft.repeat,
-        onChange = { draft.repeat = it },
-    )
-    AnimatedVisibility(draft.repeat) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            frequencies.forEach { days ->
-                Chip(frequencyName(days), selected = days == frequency, onClick = { draft.repeatDays = days })
+    Column {
+        Text(
+            frequency?.let { stringResource(R.string.until_due, frequencyName(it)) } ?: stringResource(R.string.once_then),
+            color = Qashy.colors.muted,
+            fontSize = 13.sp,
+        )
+        AnimatedVisibility(frequencies != null) {
+            Column {
+                val apart = Modifier.padding(top = 10.dp)
+                SwitchRow(
+                    title = stringResource(R.string.repeat_alert),
+                    detail = "",
+                    checked = draft.repeat,
+                    onChange = { draft.repeat = it },
+                    apart,
+                )
+                AnimatedVisibility(draft.repeat) {
+                    FlowRow(apart, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        shown.forEach { days ->
+                            Chip(frequencyName(days), selected = days == frequency, onClick = { draft.repeatDays = days })
+                        }
+                    }
+                }
             }
         }
     }

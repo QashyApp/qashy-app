@@ -48,6 +48,12 @@ import kotlinx.coroutines.launch
 
 private const val NOTICE_MILLIS = 7_000L
 
+/**
+ * How long a notice stays, given whether it has something to tap. Set at start-up, to follow the phone's
+ * "Time to take action" setting.
+ */
+var noticeMillis: (plain: Long, tappable: Boolean) -> Long = { plain, _ -> plain }
+
 private var said = 0L
 
 /** Whoever spoke last, whose notice is the one on screen. */
@@ -85,7 +91,7 @@ class Notices(private val scope: CoroutineScope, private val onClosed: suspend (
         speaker = WeakReference(this)
         stamp = ++said
         job = scope.launch {
-            delay(NOTICE_MILLIS)
+            delay(noticeMillis(NOTICE_MILLIS, notice.undo != null))
             current = null
             onClosed()
         }
