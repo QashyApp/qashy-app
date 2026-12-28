@@ -5,6 +5,8 @@ import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.HomeBlock
 import com.qashyapp.qashy.data.ThemeMode
+import com.qashyapp.qashy.data.readSavedLooks
+import com.qashyapp.qashy.data.toJsonArray
 import com.qashyapp.qashy.db.Budget
 import com.qashyapp.qashy.db.BudgetLimit
 import com.qashyapp.qashy.db.Category
@@ -77,6 +79,7 @@ private fun BackupSettings.toJson() = JSONObject()
     .putOpt("homeBudget", homeBudget)
     .put("preserveHistory", preserveHistory)
     .putOpt("look", look.takeIf { it != BackupLook() }?.toJson())
+    .putOpt("savedLooks", savedLooks?.toJsonArray())
 
 internal fun Category.toJson() = JSONObject()
     .put("id", id)
@@ -259,6 +262,7 @@ private fun settings(json: JSONObject) = BackupSettings(
     homeBudget = json.maybe("homeBudget") { text(it) },
     preserveHistory = json.flag("preserveHistory"),
     look = json.maybe("look") { look(getJSONObject(it)) } ?: BackupLook(),
+    savedLooks = json.optJSONArray("savedLooks")?.let(::readSavedLooks),
 )
 
 /**

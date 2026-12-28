@@ -86,6 +86,19 @@ data class Look(
     val plusAt: PlusPlace
         get() = if (bar == BarStyle.Dock && plus == PlusPlace.Beside) PlusPlace.Corner else plus
 
+    /** This look with the swipes and Home of [own], which a saved look keeps neither of. */
+    fun keeping(own: Look): Look = copy(expenses = own.expenses, budgets = own.budgets, subs = own.subs, home = own.home)
+
+    /** Whether the two are the same to look at, swipes and Home aside. */
+    fun looksLike(other: Look): Boolean = shown() == other.keeping(this).shown()
+
+    /** Only what can be seen: a dock's + waits in the corner, and Flat has no glass to set. */
+    private fun shown(): Look = if (style == Style.Glass) {
+        copy(plus = plusAt)
+    } else {
+        copy(plus = plusAt, clarity = Clarity.Clear, bend = Bend.Medium)
+    }
+
     /** The ready-made glass one, as setup offers it. Every other choice stays. */
     fun inGlass(): Look = copy(style = Style.Glass, bar = BarStyle.Pill, plus = PlusPlace.Beside)
 

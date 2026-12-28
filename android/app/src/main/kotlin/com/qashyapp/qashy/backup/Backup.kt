@@ -11,6 +11,7 @@ import com.qashyapp.qashy.data.HomeBlock
 import com.qashyapp.qashy.data.HomeLayout
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
+import com.qashyapp.qashy.data.SavedLook
 import com.qashyapp.qashy.data.Spacing
 import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.Swipe
@@ -70,6 +71,8 @@ data class BackupSettings(
     val homeBudget: String?,
     val preserveHistory: Boolean,
     val look: BackupLook = BackupLook(),
+    /** The saved looks. Null from a backup made before there were any, which leaves the phone's own. */
+    val savedLooks: List<SavedLook>? = null,
 )
 
 /** The lock chosen in first setup, for a restore made there. */

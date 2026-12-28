@@ -31,6 +31,16 @@ The app's shape is the owner's to choose, under Settings, Appearance, with the t
 - Names under the bar's icons: shown (default) or hidden. With large text they shrink a little to fit, and are left out only where they cannot.
 - Swipes: what each way does, set for expenses, budgets and subscriptions separately (see Gestures).
 
+### Looks
+
+At the top of Appearance are whole looks to put on in one tap: Flat and Glass, as setup offers them, then the ones saved on this device. A saved look keeps everything under Appearance but the swipes and Home's order.
+
+- Save this look keeps what is on, named "My look" and a number. It rests while what is on is saved already.
+- There is no limit. The looks fill two rows, and past that both run on to the side as one strip, with a soft shadow at a side that has more.
+- Holding a saved look renames or deletes it. Delete has Undo.
+- Random mix picks everything a saved look keeps by chance. Undo goes back to what was on before mixing.
+- Saved looks are kept in backups. Restoring a backup made before there were any keeps the device's own.
+
 ### Glass
 
 Three soft lights lie behind the screens, and cards, keys and buttons are see-through with a thin lit edge. Only what floats bends or blurs what is under it: the bar, the + on it or in the corner, the Undo line and sheets. Sheets are frosted: the screen behind one blurs. The bar and the + blur only a little, so that the bending at their edges shows, and Bending sets how far it goes.
