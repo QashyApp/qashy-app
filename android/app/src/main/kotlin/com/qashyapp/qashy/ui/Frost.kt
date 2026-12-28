@@ -1,6 +1,10 @@
 package com.qashyapp.qashy.ui
 
-import android.view.WindowManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.PowerManager
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -28,20 +32,29 @@ import com.kyant.backdrop.shadow.Shadow
 import com.qashyapp.qashy.theme.Glass
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.lit
-import java.util.function.Consumer
 
-/** Android turns blur off to save battery, or when asked to. Glass is then nearly solid. */
+/**
+ * False while the phone saves its battery: glass is then nearly solid. Android's own blur switch is not
+ * asked. It is about blurring behind windows, which many phones, Galaxy ones among them, never have,
+ * while this blur is the app's own drawing and works on all of them.
+ */
 @Composable
 internal fun rememberBlurOn(): Boolean {
     val context = LocalContext.current
-    val windows = remember(context) { context.getSystemService(WindowManager::class.java) }
-    var on by remember(windows) { mutableStateOf(windows.isCrossWindowBlurEnabled) }
-    DisposableEffect(windows) {
-        val listener = Consumer<Boolean> { on = it }
-        windows.addCrossWindowBlurEnabledListener(listener)
-        onDispose { windows.removeCrossWindowBlurEnabledListener(listener) }
+    val power = remember(context) { context.getSystemService(PowerManager::class.java) }
+    var saving by remember(power) { mutableStateOf(power.isPowerSaveMode) }
+    DisposableEffect(context, power) {
+        val listener = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                saving = power.isPowerSaveMode
+            }
+        }
+        val changes = IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        context.registerReceiver(listener, changes, Context.RECEIVER_NOT_EXPORTED)
+        saving = power.isPowerSaveMode
+        onDispose { context.unregisterReceiver(listener) }
     }
-    return on
+    return !saving
 }
 
 /**

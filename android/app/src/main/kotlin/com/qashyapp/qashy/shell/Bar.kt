@@ -58,6 +58,7 @@ import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.AddButton
+import com.qashyapp.qashy.ui.Plus
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -68,6 +69,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.node.Ref
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.layout
@@ -133,6 +138,7 @@ internal fun fitBar(look: Look, screen: Dp): BarFit {
         val bold = style.copy(fontWeight = FontWeight.Bold)
         with(density) { names.maxOf { measurer.measure(it, bold, softWrap = false).size.width }.toDp() }
     }
+    // Fitted as if the + were always there, so that the names do not come and go from tab to tab.
     var row = min(screen, 600.dp)
     if (pill) row -= (PILL_MARGIN + PILL_ENDS) * 2
     if (look.plusAt == PlusPlace.Beside) row -= tall + 10.dp
@@ -179,6 +185,8 @@ internal fun Floats(
     onSelect: (Tab) -> Unit,
     /** What the screens have drawn, for glass to look through. Null under Flat. */
     behind: LayerBackdrop?,
+    /** Told where the + is as it is tapped, for the sheet to grow out of it. */
+    grow: ((Plus) -> Unit)?,
 ) {
     val glass = Qashy.glass
     // With blur off the bar is solid and leaves no picture of itself for a lens to look through.
@@ -194,9 +202,11 @@ internal fun Floats(
         val edge = (maxWidth - column) / 2
 
         val left = if (pill) edge + PILL_MARGIN else 0.dp
+        // Without a + it is a plain bar: the pill takes the whole column, and the middle closes up.
+        val plus = add != null
         val width = when {
             !pill -> maxWidth
-            place == PlusPlace.Beside -> column - PILL_MARGIN * 2 - fit.height - 10.dp
+            place == PlusPlace.Beside && plus -> column - PILL_MARGIN * 2 - fit.height - 10.dp
             else -> column - PILL_MARGIN * 2
         }
         val barBottom = pillBottom(inset) * floating
@@ -249,7 +259,7 @@ internal fun Floats(
                 .pointerInput(Unit) {},
             contentAlignment = Alignment.TopCenter,
         ) {
-            Tabs(look, selected, fit, height, onSelect, pane.takeIf { blurred })
+            Tabs(look, selected, fit, height, plus && place == PlusPlace.Middle, onSelect, pane.takeIf { blurred })
         }
 
         val plusEnd = glide(end)
@@ -259,8 +269,10 @@ internal fun Floats(
         // The last one is kept while it shrinks away.
         var last by remember { mutableStateOf(add) }
         if (add != null) last = add
+        // On its way out it takes no more taps.
+        val offered by rememberUpdatedState(plus)
         AnimatedVisibility(
-            visible = add != null,
+            visible = plus,
             modifier = Modifier.align(Alignment.BottomEnd).offset {
                 val down = (1f - shown()) * (barBottom + barTall).toPx()
                 IntOffset(-plusEnd.roundToPx(), (down - (foot + plusAbove).toPx()).roundToInt())
@@ -284,7 +296,21 @@ internal fun Floats(
                 } else {
                     null
                 }
-                AddButton(stringResource(it.label), it.run, corner, plusSize * 0.44f, Modifier.size(plusSize), surface)
+                val bounds = remember { Ref<Rect>() }
+                val rounded = with(LocalDensity.current) { corner.toPx() }
+                val icon = with(LocalDensity.current) { (plusSize * 0.44f).toPx() }
+                val tap = {
+                    bounds.value?.let { at -> grow?.invoke(Plus(at, rounded, icon)) }
+                    it.run()
+                }
+                AddButton(
+                    stringResource(it.label),
+                    tap.takeIf { offered },
+                    corner,
+                    plusSize * 0.44f,
+                    Modifier.size(plusSize).onGloballyPositioned { at -> bounds.value = at.boundsInRoot() },
+                    surface,
+                )
             }
         }
     }
@@ -300,6 +326,8 @@ private fun Tabs(
     selected: Tab,
     fit: BarFit,
     height: Dp,
+    /** Whether the + is in the middle of the bar just now. */
+    middle: Boolean,
     onSelect: (Tab) -> Unit,
     /** The bar's glass, for the lens to look through. Null without glass to bend. */
     pane: LayerBackdrop?,
@@ -308,7 +336,6 @@ private fun Tabs(
     val ends = glide(if (look.bar == BarStyle.Pill) PILL_ENDS else 0.dp)
     BoxWithConstraints(Modifier.widthIn(max = 600.dp).fillMaxWidth().height(height).padding(horizontal = ends)) {
         val pill = look.bar == BarStyle.Pill
-        val middle = look.plusAt == PlusPlace.Middle
         // The room the + takes in the middle, as a part of a tab's.
         val gap by animateFloatAsState(if (middle) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "gap")
         val at = remember { Animatable(selected.ordinal.toFloat()) }
@@ -472,11 +499,11 @@ private fun dragging(
         .pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                val slot = size.width / (Tab.entries.size + gap())
                 fun tabAt(x: Float): Float {
-                    // In tabs from the first one's middle, leaving out the room in the middle.
-                    val along = x / slot - 0.5f
+                    // In tabs from the first one's middle, leaving out the room in the middle. Worked
+                    // out each time: the bar may still be changing shape under the finger.
                     val room = gap()
+                    val along = x / (size.width / (Tab.entries.size + room)) - 0.5f
                     val tab = when {
                         along <= 1f -> along
                         along >= 2f + room -> along - room

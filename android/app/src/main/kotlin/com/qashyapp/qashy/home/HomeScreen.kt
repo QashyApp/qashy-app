@@ -186,7 +186,9 @@ fun HomeScreen(
         }
     }
 
-    BudgetEditor(budgets, categories)
+    // It waits while an expense is typed, which can be asked for from the widget: that sheet would
+    // open under this one.
+    if (model.draft == null) BudgetEditor(budgets, categories)
 }
 
 @Composable

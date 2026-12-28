@@ -27,7 +27,7 @@ The app's shape is the owner's to choose, under Settings, Appearance, with the t
 - Corners: Round (default), Soft or Sharp.
 - Spacing: Roomy (default) or Compact, for the screens. Sheets stay as they are.
 - Bar: Dock (default), fixed to the bottom edge, or Pill, floating above it while the screen scrolls underneath.
-- + button: Corner (default), on Home and Subs; Beside the pill; or Middle, in the bar. Beside and Middle are on every tab: + adds a budget on Budget, a subscription on Subs and an expense elsewhere. Beside needs the pill, so a dock shows it in the corner.
+- + button: Corner (default), Beside the pill, or Middle, in the bar. Wherever it sits, only Home and Subs have it: it adds an expense on Home and a subscription on Subs. Budget has its own New budget button. Under Appearance a Beside or Middle + stays, to show where it sits. On a tab without it the bar is a plain one: the pill takes the whole width and a middle + leaves no gap, and the change glides. Beside needs the pill, so a dock shows it in the corner.
 - Names under the bar's icons: shown (default) or hidden. With large text they shrink a little to fit, and are left out only where they cannot.
 - Swipes: what each way does, set for expenses, budgets and subscriptions separately (see Gestures).
 
@@ -38,7 +38,8 @@ Three soft lights lie behind the screens, and cards, keys and buttons are see-th
 - The drop that marks a tab can be held and drawn along the bar; it lifts into a lens and lands on the tab it is let go on. The drop behind a pick-one row can be drawn across it the same way.
 - Whatever is pressed swells a little, lights up under the finger and bends what is there, then wobbles back. A switch's thumb lifts into a lens while it is held or moving.
 - Clear shows more of what is behind the floating pieces; Tinted is nearer solid. Words on them stay readable over anything.
-- Where Android has blur turned off, the floating pieces and sheets are solid instead. With animations reduced, the drops jump rather than glide.
+- The sheet the + opens, for a new expense or subscription, grows out of the +, and goes back into it when it is closed with a tap outside, back or its button. Dragged down, it leaves downwards like any sheet, and editing slides up as before.
+- In battery saver, the floating pieces and sheets are solid instead. With animations reduced, the drops jump rather than glide.
 - The lock screen and first setup are glass too. Widgets let the wallpaper through and have a lit edge, but cannot blur it: they are more solid than cards in the app, more so under Tinted, and light words on them have a soft shadow.
 
 The bar stays on screen under Appearance, so that its choices show there. The line that says what just happened, with Undo, sits above the bar on whichever screen is up.

@@ -16,9 +16,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import com.qashyapp.qashy.ui.BottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,7 +56,7 @@ import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetField
 import com.qashyapp.qashy.ui.openingFocus
 import com.qashyapp.qashy.ui.rememberConfirm
-import com.qashyapp.qashy.ui.rememberSheetCloser
+import com.qashyapp.qashy.ui.WindowSheet
 import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
 
@@ -83,8 +81,6 @@ fun ExpenseSheet(
     var correcting by rememberSaveable { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf(false) }
     val category = categories.firstOrNull { it.id == draft.category }
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val close = rememberSheetCloser(sheet)
     val confirm = rememberConfirm()
 
     LaunchedEffect(draft, draft.currency, draft.day) {
@@ -93,7 +89,7 @@ fun ExpenseSheet(
         rates.rate(draft.currency, draft.home, draft.day)?.let { draft.found = it }
     }
 
-    BottomSheet(onDismiss, sheet) {
+    WindowSheet(onDismiss) { close ->
         AmountSheetBody(
             button = {
                 val conversion = draft.conversion()
