@@ -69,6 +69,7 @@ Throughout:
 | `budgetLook` | `"Ring"`, `"Tank"` or `"Days"` |
 | `homeBudget` | Optional: the id of the budget Home shows |
 | `preserveHistory` | Whether past periods keep the amount a budget had then |
+| `startTab` | Optional: the tab Qashy opens on, `"Home"`, `"Budget"` or `"Subs"`. A file without it, or with an unknown value, leaves the device's own. |
 | `savedLooks` | Optional: the looks saved under Appearance, each with `id`, `name`, `theme`, `accent`, `budgetLook`, `corners`, `spacing`, `bar`, `plus`, `names`, `style`, `clarity`, `bend` (`"Low"`, `"Medium"` or `"High"`), `ground` (`"Water"`, `"Night"` or `"OneLight"`) and, when it has them, `customAccent` and `customBackground`, in the values given here. A look without an id or a name is passed over, as is one whose id came before, and a name is cut to 24 characters. A value that is missing or unknown is the default: `"Dark"`, `"Blue"`, `"Ring"`, `"Round"`, `"Roomy"`, `"Dock"`, `"Corner"`, `true`, `"Flat"`, `"Clear"`, `"Medium"` and `"Water"`, with no custom colors. A file without `savedLooks`, or where it is not an array, leaves the device's looks as they are. |
 | `look` | Optional: an object holding `corners` (`"Round"`, `"Soft"` or `"Sharp"`), `spacing` (`"Roomy"` or `"Compact"`), `bar` (`"Dock"` or `"Pill"`), `plus` (`"Corner"`, `"Beside"` or `"Middle"`), `names` (`true` or `false`) and the swipes `expenseLeft`, `expenseRight`, `budgetLeft`, `budgetRight`, `subLeft` and `subRight` (`"Delete"`, `"Edit"`, `"Duplicate"`, `"Off"`, or for budgets and subscriptions `"Own"`: show on Home, or pause). `homeOrder` lists Home's blocks in order and `homeHidden` those put away, each as `"Budget"`, `"Due"`, `"Upcoming"`, `"Categories"`, `"Budgets"` or `"Expenses"`. `style` is `"Flat"` or `"Glass"`, and `clarity` and `bend`, which only glass uses, `"Clear"` or `"Tinted"` and `"Low"`, `"Medium"` or `"High"`. `ground` is what lies behind dark glass: `"Water"`, `"Night"` or `"OneLight"`. A value that is missing or unknown, or a file without `look`, leaves the device's choice as it is. |
 
@@ -77,6 +78,8 @@ Settings about the lock, and those that only mean something on one device, are n
 ### categories
 
 `id`, `name`, `logo`, `position` (order in lists, lowest first), `createdAt`, `updatedAt`.
+
+The category with the id `uncategorized` stands for having none. It is in the file when something uses it, is not counted or listed as a category, and its `logo` is `"icon:none"`.
 
 ### expenses
 

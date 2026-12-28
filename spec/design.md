@@ -144,8 +144,9 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 
 - One month at a time, starting at this one. Arrows or a sideways swipe move between months, back to the first month with an expense. A swipe that starts on an expense works on the expense, unless both of its swipes are off.
 - A past month shows what was spent and how a monthly budget ended. A weekly or custom budget shows in the current month only.
-- The chosen budget: what is left, a per-day figure, and a ring with an even-pace mark. A tank and day bars are other looks, picked in Settings.
-- With no budget: what was spent this month and a prompt to create one.
+- The big figure is what was spent this month, with or without a budget.
+- The chosen budget sits under it as a card: a ring of how much of it is spent, and what is left or over. A tank and day bars are other looks, picked in Settings. Nothing compares spending with an even pace, and no per-day figure is given. In the day bars, days still to come are faint stubs.
+- With no budget, the card is a prompt to create one.
 - "Due now": subscription charges waiting, each with Mark paid and Skip. A tap edits the subscription.
 - The month's expenses grouped by day.
 - Below the big figure, Home is made of blocks: Budget card, Due now, Coming up, By category, All budgets and Expenses. The pencil at the top, or Arrange Home under Appearance, lists them to drag, hide and show. It starts with the budget card, Due now and the expenses.
@@ -158,13 +159,13 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - Over budget, the day bars turn red.
 - Tapping the budget card opens that budget.
 - In the day bars look, today's date sits under today's bar.
-- Over budget, the tank turns red, with a little red liquid left in it and no even-pace line. The accent widget turns red too.
+- Over budget, the tank turns red, with a little red liquid left in it. The accent widget turns red too.
 
 ## Adding an expense
 
 - A sheet that drags down to close.
 - The keypad is a calculator with `+`, `−` and `%`, evaluated left to right. A percentage applies to the total so far, so `50 + 3%` is `51.50`.
-- A category is required. It is picked from a sideways-scrolling row of cards, icon above name, with a card for a new one. A new expense starts with the one used last.
+- A category is optional. It is picked from a sideways-scrolling row of cards, icon above name, with a card for a new one. A new expense or subscription starts with none, and a tap on the picked card unpicks it. One without is "Uncategorized": a built-in category that stays out of every list and picker.
 - A name and a logo are optional.
 - It is dated today unless another day, today or earlier, is picked.
 - The currency is shekel, dollar, euro or, under More, any other. That list can be searched, and has the chosen and the recently used ones on top.
@@ -193,7 +194,8 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 ## Subscriptions
 
 - A subscription has a price, a currency, a category, an optional name and logo, a next charge, and a cycle: weekly, monthly, yearly, or every so many weeks or months. A charge on the 31st falls on the last day of shorter months.
-- A charge becomes an expense only when marked paid. Mark paid also works before the due date. Skip drops that one charge. Missed charges come up one at a time, oldest first.
+- A charge becomes an expense when marked paid, or when it is added with a date before today. Mark paid also works before the due date. Skip drops that one charge. Missed charges come up one at a time, oldest first.
+- The date is picked as an expense's is, up to 5 years back. A new date before today marks every charge from it up to today as paid, each an expense on its own day, and the next charge is the first on or after today. The sheet says how many before saving, and Undo takes them back.
 - The expense is dated the due date, or today when paid early, and remembers which subscription it came from. Deleting a subscription keeps its expenses and forgets the link.
 - A charge that has an expense already, as after moving the dates back, keeps that expense as it is: marking it paid only moves to the next date, and says so.
 - Tapping one edits it. Unless changed (see Gestures), swiping left deletes it and swiping right pauses or resumes it.
@@ -217,7 +219,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - Long-pressing a widget opens its own choices. A budget widget shows a ring, a bar, a tank or day bars, on a plain card or one filled with the accent. A new one follows the budget look picked for Home.
 - "Sync with settings" is on to start with: the widget looks like the app. Off, it has its own style (Flat or Glass), opacity, and accent and card colors, which it keeps for the next time.
 - They go on the home screen, and on the lock screen of phones that allow it.
-- Its bar and ring fill with what is spent, with a mark at an even pace: past the mark is spending too fast.
+- They show what was spent. The bar and ring fill with how much of the budget that is, with no pace mark.
 - The budget widget opens Home, its add button a new expense, and the subscriptions widget Subs.
 - Synced, they use the app's theme, accent, style and fonts (see Glass).
 - Where a widget is too small, or the text too large, for everything, a line or a word is left out. Nothing overlaps or shrinks past reading. The subscriptions widget then writes a date short, or marks a late charge red.
@@ -265,11 +267,16 @@ Settings, under Your data.
 - Out of the box, swipe left to delete, and swipe right on an expense to edit it, on a budget to show it on Home, or on a subscription to pause or resume it.
 - Under Appearance, each of the three lists sets its own left and right: Delete, Edit, Duplicate or Off, and on budgets Show on Home, on subscriptions Pause.
 - A subscription's edit sheet has Pause or Resume above Delete, as a charge that is due has no swipe.
+- Each way is one row that shows its choice and opens the list of choices.
 - Resuming a paused subscription skips the charges from before today, paid or not: the next one is today's or later. Undo brings them back.
 - Duplicate adds an expense again at once, dated today and at today's rate, with Undo. On a budget or subscription it opens a new one filled in the same, to adjust before saving. A span or charge already past starts today. A copy of a paused subscription is not paused.
 - A delete happens at once, and Undo, which shows for seven seconds, adds it back.
 - The edit sheet of an expense, budget or subscription has a Delete button, so deleting never depends on a swipe.
 - Tapping a row edits it.
+
+## Opening
+
+- Settings picks the tab Qashy opens on: Home (default), Budget or Subs. Back from another tab goes to that one first, then closes Qashy. A widget or notification still opens its own tab.
 
 ## Logos
 
@@ -284,5 +291,5 @@ Settings, under Your data.
 
 ## Not decided
 
-- Settings beyond theme, accent, budget look, corners, spacing, the bar, its + button and names, saved looks, swipes, limit history, categories, the lock, backups and sync. A month starts on the 1st and vibration has no switch.
+- Settings beyond the tab to open on, theme, accent, budget look, corners, spacing, the bar, its + button and names, saved looks, swipes, limit history, categories, the lock, backups and sync. A month starts on the 1st and vibration has no switch.
 - Multiply and divide on the keypad are not part of this design.
