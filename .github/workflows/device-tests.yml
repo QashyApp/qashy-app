@@ -4,9 +4,6 @@ name: Phone tests
 
 on:
   workflow_dispatch:
-  # To be removed: proves the workflow on this branch before it is merged.
-  push:
-    branches: [feature/glass-everywhere]
   pull_request:
     paths:
       - "android/app/src/**/data/**"
