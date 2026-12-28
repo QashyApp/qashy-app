@@ -362,7 +362,7 @@ private fun Months(months: List<Pair<YearMonth, Long>>, back: Int, home: String,
         val same = margin == formatRounded(0, home)
         val chip = if (same) "=" else if (difference > 0) "\u25b2 $margin" else "\u25bc $margin"
         // Spending more shows in amber, whatever the accent.
-        val strong = if (!same && difference > 0) lerp(Qashy.colors.ink, Color(0xFFFFB627), 0.75f) else Qashy.colors.accent
+        val strong = if (!same && difference > 0) lerp(Qashy.colors.ink, Color(0xFFFFB627), if (Qashy.colors.isDark) 0.75f else 0.5f) else Qashy.colors.accentInk
         val words = stringResource(
             when {
                 same -> R.string.cmp_same
