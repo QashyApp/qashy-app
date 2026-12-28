@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.Look
+import com.qashyapp.qashy.data.Style
+import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.data.ThemeMode
@@ -30,7 +32,10 @@ class AppViewModel(
     init {
         viewModelScope.launch {
             prepare()
-            gate.start(store.settings.first())
+            val now = store.settings.first()
+            // Whoever found Glass by themselves isn't offered it.
+            if (now.setupDone && !now.lookOffered && now.look.style == Style.Glass) store.setLookOffered()
+            gate.start(now)
         }
     }
 
@@ -45,6 +50,7 @@ class AppViewModel(
     }
 
     fun erase() {
+        start = null
         viewModelScope.launch {
             // First, so that nothing still on its way can write what it holds into a new database.
             screens.startAfresh()
@@ -71,6 +77,33 @@ class AppViewModel(
 
     fun setLook(change: (Look) -> Look) {
         viewModelScope.launch { store.setLook(change) }
+    }
+
+    fun setBudgetLook(look: BudgetLook) {
+        viewModelScope.launch { store.setBudgetLook(look) }
+    }
+
+    private var start: Look? = null
+
+    /** The look that choosing a look started from, which is what its Flat stands for. */
+    fun startingLook(now: Look): Look = start ?: now.also { start = it }
+
+    private var held: Settings? = null
+
+    /** Keeps the appearance as it is, for [revertLook] to come back to. */
+    fun holdLook() {
+        held = settings.value
+    }
+
+    /** Leaving "Choose yourself" without saving puts everything back. */
+    fun revertLook() {
+        val from = held ?: return
+        held = null
+        viewModelScope.launch { store.setAppearance(from) }
+    }
+
+    fun lookOffered() {
+        viewModelScope.launch { store.setLookOffered() }
     }
 
     override fun onCleared() = screens.clear()

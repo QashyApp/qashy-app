@@ -36,15 +36,18 @@ import com.qashyapp.qashy.lock.UnlockScreen
 import com.qashyapp.qashy.logo.LocalArt
 import com.qashyapp.qashy.settings.SecurityViewModel
 import com.qashyapp.qashy.setup.RecoverScreen
+import com.qashyapp.qashy.setup.OfferScreen
 import com.qashyapp.qashy.setup.SetupScreen
 import com.qashyapp.qashy.setup.SetupViewModel
 import com.qashyapp.qashy.shell.MainShell
 import com.qashyapp.qashy.sync.SYNC_ANDROID
+import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyTheme
+import com.qashyapp.qashy.theme.ambient
 import com.qashyapp.qashy.theme.isDark
 import com.qashyapp.qashy.ui.LocalRecentCurrencies
 
-private enum class Screen { Locked, Recover, Setup, Main }
+private enum class Screen { Locked, Recover, Setup, Offer, Main }
 
 @Composable
 fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics) {
@@ -70,6 +73,7 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                 locked -> Screen.Locked
                 !settings.setupDone && container.damaged -> Screen.Recover
                 !settings.setupDone -> Screen.Setup
+                !settings.lookOffered -> Screen.Offer
                 else -> Screen.Main
             }
             // The screens keep their state apart from the activity's, so that erasing can drop it.
@@ -86,7 +90,14 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                     },
                     label = "screen",
                 ) { shown ->
-                    when (shown) {
+                    // Glass wants its lights behind it. The main screens bring their own.
+                    val glass = Qashy.glass
+                    val behind = if (glass == null || shown == Screen.Main) {
+                        Modifier
+                    } else {
+                        Modifier.fillMaxSize().ambient(Qashy.colors.background, glass)
+                    }
+                    Box(behind, propagateMinConstraints = true) { when (shown) {
                         Screen.Locked -> UnlockScreen(
                             locker = container.locker,
                             biometrics = biometrics,
@@ -128,8 +139,11 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                                     }
                                 },
                                 biometrics,
+                                settings,
+                                app,
                             )
                         }
+                        Screen.Offer -> Box(Modifier.centered()) { OfferScreen(settings, app) }
                         Screen.Main -> kept.SaveableStateProvider(Screen.Main) {
                             MainShell(
                                 settings,
@@ -141,7 +155,7 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                                 container,
                             )
                         }
-                    }
+                    } }
                 }
             }
         }

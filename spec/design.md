@@ -39,6 +39,7 @@ Three soft lights lie behind the screens, and cards, keys and buttons are see-th
 - Whatever is pressed swells a little, lights up under the finger and bends what is there, then wobbles back. A switch's thumb lifts into a lens while it is held or moving.
 - Clear shows more of what is behind the floating pieces; Tinted is nearer solid. Words on them stay readable over anything.
 - Where Android has blur turned off, the floating pieces and sheets are solid instead. With animations reduced, the drops jump rather than glide.
+- The lock screen and first setup are glass too. Widgets let the wallpaper through and have a lit edge, but cannot blur it: they are more solid than cards in the app, more so under Tinted, and light words on them have a soft shadow.
 
 The bar stays on screen under Appearance, so that its choices show there. The line that says what just happened, with Undo, sits above the bar on whichever screen is up.
 
@@ -89,9 +90,17 @@ Shown on first launch (screens `12` to `18` in [`design/`](design/)).
 3. Lock: Standard or Password lock.
 4. Password, only for Password lock.
 5. First budget: week or month, with preset amounts. It can be skipped.
-6. A summary and a button to add the first expense.
+6. Choose your look (below).
+7. A summary and a button to add the first expense.
 
-Restoring a backup from Welcome skips the currency and the first budget, which come from the file: the lock, then the summary.
+Restoring a backup from Welcome skips the currency, the first budget and the look, which come from the file: the lock, then the summary. Copying from another device skips the currency and the budget: the lock, then the look.
+
+### Choose your look
+
+- Flat: solid cards and a docked bar. Glass: glass cards, a floating bar and the + beside it. Each changes only the style, the bar and the +.
+- Choose yourself: a second page with everything under Appearance except swipes and arranging Home, then Save. Leaving it without saving puts things back.
+- A choice shows at once, on the page it is made on.
+- Whoever set Qashy up before this existed is shown the same page once, after unlocking, where Flat is the look they have. Someone already on Glass is not asked.
 
 ## Lock
 
@@ -190,7 +199,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - They go on the home screen, and on the lock screen of phones that allow it.
 - Its bar and ring fill with what is spent, with a mark at an even pace: past the mark is spending too fast.
 - The budget widget opens Home, its add button a new expense, and the subscriptions widget Subs.
-- They use the app's theme, accent and fonts.
+- They use the app's theme, accent, style and fonts (see Glass).
 - Where a widget is too small, or the text too large, for everything, a line or a word is left out. Nothing overlaps or shrinks past reading. The subscriptions widget then writes a date short, or marks a late charge red.
 - Without Password lock they show amounts, with or without the biometric lock.
 - With Password lock, "Widgets while locked" (off to start with) keeps a copy of what widgets show outside the password: the budget's amounts and totals per day, and the next charges with their name, price, date and logo. The copy is encrypted with a key that stays in the phone's security hardware and is left out of backups. Anyone holding the phone can then read those amounts on the widgets. Switched off, the copy is deleted and widgets only say that Qashy is locked.

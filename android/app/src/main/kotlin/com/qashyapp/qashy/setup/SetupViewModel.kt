@@ -36,7 +36,10 @@ enum class LockChoice { Standard, Password }
 
 /** The screens of first setup. [progress] is how far along the bar at the top is. */
 enum class Step(val progress: Int) : NavKey {
-    Welcome(0), Currency(1), Lock(2), Password(2), Budget(3), Done(0)
+    Welcome(0), Currency(1), Lock(2), Password(2), Budget(3), Look(4),
+
+    /** "Choose yourself": every part of the look, under its own heading. */
+    Custom(0), Done(0)
 }
 
 enum class BudgetPeriod(val step: Int, val presets: List<Int>, val start: Int) {

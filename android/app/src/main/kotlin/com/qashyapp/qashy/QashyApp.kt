@@ -88,7 +88,10 @@ class AppContainer(context: Context) {
             merge(
                 locker.passwordOn,
                 settings.settings.map {
-                    listOf(it.setupDone, it.currency, it.theme, it.accent, it.homeBudget, it.budgetLook, it.lockedWidgets, it.widgetLooks)
+                    listOf(
+                        it.setupDone, it.currency, it.theme, it.accent, it.homeBudget, it.budgetLook, it.lockedWidgets,
+                        it.widgetLooks, it.look.style, it.look.clarity,
+                    )
                 }.distinctUntilChanged(),
                 ledger.budgets,
                 ledger.totals,

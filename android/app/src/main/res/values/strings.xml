@@ -58,10 +58,18 @@
 
     <string name="back">Back</string>
     <string name="next">Continue</string>
-    <string name="setup_progress">Step %1$d of 3</string>
+    <string name="setup_progress">Step %1$d of 4</string>
 
     <string name="logo">Qashy logo</string>
     <string name="tagline">Your spending, kept on your phone.</string>
+    <string name="choose_look">Choose your look</string>
+    <string name="choose_look_detail">You can change this later under Appearance.</string>
+    <string name="offer_look_detail">New: Glass. You can change this later under Appearance.</string>
+    <string name="flat_detail">Solid cards and a docked bar.</string>
+    <string name="flat_detail_yours">Today\'s look, as you have it.</string>
+    <string name="glass_detail">Glass cards and a floating bar.</string>
+    <string name="choose_yourself">Choose yourself</string>
+    <string name="choose_yourself_detail">Pick every part, then save.</string>
     <string name="get_started">Get started</string>
     <string name="copy_device">Copy from another device</string>
     <string name="copy_needs_android">Copying needs Android 17 or newer.</string>

@@ -31,6 +31,7 @@ import com.qashyapp.qashy.R
 import com.qashyapp.qashy.money.currencySymbol
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.CurrencySheet
 import com.qashyapp.qashy.ui.PrimaryButton
@@ -93,7 +94,7 @@ private fun CurrencyCard(code: String, name: String, selected: Boolean, onClick:
             .fillMaxWidth()
             .heightIn(min = 66.dp)
             .selectable(selected, role = Role.RadioButton, onClick = onClick)
-            .background(Qashy.colors.card, shape)
+            .pane(Qashy.colors.card, shape)
             .border(2.dp, ring, shape)
             .padding(start = 12.dp, end = 18.dp),
         verticalAlignment = Alignment.CenterVertically,

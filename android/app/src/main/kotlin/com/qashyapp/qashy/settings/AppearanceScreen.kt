@@ -109,116 +109,133 @@ fun AppearanceScreen(
             SheetButton(stringResource(R.string.done), onDone)
         }
         Sample(settings.currency)
-        Choices {
-            Choice(stringResource(R.string.style)) {
-                Segmented(
-                    options = Style.entries,
-                    selected = settings.look.style,
-                    label = {
-                        stringResource(
-                            when (it) {
-                                Style.Flat -> R.string.style_flat
-                                Style.Glass -> R.string.style_glass
-                            },
-                        )
-                    },
-                    onSelect = { style -> onLook { it.copy(style = style) } },
-                )
-            }
-            AnimatedVisibility(settings.look.style == Style.Glass) {
-                Choice(stringResource(R.string.clarity)) {
-                    Segmented(
-                        options = Clarity.entries,
-                        selected = settings.look.clarity,
-                        label = {
-                            stringResource(
-                                when (it) {
-                                    Clarity.Clear -> R.string.clarity_clear
-                                    Clarity.Tinted -> R.string.clarity_tinted
-                                },
-                            )
-                        },
-                        onSelect = { clarity -> onLook { it.copy(clarity = clarity) } },
-                    )
-                }
-            }
-            Choice(stringResource(R.string.theme)) {
-                Segmented(
-                    options = ThemeMode.entries,
-                    selected = settings.theme,
-                    label = {
-                        stringResource(
-                            when (it) {
-                                ThemeMode.Light -> R.string.theme_light
-                                ThemeMode.Dark -> R.string.theme_dark
-                                ThemeMode.System -> R.string.theme_system
-                            },
-                        )
-                    },
-                    onSelect = onTheme,
-                    // The longest of the three by far.
-                    weight = { if (it == ThemeMode.System) 1.8f else 1f },
-                )
-            }
-            Choice(stringResource(R.string.accent)) {
-                AccentPicker(settings.accent, onAccent)
-                if (settings.accent == Accent.Wallpaper) {
-                    Text(stringResource(R.string.wallpaper_note), color = Qashy.colors.muted, fontSize = 13.sp)
-                }
-            }
-        }
+        ColorChoices(settings, onTheme, onAccent, onLook)
         BarChoices(settings.look, onLook)
-        Choices {
-            Choice(stringResource(R.string.corners)) {
-                Segmented(
-                    options = Corners.entries,
-                    selected = settings.look.corners,
-                    label = {
-                        stringResource(
-                            when (it) {
-                                Corners.Round -> R.string.corners_round
-                                Corners.Soft -> R.string.corners_soft
-                                Corners.Sharp -> R.string.corners_sharp
-                            },
-                        )
-                    },
-                    onSelect = { corners -> onLook { it.copy(corners = corners) } },
-                )
-            }
-            Choice(stringResource(R.string.spacing)) {
-                Segmented(
-                    options = Spacing.entries,
-                    selected = settings.look.spacing,
-                    label = {
-                        stringResource(
-                            when (it) {
-                                Spacing.Roomy -> R.string.spacing_roomy
-                                Spacing.Compact -> R.string.spacing_compact
-                            },
-                        )
-                    },
-                    onSelect = { spacing -> onLook { it.copy(spacing = spacing) } },
-                )
-            }
-            Choice(stringResource(R.string.budget_look)) {
-                Segmented(
-                    options = BudgetLook.entries,
-                    selected = settings.budgetLook,
-                    label = {
-                        stringResource(
-                            when (it) {
-                                BudgetLook.Ring -> R.string.look_ring
-                                BudgetLook.Tank -> R.string.look_tank
-                                BudgetLook.Days -> R.string.look_days
-                            },
-                        )
-                    },
-                    onSelect = onBudgetLook,
-                )
-            }
-        }
+        ShapeChoices(settings, onBudgetLook, onLook)
         SwipeChoices(settings.look, onLook)
         ArrangeRow(settings.look.home.shown.size, onArrange)
+    }
+}
+
+/** Style, theme and accent. */
+@Composable
+internal fun ColorChoices(
+    settings: Settings,
+    onTheme: (ThemeMode) -> Unit,
+    onAccent: (Accent) -> Unit,
+    onLook: ((Look) -> Look) -> Unit,
+) {
+    Choices {
+        Choice(stringResource(R.string.style)) {
+            Segmented(
+                options = Style.entries,
+                selected = settings.look.style,
+                label = {
+                    stringResource(
+                        when (it) {
+                            Style.Flat -> R.string.style_flat
+                            Style.Glass -> R.string.style_glass
+                        },
+                    )
+                },
+                onSelect = { style -> onLook { it.copy(style = style) } },
+            )
+        }
+        AnimatedVisibility(settings.look.style == Style.Glass) {
+            Choice(stringResource(R.string.clarity)) {
+                Segmented(
+                    options = Clarity.entries,
+                    selected = settings.look.clarity,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                Clarity.Clear -> R.string.clarity_clear
+                                Clarity.Tinted -> R.string.clarity_tinted
+                            },
+                        )
+                    },
+                    onSelect = { clarity -> onLook { it.copy(clarity = clarity) } },
+                )
+            }
+        }
+        Choice(stringResource(R.string.theme)) {
+            Segmented(
+                options = ThemeMode.entries,
+                selected = settings.theme,
+                label = {
+                    stringResource(
+                        when (it) {
+                            ThemeMode.Light -> R.string.theme_light
+                            ThemeMode.Dark -> R.string.theme_dark
+                            ThemeMode.System -> R.string.theme_system
+                        },
+                    )
+                },
+                onSelect = onTheme,
+                // The longest of the three by far.
+                weight = { if (it == ThemeMode.System) 1.8f else 1f },
+            )
+        }
+        Choice(stringResource(R.string.accent)) {
+            AccentPicker(settings.accent, onAccent)
+            if (settings.accent == Accent.Wallpaper) {
+                Text(stringResource(R.string.wallpaper_note), color = Qashy.colors.muted, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+/** Corners, spacing and how a budget is drawn. */
+@Composable
+internal fun ShapeChoices(settings: Settings, onBudgetLook: (BudgetLook) -> Unit, onLook: ((Look) -> Look) -> Unit) {
+    Choices {
+        Choice(stringResource(R.string.corners)) {
+            Segmented(
+                options = Corners.entries,
+                selected = settings.look.corners,
+                label = {
+                    stringResource(
+                        when (it) {
+                            Corners.Round -> R.string.corners_round
+                            Corners.Soft -> R.string.corners_soft
+                            Corners.Sharp -> R.string.corners_sharp
+                        },
+                    )
+                },
+                onSelect = { corners -> onLook { it.copy(corners = corners) } },
+            )
+        }
+        Choice(stringResource(R.string.spacing)) {
+            Segmented(
+                options = Spacing.entries,
+                selected = settings.look.spacing,
+                label = {
+                    stringResource(
+                        when (it) {
+                            Spacing.Roomy -> R.string.spacing_roomy
+                            Spacing.Compact -> R.string.spacing_compact
+                        },
+                    )
+                },
+                onSelect = { spacing -> onLook { it.copy(spacing = spacing) } },
+            )
+        }
+        Choice(stringResource(R.string.budget_look)) {
+            Segmented(
+                options = BudgetLook.entries,
+                selected = settings.budgetLook,
+                label = {
+                    stringResource(
+                        when (it) {
+                            BudgetLook.Ring -> R.string.look_ring
+                            BudgetLook.Tank -> R.string.look_tank
+                            BudgetLook.Days -> R.string.look_days
+                        },
+                    )
+                },
+                onSelect = onBudgetLook,
+            )
+        }
     }
 }
 
@@ -316,7 +333,7 @@ private fun SwipeOptions(list: SwipeList, chosen: Swipe, onChoose: (Swipe) -> Un
 
 /** The bar at the bottom and the + button. */
 @Composable
-private fun BarChoices(look: Look, onLook: ((Look) -> Look) -> Unit) {
+internal fun BarChoices(look: Look, onLook: ((Look) -> Look) -> Unit) {
     Choices {
         Choice(stringResource(R.string.bar)) {
             Segmented(
@@ -359,7 +376,7 @@ private fun BarChoices(look: Look, onLook: ((Look) -> Look) -> Unit) {
 
 /** A made-up expense, drawn as Home draws one, so that a choice can be judged from here. */
 @Composable
-private fun Sample(currency: String) {
+internal fun Sample(currency: String) {
     ExpenseCard(
         "icon:restaurant",
         stringResource(R.string.sample_expense),
