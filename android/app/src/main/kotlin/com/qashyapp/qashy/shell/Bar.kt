@@ -182,7 +182,8 @@ internal fun Floats(
     add: Add?,
     /** 1 while the bar is up, down to 0 as it slides away below the screen. */
     shown: () -> Float,
-    onSelect: (Tab) -> Unit,
+    /** Null where the bar is only shown, and nothing on it can be pressed. */
+    onSelect: ((Tab) -> Unit)?,
     /** What the screens have drawn, for glass to look through. Null under Flat. */
     behind: LayerBackdrop?,
     /** Told where the + is as it is tapped, for the sheet to grow out of it. */
@@ -305,7 +306,7 @@ internal fun Floats(
                 }
                 AddButton(
                     stringResource(it.label),
-                    tap.takeIf { offered },
+                    tap.takeIf { offered && onSelect != null },
                     corner,
                     plusSize * 0.44f,
                     Modifier.size(plusSize).onGloballyPositioned { at -> bounds.value = at.boundsInRoot() },
@@ -328,7 +329,7 @@ private fun Tabs(
     height: Dp,
     /** Whether the + is in the middle of the bar just now. */
     middle: Boolean,
-    onSelect: (Tab) -> Unit,
+    onSelect: ((Tab) -> Unit)?,
     /** The bar's glass, for the lens to look through. Null without glass to bend. */
     pane: LayerBackdrop?,
 ) {
@@ -424,7 +425,7 @@ private fun Tabs(
         val head = glide(if (hung) 17.dp else 0.dp)
         val bias by animateFloatAsState(if (hung) -1f else 0f, label = "bias")
         val between = glide(if (pill) 3.dp else 6.dp)
-        val drag = if (glass == null) {
+        val drag = if (glass == null || onSelect == null) {
             Modifier
         } else {
             dragging(at, { gap }, selected, onSelect) { held = it }
@@ -438,7 +439,7 @@ private fun Tabs(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .selectable(chosen, role = Role.Tab) { onSelect(tab) }
+                        .then(if (onSelect != null) Modifier.selectable(chosen, role = Role.Tab) { onSelect(tab) } else Modifier)
                         .padding(top = head),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(0.dp, BiasAlignment.Vertical(bias)),

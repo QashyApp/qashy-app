@@ -13,9 +13,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -139,6 +141,14 @@ internal fun QashyColors.onLightSheet(): QashyColors = copy(
 
 /** What lies behind everything under glass: the background with three soft lights on it. */
 fun Modifier.ambient(background: Color, glass: Glass): Modifier = drawWithCache {
+    val draw = lights(size, background, glass)
+    onDrawBehind(draw)
+}
+
+/** The same, for a picture of a page that has it behind it. */
+internal fun DrawScope.ambient(background: Color, glass: Glass) = lights(size, background, glass)()
+
+private fun Density.lights(size: Size, background: Color, glass: Glass): DrawScope.() -> Unit {
     val radius = 220.dp.toPx()
     val spots = listOf(
         Offset(size.width * 0.67f, size.height * 0.06f),
@@ -153,7 +163,7 @@ fun Modifier.ambient(background: Color, glass: Glass): Modifier = drawWithCache 
             radius,
         )
     }
-    onDrawBehind {
+    return {
         drawRect(background)
         lights.forEachIndexed { index, light -> drawCircle(light, radius, spots[index]) }
     }

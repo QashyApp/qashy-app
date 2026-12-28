@@ -109,7 +109,7 @@ Restoring a backup from Welcome skips the currency, the first budget and the loo
 ### Choose your look
 
 - Flat: solid cards and a docked bar. Glass: glass cards, a floating bar and the + beside it. Each changes only the style, the bar and the +.
-- Choose yourself: a second page with everything under Appearance except swipes and arranging Home, then Save. Leaving it without saving puts things back.
+- Choose yourself: a second page with everything under Appearance except swipes and arranging Home, then Save. The bar and the + sit at its foot as they are chosen, to be seen and not pressed. Leaving it without saving puts things back.
 - A choice shows at once, on the page it is made on.
 - Whoever set Qashy up before this existed is shown the same page once, after unlocking, where Flat is the look they have. Someone already on Glass is not asked.
 
