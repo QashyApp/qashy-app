@@ -204,7 +204,7 @@ fun WindowSheet(
     }
 
     val glass = Qashy.glass
-    val frosted = glass != null && rememberBlurOn()
+    val frosted = glass != null && LocalBlurOn.current
     val scrim = BottomSheetDefaults.ScrimColor
     val close = stringResource(R.string.close_sheet)
     Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {

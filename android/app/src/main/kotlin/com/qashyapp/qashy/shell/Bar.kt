@@ -58,6 +58,7 @@ import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.AddButton
+import com.qashyapp.qashy.ui.LocalBlurOn
 import com.qashyapp.qashy.ui.Plus
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
@@ -90,7 +91,6 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
 import com.qashyapp.qashy.theme.lit
 import com.qashyapp.qashy.ui.frosted
-import com.qashyapp.qashy.ui.rememberBlurOn
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -190,7 +190,7 @@ internal fun Floats(
 ) {
     val glass = Qashy.glass
     // With blur off the bar is solid and leaves no picture of itself for a lens to look through.
-    val blurred = behind != null && rememberBlurOn()
+    val blurred = behind != null && LocalBlurOn.current
     // The bar's glass as it was drawn, for the drop on it and for the + where it sits on the bar.
     val pane = rememberLayerBackdrop()
     val floor = behind?.let { rememberCombinedBackdrop(it, pane) }
@@ -362,7 +362,8 @@ private fun Tabs(
         val markHeight = glide(
             when {
                 pill -> height - if (glass != null) 10.dp else 12.dp
-                glass != null -> if (named) 56.dp else 46.dp
+                // Tall enough for the name, which large text makes taller, and the bar with it.
+                glass != null -> if (named) fit.height - 28.dp else 46.dp
                 else -> 34.dp
             },
         )

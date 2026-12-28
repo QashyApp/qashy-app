@@ -191,7 +191,8 @@ fun Modifier.lit(shape: Shape, glass: Glass): Modifier = lit(shape, glass.sheen,
 
 private fun Modifier.lit(shape: Shape, light: List<Color>, edge: Color, faint: Color): Modifier = drawWithCache {
     val line = 1.dp.toPx()
-    val inner = Size(size.width - line, size.height - line)
+    // A corner less than nothing is refused.
+    val inner = Size((size.width - line).coerceAtLeast(0f), (size.height - line).coerceAtLeast(0f))
     val outline = shape.createOutline(inner, layoutDirection, this)
     val sheen = Brush.linearGradient(
         0f to light[0],

@@ -103,7 +103,7 @@ fun BottomSheet(
 ) {
     val glass = Qashy.glass
     // In battery saver nothing blurs, and the screen would show sharp through, so the sheet stays solid.
-    val frosted = glass != null && rememberBlurOn()
+    val frosted = glass != null && LocalBlurOn.current
     val sheets = LocalSheets.current
     val under = remember { sheets.intValue }
     // Counted while it is up or on its way, so that the blur below leaves as it does.
@@ -140,7 +140,7 @@ internal fun Modifier.behindSheets(under: Int): Modifier = blurredWhen(LocalShee
 @Composable
 internal fun Modifier.blurredWhen(covered: Boolean): Modifier {
     if (Qashy.glass == null) return this
-    val blurred = rememberBlurOn() && covered
+    val blurred = LocalBlurOn.current && covered
     val here by animateFloatAsState(if (blurred) 1f else 0f, tween(260), label = "behind")
     return graphicsLayer {
         val radius = 20.dp.toPx() * here

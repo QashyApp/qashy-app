@@ -52,9 +52,11 @@ import com.qashyapp.qashy.data.Spacing
 import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.ui.LiquidPress
+import com.qashyapp.qashy.ui.LocalBlurOn
 import com.qashyapp.qashy.ui.LocalSheets
 import com.qashyapp.qashy.ui.behindSheets
 import com.qashyapp.qashy.ui.PressScale
+import com.qashyapp.qashy.ui.rememberBlurOn
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.hypot
 import kotlin.math.max
@@ -346,6 +348,7 @@ fun QashyTheme(theme: ThemeMode, accent: Accent, look: Look, content: @Composabl
 
 /** What a sheet holds. */
 @Composable
+                LocalBlurOn provides (glass != null && rememberBlurOn()),
 internal fun OnSheet(content: @Composable () -> Unit) {
     val colors = Qashy.colors
     if (Qashy.glass == null || colors.isDark) return content()
