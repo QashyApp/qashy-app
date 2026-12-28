@@ -3,6 +3,8 @@ package com.qashyapp.qashy.backup
 import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.BudgetLook
+import com.qashyapp.qashy.data.Corners
+import com.qashyapp.qashy.data.Spacing
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.db.Budget
 import com.qashyapp.qashy.db.BudgetLimit
@@ -75,6 +77,7 @@ private fun BackupSettings.toJson() = JSONObject()
     .put("budgetLook", budgetLook.name)
     .putOpt("homeBudget", homeBudget)
     .put("preserveHistory", preserveHistory)
+    .putOpt("look", look.takeIf { it != BackupLook() }?.let { JSONObject().putOpt("corners", it.corners?.name).putOpt("spacing", it.spacing?.name) })
 
 internal fun Category.toJson() = JSONObject()
     .put("id", id)
@@ -256,6 +259,16 @@ private fun settings(json: JSONObject) = BackupSettings(
     budgetLook = enumValueOf<BudgetLook>(json.text("budgetLook")),
     homeBudget = json.maybe("homeBudget") { text(it) },
     preserveHistory = json.flag("preserveHistory"),
+    look = json.maybe("look") { look(getJSONObject(it)) } ?: BackupLook(),
+)
+
+/**
+ * A choice that is missing, or that only a newer Qashy knows, is left unsaid: a look is never worth
+ * refusing a backup over.
+ */
+private fun look(json: JSONObject) = BackupLook(
+    corners = Corners.entries.firstOrNull { it.name == json.optString("corners") },
+    spacing = Spacing.entries.firstOrNull { it.name == json.optString("spacing") },
 )
 
 internal fun category(json: JSONObject) = Category(

@@ -36,8 +36,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,6 +66,7 @@ import com.qashyapp.qashy.R
 import com.qashyapp.qashy.expense.Calculator
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.DangerButton
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.QuietButton
@@ -143,9 +142,9 @@ private fun Searching(found: List<Found>, onPick: (Found) -> Unit) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
+                        .clip(rounded(22.dp))
                         .clickable(role = Role.Button) { onPick(phone) }
-                        .background(Qashy.colors.well, RoundedCornerShape(22.dp))
+                        .background(Qashy.colors.well, rounded(22.dp))
                         .heightIn(min = 68.dp)
                         .padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -189,7 +188,7 @@ private fun Radar() {
                 )
             }
         }
-        Box(Modifier.size(64.dp).background(accent, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(64.dp).background(accent, rounded(32.dp)), contentAlignment = Alignment.Center) {
             Icon(Icons.device, contentDescription = null, Modifier.size(28.dp), tint = Qashy.colors.onAccent)
         }
     }
@@ -219,7 +218,7 @@ private fun Comparing(state: PairState.Comparing, onMatch: () -> Unit, onCancel:
                             alpha = drop.value.coerceIn(0f, 1f)
                             translationY = (1 - drop.value) * 14.dp.toPx()
                         }
-                        .background(Qashy.colors.well, RoundedCornerShape(16.dp)),
+                        .background(Qashy.colors.well, rounded(16.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -261,7 +260,7 @@ private fun Choosing(state: PairState.Choosing, onKeep: (mine: Boolean) -> Unit,
 /** What one of the two phones holds, to be picked. */
 @Composable
 private fun Side(name: String, records: Standing, on: Boolean, onPick: () -> Unit, modifier: Modifier) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = rounded(22.dp)
     val ring by animateDpAsState(if (on) 3.dp else 0.dp, label = "ring")
     Column(
         modifier

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +31,7 @@ import com.qashyapp.qashy.R
 import com.qashyapp.qashy.money.currencySymbol
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.CurrencySheet
 import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.QuietButton
@@ -87,7 +87,7 @@ internal fun CurrencyChoice(chosen: String, onChoose: (String) -> Unit) {
 private fun CurrencyCard(code: String, name: String, selected: Boolean, onClick: () -> Unit) {
     val ring by animateColorAsState(if (selected) Qashy.colors.accent else Color.Transparent, label = "ring")
     val tile by animateColorAsState(if (selected) Qashy.colors.accent else Qashy.colors.well, label = "tile")
-    val shape = RoundedCornerShape(22.dp)
+    val shape = rounded(22.dp)
     Row(
         Modifier
             .fillMaxWidth()
@@ -100,7 +100,7 @@ private fun CurrencyCard(code: String, name: String, selected: Boolean, onClick:
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(
-            Modifier.size(44.dp).background(tile, RoundedCornerShape(16.dp)),
+            Modifier.size(44.dp).background(tile, rounded(16.dp)),
             contentAlignment = Alignment.Center,
         ) {
             val symbol = currencySymbol(code)

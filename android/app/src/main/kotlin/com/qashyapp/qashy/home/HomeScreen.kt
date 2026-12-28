@@ -20,8 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,6 +73,7 @@ import com.qashyapp.qashy.subs.SubsViewModel
 import com.qashyapp.qashy.subs.title
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.AddButton
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.NoticeBar
@@ -245,7 +244,7 @@ private fun MonthPage(
     LazyColumn(
         Modifier.fillMaxSize().fadedEdges(list, Qashy.colors.background, bottom = false),
         list,
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = 8.dp, bottom = 104.dp),
     ) {
         item(key = "header") {
             Row(
@@ -263,9 +262,9 @@ private fun MonthPage(
                     Box(
                         Modifier
                             .height(44.dp)
-                            .clip(CircleShape)
+                            .clip(rounded(22.dp))
                             .clickable(role = Role.Button, onClick = thisMonth)
-                            .background(Qashy.colors.well, CircleShape)
+                            .background(Qashy.colors.well, rounded(22.dp))
                             .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -286,7 +285,7 @@ private fun MonthPage(
             item(key = "due") {
                 Text(
                     stringResource(R.string.due_now),
-                    Modifier.padding(start = 4.dp, top = 22.dp, bottom = 8.dp).semantics { heading() },
+                    Modifier.padding(start = 4.dp, top = Qashy.room.section, bottom = Qashy.room.gap).semantics { heading() },
                     color = Qashy.colors.muted,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
@@ -328,7 +327,7 @@ private fun MonthPage(
                     },
                     Modifier
                         .animateItem()
-                        .padding(start = 4.dp, end = 4.dp, top = 22.dp, bottom = 8.dp)
+                        .padding(start = 4.dp, end = 4.dp, top = Qashy.room.section, bottom = Qashy.room.gap)
                         .semantics { heading() },
                     color = Qashy.colors.muted,
                     fontSize = 14.sp,
@@ -349,9 +348,9 @@ private fun RoundButton(icon: ImageVector, label: String, onClick: (() -> Unit)?
         Modifier
             .size(44.dp)
             .alpha(if (onClick != null) 1f else 0.35f)
-            .clip(CircleShape)
+            .clip(rounded(22.dp))
             .clickable(enabled = onClick != null, role = Role.Button) { onClick?.invoke() }
-            .background(Qashy.colors.well, CircleShape),
+            .background(Qashy.colors.well, rounded(22.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = label, Modifier.size(20.dp))
@@ -379,7 +378,7 @@ private fun Summary(
     val figure = formatRounded(abs(shown), home)
     Column(Modifier.fillMaxWidth()) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val size = if (formatRounded(abs(amount), home).length > 8) 46.sp else 62.sp
+            val size = if (formatRounded(abs(amount), home).length > 8) Qashy.room.longFigure else Qashy.room.figure
             Text(figure, Modifier.alignByBaseline(), style = QashyText.number, fontSize = size, lineHeight = size * 1.1f)
             Text(
                 stringResource(
@@ -397,7 +396,7 @@ private fun Summary(
         }
         Text(explain(standing, title, home, month, today, past), Modifier.padding(top = 4.dp), color = Qashy.colors.muted)
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Qashy.room.between + 8.dp))
         if (standing != null) {
             val name = stringResource(R.string.budget_named, title)
             val words = verdict(standing, home, today, past)
@@ -418,7 +417,7 @@ private fun Summary(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(Qashy.colors.well, RoundedCornerShape(32.dp))
+                    .background(Qashy.colors.well, rounded(32.dp))
                     .padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -508,35 +507,44 @@ private fun ExpenseRow(model: HomeViewModel, expense: Expense, category: Categor
         stringResource(R.string.waiting_rate).takeIf { expense.ratePending },
     ).joinToString(", ")
 
+    val room = Qashy.room
     SwipeRow(
         toLeft = SwipeAction(stringResource(R.string.delete), destructive = true) { model.delete(expense, title) },
         toRight = SwipeAction(stringResource(R.string.edit)) { model.edit(expense) },
-        modifier = modifier.padding(bottom = 8.dp),
+        modifier = modifier.padding(bottom = room.gap),
     ) {
-        Row(
+        ExpenseCard(
+            expense.logo ?: category?.logo,
+            title,
+            detail,
+            if (waiting) original.orEmpty() else formatMoney(expense.amountMinor, home),
             Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.edit)) { model.edit(expense) }
-                .background(Qashy.colors.card, RoundedCornerShape(22.dp))
-                .heightIn(min = 68.dp)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            LogoTile(expense.logo ?: category?.logo, title, 42.dp, radius = 15.dp)
-            Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (detail.isNotEmpty()) {
-                    Text(detail, color = Qashy.colors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                .clip(rounded(22.dp))
+                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.edit)) { model.edit(expense) },
+        )
+    }
+}
+
+/** An expense on its card. [modifier] comes ahead of what is drawn, so that a press dips the whole card. */
+@Composable
+internal fun ExpenseCard(logo: String?, title: String, detail: String, amount: String, modifier: Modifier = Modifier) {
+    val room = Qashy.room
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(Qashy.colors.card, rounded(22.dp))
+            .heightIn(min = room.row)
+            .padding(horizontal = room.rowSide, vertical = room.rowPad),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        LogoTile(logo, title, room.logo, radius = 15.dp)
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (detail.isNotEmpty()) {
+                Text(detail, color = Qashy.colors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(
-                if (waiting) original.orEmpty() else formatMoney(expense.amountMinor, home),
-                style = QashyText.number,
-                fontSize = 18.sp,
-                maxLines = 1,
-            )
         }
+        Text(amount, style = QashyText.number, fontSize = 18.sp, maxLines = 1)
     }
 }

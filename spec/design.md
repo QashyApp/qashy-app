@@ -21,6 +21,11 @@ Material 3 underneath, with custom budget visuals, swipe rows and sheets. Large 
 
 The theme is Dark (default), Light, or Same as phone, which follows the phone's dark theme.
 
+The app's shape is the owner's to choose, under Settings, Appearance, with the theme, the accent and the budget look. A choice takes hold at once, gliding from the old one, and is kept on the device and in its backups.
+
+- Corners: Round (default), Soft or Sharp.
+- Spacing: Roomy (default) or Compact, for the screens. Sheets stay as they are.
+
 When a change alters Home's figure, a budget's remainder or the Subs total, it counts to the new value. A small vibration confirms a save, a delete and Mark paid; it follows the phone's touch feedback setting.
 
 Accents, with the color drawn on top of each:
@@ -223,5 +228,5 @@ Settings, under Your data.
 
 ## Not decided
 
-- Settings beyond theme, accent, budget look, limit history, categories, the lock, backups and sync. A month starts on the 1st and vibration has no switch.
+- Settings beyond theme, accent, budget look, corners, spacing, limit history, categories, the lock, backups and sync. A month starts on the 1st and vibration has no switch.
 - Multiply and divide on the keypad are not part of this design.

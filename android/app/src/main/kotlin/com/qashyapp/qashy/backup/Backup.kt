@@ -3,12 +3,20 @@ package com.qashyapp.qashy.backup
 import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.BudgetLook
+import com.qashyapp.qashy.data.Corners
+import com.qashyapp.qashy.data.Look
+import com.qashyapp.qashy.data.Spacing
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Counts
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.db.Image
 import com.qashyapp.qashy.db.Subscription
+
+/** The shape a backup asks for. A choice it leaves out stays as the phone has it. */
+data class BackupLook(val corners: Corners? = null, val spacing: Spacing? = null) {
+    fun over(look: Look) = Look(corners ?: look.corners, spacing ?: look.spacing)
+}
 
 /** The settings a backup carries: none about the lock, and none that only mean something on one phone. */
 data class BackupSettings(
@@ -18,6 +26,7 @@ data class BackupSettings(
     val budgetLook: BudgetLook,
     val homeBudget: String?,
     val preserveHistory: Boolean,
+    val look: BackupLook = BackupLook(),
 )
 
 /** The lock chosen in first setup, for a restore made there. */

@@ -3,6 +3,9 @@ package com.qashyapp.qashy.backup
 import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.BudgetLook
+import com.qashyapp.qashy.data.Corners
+import com.qashyapp.qashy.data.Look
+import com.qashyapp.qashy.data.Spacing
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.db.Budget
 import com.qashyapp.qashy.db.BudgetLimit
@@ -98,6 +101,29 @@ class BackupTest {
     }
 
     @Test
+    fun `the chosen look comes back`() {
+        val shaped = backup.copy(settings = backup.settings.copy(look = BackupLook(Corners.Sharp, Spacing.Compact)))
+        assertSame(shaped, backupFromJson(shaped.toJson()))
+        val restoring = Restoring(shaped.settings)
+        assertEquals(restoring, restoringFromJson(restoring.toJson()))
+    }
+
+    @Test
+    fun `a backup from before there were looks says nothing of them`() {
+        assertFalse(JSONObject(backup.toJson()).getJSONObject("settings").has("look"))
+        assertEquals(BackupLook(), backupFromJson(backup.toJson()).settings.look)
+    }
+
+    @Test
+    fun `a choice that is missing or unknown leaves the phone's own`() {
+        fun read(look: JSONObject) = backupFromJson(changed { getJSONObject("settings").put("look", look) }).settings.look
+        val newer = read(JSONObject().put("corners", "Squircle").put("spacing", "Compact").put("bar", "Pill"))
+        assertEquals(BackupLook(spacing = Spacing.Compact), newer)
+        assertEquals(BackupLook(), read(JSONObject()))
+        assertEquals(Look(Corners.Soft, Spacing.Compact), newer.over(Look(Corners.Soft, Spacing.Roomy)))
+    }
+
+    @Test
     fun `an unprotected file is the JSON itself`() {
         val file = files.write(backup, null)
         assertFalse(files.isProtected(file))
@@ -171,6 +197,7 @@ class BackupTest {
             changed { first("budgets").remove("firstDay") },
             changed { first("subscriptions").put("every", 0) },
             changed { getJSONObject("settings").put("theme", "Sepia") },
+            changed { getJSONObject("settings").put("look", "Sharp") },
             changed { remove("images") },
             changed { first("expenses").put("amountMinor", Long.MAX_VALUE) },
             changed { first("expenses").put("day", "1899-12-31") },

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +45,7 @@ import com.qashyapp.qashy.expense.Calculator
 import com.qashyapp.qashy.sync.listed
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.DangerButton
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.Notice
@@ -84,13 +84,13 @@ fun DataSection(backup: BackupViewModel) {
         stringResource(R.string.your_data),
         color = Qashy.colors.muted,
         fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = 4.dp, top = 22.dp, bottom = 8.dp).semantics { heading() },
+        modifier = Modifier.padding(start = 4.dp, top = Qashy.room.section, bottom = Qashy.room.gap).semantics { heading() },
     )
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Qashy.colors.card, RoundedCornerShape(28.dp))
-            .padding(horizontal = 18.dp, vertical = 4.dp),
+            .background(Qashy.colors.card, rounded(28.dp))
+            .padding(horizontal = Qashy.room.inside, vertical = 4.dp),
     ) {
         DataRow(stringResource(R.string.export), stringResource(R.string.export_detail), backup::openExport)
         HorizontalDivider(color = Qashy.colors.line)
@@ -109,7 +109,7 @@ private fun DataRow(title: String, detail: String, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 68.dp),
+            .heightIn(min = Qashy.room.row),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -194,7 +194,7 @@ private fun RestoreSheet(backup: BackupViewModel, found: Backup) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(Qashy.colors.well, RoundedCornerShape(22.dp))
+                .background(Qashy.colors.well, rounded(22.dp))
                 .padding(horizontal = 18.dp, vertical = 12.dp),
         ) {
             val theirs = found.counts

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +27,7 @@ import com.qashyapp.qashy.logo.LogoPicker
 import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.logo.PickedImage
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Sheet
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetField
@@ -65,7 +65,7 @@ fun CategorySheet(
                 name,
                 96.dp,
                 Modifier
-                    .clip(RoundedCornerShape(32.dp))
+                    .clip(rounded(32.dp))
                     .clickable(role = Role.Button, onClickLabel = change) { picking = true },
                 radius = 32.dp,
             )

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.rounded
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -121,7 +121,7 @@ private fun Toast(notice: Notice, onUndo: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Qashy.colors.ink, RoundedCornerShape(18.dp))
+            .background(Qashy.colors.ink, rounded(18.dp))
             .heightIn(min = 52.dp)
             .padding(start = 16.dp, end = 4.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
@@ -141,7 +141,7 @@ private fun Toast(notice: Notice, onUndo: () -> Unit) {
         Box(
             Modifier
                 .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(rounded(14.dp))
                 .clickable(role = Role.Button, onClick = onUndo)
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,

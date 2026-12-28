@@ -1,5 +1,8 @@
 package com.qashyapp.qashy.shell
 
+import com.qashyapp.qashy.data.Look
+import com.qashyapp.qashy.settings.AppearanceScreen
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.centered
 import android.os.Build
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -30,7 +33,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -94,6 +96,9 @@ private sealed interface Route : NavKey {
 
     @Serializable
     data object Categories : Route
+
+    @Serializable
+    data object Appearance : Route
 }
 
 /** The four tabs. Back from any of them returns to Home. */
@@ -102,6 +107,7 @@ fun MainShell(
     settings: Settings,
     onTheme: (ThemeMode) -> Unit,
     onAccent: (Accent) -> Unit,
+    onLook: ((Look) -> Look) -> Unit,
     security: SecurityViewModel,
     biometrics: Biometrics,
     container: AppContainer,
@@ -165,6 +171,11 @@ fun MainShell(
         if (tab != Tab.Home) backStack.add(Route.Of(tab))
     }
 
+    // Only from a tab, so that a second tap during the fade cannot open a screen twice.
+    fun open(route: Route) {
+        if (backStack.last() is Route.Of) backStack.add(route)
+    }
+
     val request by container.request.collectAsStateWithLifecycle()
     LaunchedEffect(request) {
         when (request) {
@@ -203,8 +214,6 @@ fun MainShell(
                         Tab.Subs -> SubsScreen(subs, categories, container.rates, settings.lockedReminders)
                         Tab.Settings -> SettingsScreen(
                             settings,
-                            onTheme,
-                            onAccent,
                             security,
                             biometrics,
                             categories,
@@ -212,11 +221,15 @@ fun MainShell(
                             backup,
                             sync,
                             passwordOn,
-                            onCategories = { backStack.add(Route.Categories) },
+                            onCategories = { open(Route.Categories) },
+                            onAppearance = { open(Route.Appearance) },
                         )
                     }
                 }
-                entry<Route.Categories> { CategoriesScreen(categories) { backStack.removeLastOrNull() } }
+                entry<Route.Categories> { CategoriesScreen(categories) { backStack.remove(Route.Categories) } }
+                entry<Route.Appearance> {
+                    AppearanceScreen(settings, onTheme, onAccent, budgets::setLook, onLook) { backStack.remove(Route.Appearance) }
+                }
             },
         )
         // The last tab stays lit while the bar slides away from a screen above it.
@@ -254,7 +267,7 @@ private fun NavBar(selected: Tab, onSelect: (Tab) -> Unit) {
             Modifier
                 .offset { IntOffset(pill.roundToPx(), 12.dp.roundToPx()) }
                 .size(width = 64.dp, height = 34.dp)
-                .background(Qashy.colors.pill, RoundedCornerShape(17.dp)),
+                .background(Qashy.colors.pill, rounded(17.dp)),
         )
         Row(Modifier.selectableGroup()) {
             Tab.entries.forEach { tab ->

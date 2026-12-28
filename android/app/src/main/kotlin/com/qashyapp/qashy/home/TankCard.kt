@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,9 +42,10 @@ import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.budget.Standing
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.rounded
 
-/** How high a full tank stands. */
-private val FULL = 150.dp
+/** How far below the top a full tank stays, clear of the words. */
+private val HEADROOM = 46.dp
 
 /** What is left standing in a tank that is over budget. */
 private val SPILLED = 28.dp
@@ -57,8 +57,11 @@ private val SPILLED = 28.dp
 @Composable
 fun TankCard(standing: Standing, past: Boolean, line: String, spoken: String) {
     val over = standing.left < 0
+    val tall = Qashy.room.card
+    val full = tall - HEADROOM
     val share = when {
-        over -> SPILLED / FULL
+        // Read against the roomy tank, so that changing the room doesn't set the water moving.
+        over -> SPILLED / (196.dp - HEADROOM)
         standing.limit <= 0 -> 0f
         else -> (standing.left.toFloat() / standing.limit).coerceIn(0f, 1f)
     }
@@ -83,8 +86,8 @@ fun TankCard(standing: Standing, past: Boolean, line: String, spoken: String) {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(196.dp)
-            .clip(RoundedCornerShape(32.dp))
+            .height(tall)
+            .clip(rounded(32.dp))
             .background(card)
             .clearAndSetSemantics { contentDescription = spoken }
             .drawWithCache {
@@ -107,7 +110,7 @@ fun TankCard(standing: Standing, past: Boolean, line: String, spoken: String) {
                 val dashes = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
                 val words = measurer.measure(pace, style)
                 onDrawBehind {
-                    val height = level.value.coerceAtLeast(0f) * FULL.toPx()
+                    val height = level.value.coerceAtLeast(0f) * full.toPx()
                     val surface = size.height - height
                     val wavy = height > 0.5f
                     if (wavy) {
@@ -115,7 +118,7 @@ fun TankCard(standing: Standing, past: Boolean, line: String, spoken: String) {
                         translate(-phase * period, surface - 13.dp.toPx()) { drawPath(wave, liquid) }
                     }
                     if (elapsed != null) {
-                        val y = size.height - (1 - elapsed) * FULL.toPx()
+                        val y = size.height - (1 - elapsed) * full.toPx()
                         drawLine(ink.copy(alpha = 0.6f), Offset(0f, y), Offset(size.width, y), 2.dp.toPx(), pathEffect = dashes)
                         // The words sit on their line, and change ink where the water covers them.
                         val end = if (layoutDirection == LayoutDirection.Rtl) 18.dp.toPx() else size.width - 18.dp.toPx() - words.size.width

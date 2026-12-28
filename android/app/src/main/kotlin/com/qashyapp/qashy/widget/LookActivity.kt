@@ -72,7 +72,7 @@ class LookActivity : ComponentActivity() {
             val settings by container.settings.settings.collectAsStateWithLifecycle(null)
             val current = settings ?: return@setContent
             SystemBars(current.theme, current.accent)
-            QashyTheme(current.theme, current.accent) {
+            QashyTheme(current.theme, current.accent, current.look) {
                 Looks(current, current.widgetLook(id)) { look ->
                     container.inBackground {
                         container.settings.setWidgetLook(id, look)

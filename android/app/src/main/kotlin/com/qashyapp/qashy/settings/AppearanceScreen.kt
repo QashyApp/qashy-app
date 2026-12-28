@@ -1,0 +1,282 @@
+package com.qashyapp.qashy.settings
+
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.sp
+import com.qashyapp.qashy.R
+import com.qashyapp.qashy.data.Accent
+import com.qashyapp.qashy.data.BudgetLook
+import com.qashyapp.qashy.data.Corners
+import com.qashyapp.qashy.data.Look
+import com.qashyapp.qashy.data.Settings
+import com.qashyapp.qashy.data.Spacing
+import com.qashyapp.qashy.data.ThemeMode
+import com.qashyapp.qashy.home.ExpenseCard
+import com.qashyapp.qashy.money.formatMoney
+import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.color
+import com.qashyapp.qashy.theme.colorsFor
+import com.qashyapp.qashy.theme.rounded
+import com.qashyapp.qashy.ui.Icons
+import com.qashyapp.qashy.ui.Segmented
+import com.qashyapp.qashy.ui.SheetButton
+import com.qashyapp.qashy.ui.fadedEdges
+
+/** How the app looks and how much fits on it. A choice takes hold at once. */
+@Composable
+fun AppearanceScreen(
+    settings: Settings,
+    onTheme: (ThemeMode) -> Unit,
+    onAccent: (Accent) -> Unit,
+    onBudgetLook: (BudgetLook) -> Unit,
+    onLook: ((Look) -> Look) -> Unit,
+    onDone: () -> Unit,
+) {
+    val scroll = rememberScrollState()
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .fadedEdges(scroll, Qashy.colors.background, bottom = false)
+            .verticalScroll(scroll)
+            .padding(start = Qashy.room.side, end = Qashy.room.side, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(Qashy.room.between),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(top = Qashy.room.top), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.appearance), Modifier.weight(1f).semantics { heading() }, style = QashyText.title)
+            SheetButton(stringResource(R.string.done), onDone)
+        }
+        Sample(settings.currency)
+        Choices {
+            Choice(stringResource(R.string.theme)) {
+                Segmented(
+                    options = ThemeMode.entries,
+                    selected = settings.theme,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                ThemeMode.Light -> R.string.theme_light
+                                ThemeMode.Dark -> R.string.theme_dark
+                                ThemeMode.System -> R.string.theme_system
+                            },
+                        )
+                    },
+                    onSelect = onTheme,
+                    // The longest of the three by far.
+                    weight = { if (it == ThemeMode.System) 1.8f else 1f },
+                )
+            }
+            Choice(stringResource(R.string.accent)) {
+                AccentPicker(settings.accent, onAccent)
+                if (settings.accent == Accent.Wallpaper) {
+                    Text(stringResource(R.string.wallpaper_note), color = Qashy.colors.muted, fontSize = 13.sp)
+                }
+            }
+        }
+        Choices {
+            Choice(stringResource(R.string.corners)) {
+                Segmented(
+                    options = Corners.entries,
+                    selected = settings.look.corners,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                Corners.Round -> R.string.corners_round
+                                Corners.Soft -> R.string.corners_soft
+                                Corners.Sharp -> R.string.corners_sharp
+                            },
+                        )
+                    },
+                    onSelect = { corners -> onLook { it.copy(corners = corners) } },
+                )
+            }
+            Choice(stringResource(R.string.spacing)) {
+                Segmented(
+                    options = Spacing.entries,
+                    selected = settings.look.spacing,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                Spacing.Roomy -> R.string.spacing_roomy
+                                Spacing.Compact -> R.string.spacing_compact
+                            },
+                        )
+                    },
+                    onSelect = { spacing -> onLook { it.copy(spacing = spacing) } },
+                )
+            }
+            Choice(stringResource(R.string.budget_look)) {
+                Segmented(
+                    options = BudgetLook.entries,
+                    selected = settings.budgetLook,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                BudgetLook.Ring -> R.string.look_ring
+                                BudgetLook.Tank -> R.string.look_tank
+                                BudgetLook.Days -> R.string.look_days
+                            },
+                        )
+                    },
+                    onSelect = onBudgetLook,
+                )
+            }
+        }
+    }
+}
+
+/** A made-up expense, drawn as Home draws one, so that a choice can be judged from here. */
+@Composable
+private fun Sample(currency: String) {
+    ExpenseCard(
+        "icon:restaurant",
+        stringResource(R.string.sample_expense),
+        stringResource(R.string.category_food),
+        formatMoney(SAMPLE_MINOR, currency),
+        // It is a picture, not an expense to be read out.
+        Modifier.clearAndSetSemantics {},
+    )
+}
+
+/** A card holding some choices. */
+@Composable
+private fun Choices(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Qashy.colors.card, rounded(28.dp))
+            .padding(Qashy.room.inside),
+        verticalArrangement = Arrangement.spacedBy(Qashy.room.inside),
+        content = content,
+    )
+}
+
+/** One choice under its name. */
+@Composable
+private fun Choice(name: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(name, fontWeight = FontWeight.SemiBold)
+        content()
+    }
+}
+
+/** Two rows of swatches. The chosen one squares off and gets a ring. */
+@Composable
+private fun AccentPicker(selected: Accent, onSelect: (Accent) -> Unit) {
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Accent.entries.chunked(ACCENTS_A_ROW).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                row.forEach { Swatch(it, it == selected) { onSelect(it) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Swatch(accent: Accent, on: Boolean, onSelect: () -> Unit) {
+    val ink = Qashy.colors.ink
+    // Only the choosing springs, so that the corner keeps step with every other while Corners changes.
+    val chosen by animateFloatAsState(
+        if (on) 1f else 0f,
+        spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium),
+        label = "chosen",
+    )
+    val corner = lerp(Qashy.corner(24.dp), Qashy.corner(16.dp), chosen).coerceAtLeast(0.dp)
+    val shape = RoundedCornerShape(corner)
+    val name = stringResource(accent.label)
+    // The wallpaper's swatch is in the phone's own colors, whatever is chosen now.
+    val phone = if (accent == Accent.Wallpaper) {
+        val context = LocalContext.current
+        val configuration = LocalConfiguration.current
+        remember(context, configuration) { colorsFor(context, ThemeMode.Dark, accent) }
+    } else {
+        null
+    }
+    Box(
+        Modifier
+            .size(48.dp)
+            // Ahead of what is drawn, so that a press dips the whole swatch.
+            .selectable(on, role = Role.RadioButton, onClick = onSelect)
+            // Outside the swatch, which keeps its full size. The corners share their centres.
+            .drawBehind {
+                if (!on) return@drawBehind
+                val out = 4.dp.toPx()
+                drawRoundRect(
+                    color = ink,
+                    topLeft = Offset(-out, -out),
+                    size = Size(size.width + 2 * out, size.height + 2 * out),
+                    cornerRadius = CornerRadius(corner.toPx() + out),
+                    style = Stroke(2.dp.toPx()),
+                )
+            }
+            .clip(shape)
+            .background(phone?.accent ?: accent.color)
+            .semantics { contentDescription = name },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (phone != null) Icon(Icons.image, contentDescription = null, Modifier.size(22.dp), tint = phone.onAccent)
+    }
+}
+
+private const val ACCENTS_A_ROW = 5
+
+/** The price of the sample, in the smallest unit of the home currency. */
+private const val SAMPLE_MINOR = 1_600L
+
+private val Accent.label: Int
+    get() = when (this) {
+        Accent.Blue -> R.string.accent_blue
+        Accent.Marigold -> R.string.accent_marigold
+        Accent.Jade -> R.string.accent_jade
+        Accent.Orchid -> R.string.accent_orchid
+        Accent.Aqua -> R.string.accent_aqua
+        Accent.Lime -> R.string.accent_lime
+        Accent.Tangerine -> R.string.accent_tangerine
+        Accent.Rose -> R.string.accent_rose
+        Accent.Sand -> R.string.accent_sand
+        Accent.Wallpaper -> R.string.accent_wallpaper
+    }

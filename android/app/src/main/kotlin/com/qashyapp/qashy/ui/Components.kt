@@ -22,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -48,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.rounded
 
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
@@ -56,7 +56,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .background(if (enabled) Qashy.colors.accent else Qashy.colors.well, RoundedCornerShape(28.dp))
+            .background(if (enabled) Qashy.colors.accent else Qashy.colors.well, rounded(28.dp))
             .padding(horizontal = 20.dp, vertical = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -101,7 +101,7 @@ fun <T> Segmented(
     Row(
         modifier
             .fillMaxWidth()
-            .background(Qashy.colors.well, RoundedCornerShape(24.dp))
+            .background(Qashy.colors.well, rounded(24.dp))
             .padding(4.dp)
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -114,7 +114,7 @@ fun <T> Segmented(
                     .weight(weight(option))
                     .heightIn(min = 44.dp)
                     .selectable(on, role = Role.RadioButton) { onSelect(option) }
-                    .background(fill, RoundedCornerShape(20.dp)),
+                    .background(fill, rounded(20.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 // A long word in large text shrinks to fit: it never breaks in the middle.
@@ -146,10 +146,12 @@ fun SwitchRow(
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(rounded(16.dp))
             .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .alpha(if (enabled) 1f else 0.6f)
-            .padding(vertical = if (detail.isEmpty()) 8.dp else 14.dp),
+            // Compact closes up around the switch, but not below a finger's width.
+            .heightIn(min = 48.dp)
+            .padding(vertical = if (detail.isEmpty()) Qashy.room.rowPad else Qashy.room.inside - 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -184,9 +186,9 @@ fun TabScreen(title: String, content: @Composable ColumnScope.() -> Unit) {
             .statusBarsPadding()
             .fadedEdges(scroll, Qashy.colors.background, bottom = false)
             .verticalScroll(scroll)
-            .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 32.dp),
+            .padding(start = Qashy.room.side, end = Qashy.room.side, top = Qashy.room.top, bottom = 32.dp),
     ) {
-        Text(title, style = QashyText.title, modifier = Modifier.padding(bottom = 18.dp).semantics { heading() })
+        Text(title, style = QashyText.title, modifier = Modifier.padding(bottom = Qashy.room.inside).semantics { heading() })
         content()
     }
 }
@@ -200,7 +202,7 @@ fun ComingSoon(text: String) {
     Box(
         Modifier
             .fillMaxWidth()
-            .background(Qashy.colors.well, RoundedCornerShape(32.dp))
+            .background(Qashy.colors.well, rounded(32.dp))
             .padding(22.dp),
     ) {
         Text(text, fontWeight = FontWeight.SemiBold)
@@ -212,11 +214,11 @@ fun ComingSoon(text: String) {
 fun AddButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .padding(end = 20.dp, bottom = 18.dp)
+            .padding(end = Qashy.room.side, bottom = 18.dp)
             .size(68.dp)
             // The shadow comes after the tap, so that it dips with the button.
             .clickable(role = Role.Button, onClick = onClick)
-            .shadow(10.dp, RoundedCornerShape(24.dp))
+            .shadow(10.dp, rounded(24.dp))
             .background(Qashy.colors.accent),
         contentAlignment = Alignment.Center,
     ) {

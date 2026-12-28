@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -39,6 +39,7 @@ import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.STILL_HERE_MILLIS
 import com.qashyapp.qashy.ui.rememberConfirm
 import com.qashyapp.qashy.ui.shortDate
@@ -47,7 +48,8 @@ import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val CARD = RoundedCornerShape(22.dp)
+private val CARD: Shape
+    @Composable get() = rounded(22.dp)
 
 /** What a charge comes to: in the home currency once there is a rate, in its own until then. */
 fun SubItem.amount(home: String): String =
@@ -72,15 +74,16 @@ fun DueCard(
         today.minusDays(1) -> stringResource(R.string.yesterday)
         else -> shortDate(due, today)
     }
-    SlideAway(modifier.padding(bottom = 8.dp)) { leave ->
+    val room = Qashy.room
+    SlideAway(modifier.padding(bottom = room.gap)) { leave ->
         // One row, unless large text or a narrow screen would cut the price: then the buttons go below.
         FlowRow(
             Modifier
                 .fillMaxWidth()
                 .background(Qashy.colors.card, CARD)
                 .border(1.5.dp, Qashy.colors.accent, CARD)
-                .heightIn(min = 72.dp)
-                .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                .heightIn(min = room.row + 4.dp)
+                .padding(start = room.rowSide - 2.dp, end = 10.dp, top = room.rowPad, bottom = room.rowPad),
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
             itemVerticalAlignment = Alignment.CenterVertically,
@@ -91,7 +94,7 @@ fun DueCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                LogoTile(item.sub.logo ?: category?.logo, title, 42.dp, radius = 15.dp)
+                LogoTile(item.sub.logo ?: category?.logo, title, room.logo, radius = 15.dp)
                 Column {
                     Text(title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("$day, ${item.amount(home)}", color = Qashy.colors.muted, fontSize = 13.sp, maxLines = 1, softWrap = false)
@@ -126,7 +129,7 @@ internal fun TextAction(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(height / 2)
+    val shape = rounded(height / 2)
     Box(
         modifier
             .heightIn(min = height)

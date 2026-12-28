@@ -25,8 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -53,6 +51,7 @@ import com.qashyapp.qashy.money.currencySymbol
 import com.qashyapp.qashy.money.formatWhole
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.QuietButton
@@ -117,7 +116,7 @@ internal fun BudgetStep(setup: SetupViewModel, onNext: () -> Unit) {
                     Modifier
                         .heightIn(min = 48.dp)
                         .selectable(on, role = Role.RadioButton) { setup.amount = preset }
-                        .background(if (on) Qashy.colors.accent else Qashy.colors.card, RoundedCornerShape(24.dp))
+                        .background(if (on) Qashy.colors.accent else Qashy.colors.card, rounded(24.dp))
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -140,7 +139,7 @@ private fun RoundButton(symbol: String, label: String, onClick: () -> Unit) {
         Modifier
             .size(56.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .background(Qashy.colors.card, CircleShape)
+            .background(Qashy.colors.card, rounded(28.dp))
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
@@ -174,7 +173,7 @@ internal fun DoneStep(setup: SetupViewModel, biometrics: Biometrics) {
                         scaleY = 0.6f + 0.4f * pop.value
                         alpha = pop.value.coerceIn(0f, 1f)
                     }
-                    .background(Qashy.colors.accent, RoundedCornerShape(40.dp)),
+                    .background(Qashy.colors.accent, rounded(40.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.check, contentDescription = null, Modifier.size(60.dp), tint = Qashy.colors.onAccent)
@@ -189,7 +188,7 @@ internal fun DoneStep(setup: SetupViewModel, biometrics: Biometrics) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(Qashy.colors.card, RoundedCornerShape(28.dp))
+                    .background(Qashy.colors.card, rounded(28.dp))
                     .padding(horizontal = 18.dp, vertical = 6.dp),
             ) {
                 SummaryRow(R.string.summary_currency, currencyLabel(setup.currency))

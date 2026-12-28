@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.expense
 
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.DialogButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -214,7 +214,7 @@ private fun AmountDetails(draft: ExpenseDraft, today: LocalDate, onDate: () -> U
             Text(
                 text,
                 Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(rounded(12.dp))
                     .clickable(role = Role.Button, onClick = onCorrect)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 color = Qashy.colors.muted,
@@ -226,9 +226,9 @@ private fun AmountDetails(draft: ExpenseDraft, today: LocalDate, onDate: () -> U
             Modifier
                 .padding(top = 4.dp)
                 .heightIn(min = 40.dp)
-                .clip(RoundedCornerShape(20.dp))
+                .clip(rounded(20.dp))
                 .clickable(role = Role.Button, onClickLabel = stringResource(R.string.pick_date), onClick = onDate)
-                .background(Qashy.colors.well, RoundedCornerShape(20.dp))
+                .background(Qashy.colors.well, rounded(20.dp))
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),

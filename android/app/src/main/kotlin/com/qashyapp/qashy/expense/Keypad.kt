@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +36,7 @@ import com.qashyapp.qashy.money.currencySymbol
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Icons
 
 private const val KEYS = "123<456+789-.0%="
@@ -79,7 +79,7 @@ fun Keypad(decimals: Int, onKey: (Char) -> Unit, modifier: Modifier = Modifier, 
                                 }
                                 .background(
                                     if (operation) Qashy.colors.line else Qashy.colors.well,
-                                    RoundedCornerShape(24.dp),
+                                    rounded(24.dp),
                                 )
                                 .semantics { contentDescription = name },
                             contentAlignment = Alignment.Center,
