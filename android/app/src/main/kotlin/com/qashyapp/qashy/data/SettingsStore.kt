@@ -353,6 +353,15 @@ class SettingsStore(context: Context) {
         }
     }
 
+    /** The list as last read, as every change of any setting reads them all again. */
+    @Volatile private var looksRead: Pair<String, List<SavedLook>>? = null
+
+    /** A damaged list is an empty one, rather than a reason not to open. */
+    private fun keptLooks(kept: String): List<SavedLook> {
+        looksRead?.let { (of, looks) -> if (of == kept) return looks }
+        return runCatching { readSavedLooks(JSONArray(kept)) }.getOrDefault(emptyList()).also { looksRead = kept to it }
+    }
+
     private fun MutablePreferences.put(looks: List<SavedLook>) {
         this[SAVED_LOOKS] = looks.toJsonArray().toString()
     }
@@ -472,8 +481,7 @@ class SettingsStore(context: Context) {
             pairAgain = this[PAIR_AGAIN] ?: defaults.pairAgain,
             look = look(),
             lookOffered = this[LOOK_OFFERED] ?: defaults.lookOffered,
-            // A damaged list is an empty one, rather than a reason not to open.
-            savedLooks = this[SAVED_LOOKS]?.let { kept -> runCatching { readSavedLooks(JSONArray(kept)) }.getOrNull() }.orEmpty(),
+            savedLooks = this[SAVED_LOOKS]?.let(::keptLooks).orEmpty(),
             widgetLooks = asMap().entries.mapNotNull { (key, value) ->
                 val id = key.name.removePrefix(WIDGET_LOOK).takeIf { it != key.name }?.toIntOrNull()
                 val look = WidgetLook.entries.firstOrNull { it.name == value }

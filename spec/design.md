@@ -38,7 +38,7 @@ At the top of Appearance are whole looks to put on in one tap: Flat and Glass, a
 - Save this look keeps what is on, named "My look" and a number. It rests while what is on is saved already.
 - There is no limit. The looks fill two rows, and past that both run on to the side as one strip, with a soft shadow at a side that has more.
 - Holding a saved look renames or deletes it. Delete has Undo.
-- Random mix picks everything a saved look keeps by chance. Undo goes back to what was on before mixing.
+- Random mix picks everything a saved look keeps by chance, with Light or Dark as the theme. Undo goes back to what was on before mixing, and leaves once a saved look is put on.
 - Saved looks are kept in backups. Restoring a backup made before there were any keeps the device's own.
 
 ### Glass
@@ -272,5 +272,5 @@ Settings, under Your data.
 
 ## Not decided
 
-- Settings beyond theme, accent, budget look, corners, spacing, the bar, its + button and names, swipes, limit history, categories, the lock, backups and sync. A month starts on the 1st and vibration has no switch.
+- Settings beyond theme, accent, budget look, corners, spacing, the bar, its + button and names, saved looks, swipes, limit history, categories, the lock, backups and sync. A month starts on the 1st and vibration has no switch.
 - Multiply and divide on the keypad are not part of this design.

@@ -27,6 +27,7 @@
     <string name="appearance">Appearance</string>
     <string name="looks">Looks</string>
     <string name="save_look">Save this look</string>
+    <string name="saved_as">Saved as %1$s</string>
     <string name="random_mix">Random mix</string>
     <string name="mixed_notice">Mixed a new look</string>
     <string name="saved_look">Saved look</string>

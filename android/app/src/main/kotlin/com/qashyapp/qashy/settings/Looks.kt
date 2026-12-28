@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,10 +83,22 @@ import kotlin.math.min
 @Composable
 internal fun LookChoices(settings: Settings, model: LooksViewModel, onLook: ((Look) -> Look) -> Unit) {
     var held by rememberSaveable { mutableStateOf<String?>(null) }
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val inside = Qashy.room.inside
     val look = settings.look
     val saved = settings.savedLooks
     val worn = saved.firstOrNull(settings::wears)
+    val flat = look.looksLike(look.inFlat(Look()))
+    val glass = look.looksLike(look.inGlass())
+    // One is lit: the one last tapped while it is still what's on, as two can look the same.
+    val lit = picked?.takeIf { id ->
+        when (id) {
+            FLAT -> flat
+            GLASS -> glass
+            else -> saved.any { it.id == id && settings.wears(it) }
+        }
+    } ?: worn?.id ?: FLAT.takeIf { flat } ?: GLASS.takeIf { glass }
+    val confirm = rememberConfirm()
     val scroll = rememberScrollState()
     Column(
         // No room at the sides: the looks run on to the card's own edges.
@@ -99,16 +112,23 @@ internal fun LookChoices(settings: Settings, model: LooksViewModel, onLook: ((Lo
         )
         BoxWithConstraints(Modifier.fillMaxWidth().shadedSides(scroll)) {
             TwoRows(maxWidth - inside * 2, Modifier.horizontalScroll(scroll).padding(horizontal = inside)) {
-                val flat = look.inFlat(Look())
-                val glass = look.inGlass()
-                LookChip(stringResource(R.string.style_flat), worn == null && look.looksLike(flat), { onLook { it.inFlat(Look()) } })
-                LookChip(stringResource(R.string.style_glass), worn == null && look.looksLike(glass), { onLook { it.inGlass() } })
+                LookChip(stringResource(R.string.style_flat), lit == FLAT, {
+                    picked = FLAT
+                    onLook { it.inFlat(Look()) }
+                })
+                LookChip(stringResource(R.string.style_glass), lit == GLASS, {
+                    picked = GLASS
+                    onLook { it.inGlass() }
+                })
                 saved.forEach { one ->
                     key(one.id) {
                         LookChip(
                             one.name,
-                            one == worn,
-                            onClick = { model.wear(one) },
+                            one.id == lit,
+                            onClick = {
+                                picked = one.id
+                                model.wear(one)
+                            },
                             onHold = { held = one.id },
                             modifier = if (one.id == model.added) Modifier.comingIntoView(inside) { model.added = null } else Modifier,
                         )
@@ -121,8 +141,10 @@ internal fun LookChoices(settings: Settings, model: LooksViewModel, onLook: ((Lo
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val resources = LocalResources.current
-            SaveButton(enabled = worn == null, Modifier.weight(1f)) {
+            SaveButton(worn?.name, Modifier.weight(1f)) {
                 val taken = saved.mapTo(HashSet()) { it.name }
+                confirm()
+                picked = null
                 model.save(generateSequence(1) { it + 1 }.map { resources.getString(R.string.my_look, it) }.first { it !in taken })
             }
             SheetButton(stringResource(R.string.random_mix), model::mix, Modifier.weight(1f))
@@ -167,12 +189,17 @@ private fun LookChip(
 private fun Modifier.comingIntoView(clear: Dp, done: () -> Unit): Modifier {
     val into = remember { BringIntoViewRequester() }
     var size by remember { mutableStateOf(IntSize.Zero) }
-    val side = with(LocalDensity.current) { clear.toPx() }
+    // Whole pixels, as the room at the ends is laid out: a fraction past it can't be scrolled to.
+    val side = with(LocalDensity.current) { clear.roundToPx() }
     LaunchedEffect(Unit) {
-        // Once it has been placed.
-        withFrameNanos {}
-        into.bringIntoView(Rect(-side, 0f, size.width + side, size.height.toFloat()))
-        done()
+        try {
+            // Once it has been placed.
+            withFrameNanos {}
+            into.bringIntoView(Rect(-side.toFloat(), 0f, (size.width + side).toFloat(), size.height.toFloat()))
+        } finally {
+            // A finger that takes the strip over ends it too, or it would be asked for again.
+            done()
+        }
     }
     return bringIntoViewRequester(into).onSizeChanged { size = it }
 }
@@ -244,9 +271,12 @@ private fun Modifier.shadedSides(scroll: ScrollState): Modifier {
     }
 }
 
-/** A button in a dashed line: a place for one more. It rests while what is on is saved already. */
+/** A button in a dashed line: a place for one more. It rests while what is on is saved, as [savedAs]. */
 @Composable
-private fun SaveButton(enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun SaveButton(savedAs: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val enabled = savedAs == null
+    // Said as it changes, so that a save is heard as well as seen.
+    val state = savedAs?.let { stringResource(R.string.saved_as, it) }
     val line = Qashy.colors.muted
     val corner = Qashy.corner(28.dp)
     val there by animateFloatAsState(if (enabled) 1f else 0.45f, label = "save")
@@ -255,6 +285,7 @@ private fun SaveButton(enabled: Boolean, modifier: Modifier = Modifier, onClick:
             .heightIn(min = 48.dp)
             .alpha(there)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { if (state != null) stateDescription = state }
             .drawBehind {
                 val width = 1.5.dp.toPx()
                 val dashes = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
@@ -273,6 +304,10 @@ private fun SaveButton(enabled: Boolean, modifier: Modifier = Modifier, onClick:
     }
 }
 
+/** The ready-made looks, told from the saved ones, whose ids are random. */
+private const val FLAT = "flat"
+private const val GLASS = "glass"
+
 /** Renames or deletes one saved look. */
 @Composable
 private fun LookSheet(saved: SavedLook, model: LooksViewModel, onDismiss: () -> Unit) {
@@ -284,13 +319,15 @@ private fun LookSheet(saved: SavedLook, model: LooksViewModel, onDismiss: () -> 
             stringResource(R.string.save_name),
             onClick = {
                 val typed = name.text.toString().trim()
+                confirm()
                 close {
                     onDismiss()
-                    if (typed.isNotEmpty() && typed != saved.name) model.rename(saved, typed)
+                    if (typed != saved.name) model.rename(saved, typed)
                 }
             },
             Modifier.fillMaxWidth(),
             filled = true,
+            enabled = name.text.isNotBlank(),
         )
         SheetButton(
             stringResource(R.string.delete_look),

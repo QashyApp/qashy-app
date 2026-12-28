@@ -26,7 +26,11 @@ class LooksViewModel(private val store: SettingsStore) : ViewModel() {
 
     fun save(name: String) = change { added = store.saveLook(name) }
 
-    fun wear(saved: SavedLook) = change { store.wear(saved) }
+    fun wear(saved: SavedLook) = change {
+        // Another whole look: the last mix is no longer there to undo.
+        if (mixed?.first === notices.current) notices.clear()
+        store.wear(saved)
+    }
 
     fun rename(saved: SavedLook, name: String) = change { store.renameLook(saved.id, name) }
 
