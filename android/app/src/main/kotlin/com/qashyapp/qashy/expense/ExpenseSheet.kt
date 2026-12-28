@@ -52,6 +52,7 @@ import com.qashyapp.qashy.ui.DayPicker
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.SaveFailed
 import com.qashyapp.qashy.ui.AmountSheetBody
+import com.qashyapp.qashy.ui.DeleteButton
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetField
 import com.qashyapp.qashy.ui.openingFocus
@@ -73,6 +74,7 @@ fun ExpenseSheet(
     rates: Rates,
     onNewCategory: () -> Unit,
     onSave: (categoryName: String) -> Unit,
+    onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var currencies by rememberSaveable { mutableStateOf(false) }
@@ -151,6 +153,7 @@ fun ExpenseSheet(
                 onPickLogo = { picking = true },
             )
             if (!short) chips()
+            if (draft.editing != null) DeleteButton { close(onDelete) }
         }
     }
 

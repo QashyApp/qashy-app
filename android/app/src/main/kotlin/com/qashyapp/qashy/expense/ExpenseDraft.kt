@@ -1,6 +1,7 @@
 package com.qashyapp.qashy.expense
 
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +82,15 @@ class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
         if (value == day) return
         day = value
         forgetRate()
+    }
+
+    /** Starts this new one as [expense] over again: all of it but the date, which stays today. */
+    fun copy(expense: Expense) {
+        currency = expense.currency
+        expression = fromMinor(expense.originalMinor, expense.currency).plain()
+        name.setTextAndPlaceCursorAtEnd(expense.name)
+        logo = expense.logo
+        category = expense.categoryId
     }
 
     private fun forgetRate() {

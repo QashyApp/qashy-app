@@ -28,6 +28,7 @@ The app's shape is the owner's to choose, under Settings, Appearance, with the t
 - Bar: Dock (default), fixed to the bottom edge, or Pill, floating above it while the screen scrolls underneath.
 - + button: Corner (default), on Home and Subs; Beside the pill; or Middle, in the bar. Beside and Middle are on every tab: + adds a budget on Budget, a subscription on Subs and an expense elsewhere. Beside needs the pill, so a dock shows it in the corner.
 - Names under the bar's icons: shown (default) or hidden. With large text they shrink a little to fit, and are left out only where they cannot.
+- Swipes: what each way does, set for expenses, budgets and subscriptions separately (see Gestures).
 
 The bar stays on screen under Appearance, so that its choices show there. The line that says what just happened, with Undo, sits above the bar on whichever screen is up.
 
@@ -109,7 +110,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 
 ## Home
 
-- One month at a time, starting at this one. Arrows or a sideways swipe move between months, back to the first month with an expense. A swipe that starts on an expense works on the expense.
+- One month at a time, starting at this one. Arrows or a sideways swipe move between months, back to the first month with an expense. A swipe that starts on an expense works on the expense, unless both of its swipes are off.
 - A past month shows what was spent and how a monthly budget ended. A weekly or custom budget shows in the current month only.
 - The chosen budget: what is left, a per-day figure, and a ring with an even-pace mark. A tank and day bars are other looks, picked in Settings.
 - With no budget: what was spent this month and a prompt to create one.
@@ -142,7 +143,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 
 - Periods: week, month, or custom (start and end dates, optionally repeating).
 - A budget counts all spending unless it is limited to some categories. A deleted category drops out of it, and with none left it counts everything.
-- Tapping a budget edits it. Swiping it right shows it on Home, and the edit sheet can do the same.
+- Tapping a budget edits it. Unless changed (see Gestures), swiping it right shows it on Home, and the edit sheet can do the same.
 - Carry-over is a switch on each budget, off to start with. What is left, or overspent, moves to the next period, counted from when it was switched on. A one-off budget has nowhere to carry to.
 - "Preserve budget limit history", a setting that starts on: a finished period keeps the amount it had. Switched off, older amounts are deleted, and past periods and carry-over use the current amount.
 - Changing how often a budget comes round starts its history and carry-over again.
@@ -154,7 +155,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - A charge becomes an expense only when marked paid. Mark paid also works before the due date. Skip drops that one charge. Missed charges come up one at a time, oldest first.
 - The expense is dated the due date, or today when paid early, and remembers which subscription it came from. Deleting a subscription keeps its expenses and forgets the link.
 - A charge that has an expense already, as after moving the dates back, keeps that expense as it is: marking it paid only moves to the next date, and says so.
-- Tapping one edits it, swiping left deletes it and swiping right pauses or resumes it.
+- Tapping one edits it. Unless changed (see Gestures), swiping left deletes it and swiping right pauses or resumes it.
 - The tab is a timeline: the monthly or yearly total, a bar of paid against still to pay, a six-month comparison, then charges by date (due now, next 7 days, later this month, next month, paused).
 - The comparison covers subscription spending only. It starts at the first month the app was used. Tapping a month compares this month with it.
 
@@ -217,8 +218,11 @@ Settings, under Your data.
 
 ## Gestures
 
-- Swipe left to delete. It is deleted at once, and Undo, which shows for seven seconds, adds it back.
-- Swipe right on an expense to edit it, on a budget to show it on Home, or on a subscription to pause or resume it.
+- Out of the box, swipe left to delete, and swipe right on an expense to edit it, on a budget to show it on Home, or on a subscription to pause or resume it.
+- Under Appearance, each of the three lists sets its own left and right: Delete, Edit, Duplicate or Off, and on budgets Show on Home, on subscriptions Pause.
+- Duplicate adds an expense again at once, dated today and at today's rate, with Undo. On a budget or subscription it opens a new one filled in the same, to adjust before saving. A span or charge already past starts today. A copy of a paused subscription is not paused.
+- A delete happens at once, and Undo, which shows for seven seconds, adds it back.
+- The edit sheet of an expense, budget or subscription has a Delete button, so deleting never depends on a swipe.
 - Tapping a row edits it.
 
 ## Logos
@@ -233,5 +237,5 @@ Settings, under Your data.
 
 ## Not decided
 
-- Settings beyond theme, accent, budget look, corners, spacing, the bar, its + button and names, limit history, categories, the lock, backups and sync. A month starts on the 1st and vibration has no switch.
+- Settings beyond theme, accent, budget look, corners, spacing, the bar, its + button and names, swipes, limit history, categories, the lock, backups and sync. A month starts on the 1st and vibration has no switch.
 - Multiply and divide on the keypad are not part of this design.

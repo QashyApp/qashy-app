@@ -43,6 +43,7 @@ import com.qashyapp.qashy.money.fractionDigits
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.AmountSheetBody
 import com.qashyapp.qashy.ui.DayPicker
+import com.qashyapp.qashy.ui.DeleteButton
 import com.qashyapp.qashy.ui.SaveFailed
 import com.qashyapp.qashy.ui.Segmented
 import com.qashyapp.qashy.ui.SheetButton
@@ -65,6 +66,7 @@ fun BudgetSheet(
     today: LocalDate,
     onNewCategory: () -> Unit,
     onSave: () -> Unit,
+    onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var picking by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -163,6 +165,7 @@ fun BudgetSheet(
                     { draft.carries = it },
                 )
             }
+            if (draft.editing != null) DeleteButton { close(onDelete) }
         }
     }
 

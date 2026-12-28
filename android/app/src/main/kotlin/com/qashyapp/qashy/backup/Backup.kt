@@ -8,6 +8,8 @@ import com.qashyapp.qashy.data.Corners
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.data.Spacing
+import com.qashyapp.qashy.data.Swipe
+import com.qashyapp.qashy.data.Swipes
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Counts
@@ -22,6 +24,12 @@ data class BackupLook(
     val bar: BarStyle? = null,
     val plus: PlusPlace? = null,
     val names: Boolean? = null,
+    val expenseLeft: Swipe? = null,
+    val expenseRight: Swipe? = null,
+    val budgetLeft: Swipe? = null,
+    val budgetRight: Swipe? = null,
+    val subLeft: Swipe? = null,
+    val subRight: Swipe? = null,
 ) {
     fun over(look: Look) = Look(
         corners ?: look.corners,
@@ -29,6 +37,13 @@ data class BackupLook(
         bar ?: look.bar,
         plus ?: look.plus,
         names ?: look.names,
+        // An expense has nothing of its own to swipe to.
+        Swipes(
+            expenseLeft?.takeIf { it != Swipe.Own } ?: look.expenses.left,
+            expenseRight?.takeIf { it != Swipe.Own } ?: look.expenses.right,
+        ),
+        Swipes(budgetLeft ?: look.budgets.left, budgetRight ?: look.budgets.right),
+        Swipes(subLeft ?: look.subs.left, subRight ?: look.subs.right),
     )
 }
 

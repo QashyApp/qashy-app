@@ -56,6 +56,7 @@ import com.qashyapp.qashy.budget.Standing
 import com.qashyapp.qashy.budget.budgetTitle
 import com.qashyapp.qashy.category.CategoriesViewModel
 import com.qashyapp.qashy.data.BudgetLook
+import com.qashyapp.qashy.data.Swipes
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.logo.LogoTile
@@ -71,12 +72,12 @@ import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.LocalFloating
 import com.qashyapp.qashy.ui.PrimaryButton
-import com.qashyapp.qashy.ui.SwipeAction
 import com.qashyapp.qashy.ui.SwipeRow
 import com.qashyapp.qashy.ui.fadedEdges
 import com.qashyapp.qashy.ui.regionWeekStart
 import com.qashyapp.qashy.ui.rolling
 import com.qashyapp.qashy.ui.shortDate
+import com.qashyapp.qashy.ui.swipeAction
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -98,6 +99,7 @@ fun HomeScreen(
     budgets: BudgetViewModel,
     subs: SubsViewModel,
     look: BudgetLook,
+    swipes: Swipes,
     addFirst: () -> Boolean,
 ) {
     LifecycleResumeEffect(Unit) {
@@ -147,6 +149,7 @@ fun HomeScreen(
                     today,
                     weekStart,
                     look,
+                    swipes,
                     // Charges waiting show under this month only.
                     due = if (page == 0) subscriptions?.due(today) else emptyList(),
                     subs = subs,
@@ -172,6 +175,7 @@ private fun MonthPage(
     today: LocalDate,
     weekStart: DayOfWeek,
     look: BudgetLook,
+    swipes: Swipes,
     /** Null until they are read. */
     due: List<SubItem>?,
     subs: SubsViewModel,
@@ -288,7 +292,7 @@ private fun MonthPage(
             }
             items(expenses, key = { it.id }) { expense ->
                 val category = shown.categories.firstOrNull { it.id == expense.categoryId }
-                ExpenseRow(model, expense, category, Modifier.animateItem())
+                ExpenseRow(model, expense, category, swipes, Modifier.animateItem())
             }
         }
     }
@@ -446,7 +450,7 @@ private fun verdict(standing: Standing, home: String, today: LocalDate, past: Bo
 }
 
 @Composable
-private fun ExpenseRow(model: HomeViewModel, expense: Expense, category: Category?, modifier: Modifier) {
+private fun ExpenseRow(model: HomeViewModel, expense: Expense, category: Category?, swipes: Swipes, modifier: Modifier) {
     val home = model.home
     val title = expense.name.ifEmpty { category?.name.orEmpty() }
     val foreign = expense.currency != home
@@ -460,9 +464,12 @@ private fun ExpenseRow(model: HomeViewModel, expense: Expense, category: Categor
     ).joinToString(", ")
 
     val room = Qashy.room
+    val delete = { model.delete(expense, title) }
+    val edit = { model.edit(expense) }
+    val duplicate = { model.duplicate(expense, category?.name.orEmpty()) }
     SwipeRow(
-        toLeft = SwipeAction(stringResource(R.string.delete), destructive = true) { model.delete(expense, title) },
-        toRight = SwipeAction(stringResource(R.string.edit)) { model.edit(expense) },
+        toLeft = swipeAction(swipes.left, delete, edit, duplicate),
+        toRight = swipeAction(swipes.right, delete, edit, duplicate),
         modifier = modifier.padding(bottom = room.gap),
     ) {
         ExpenseCard(

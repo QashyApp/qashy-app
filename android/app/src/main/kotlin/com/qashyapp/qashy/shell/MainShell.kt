@@ -234,11 +234,11 @@ fun MainShell(
                 entryProvider = entryProvider {
                     entry<Route.Of> { route ->
                         when (route.tab) {
-                            Tab.Home -> HomeScreen(home, categories, budgets, subs, settings.budgetLook) {
+                            Tab.Home -> HomeScreen(home, categories, budgets, subs, settings.budgetLook, settings.look.expenses) {
                                 container.addFirstExpense.also { container.addFirstExpense = false }
                             }
-                            Tab.Budget -> BudgetScreen(budgets, categories, settings.budgetLook)
-                            Tab.Subs -> SubsScreen(subs, categories, container.rates, settings.lockedReminders)
+                            Tab.Budget -> BudgetScreen(budgets, categories, settings.budgetLook, settings.look.budgets)
+                            Tab.Subs -> SubsScreen(subs, categories, container.rates, settings.lockedReminders, settings.look.subs)
                             Tab.Settings -> SettingsScreen(
                                 settings,
                                 security,

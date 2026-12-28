@@ -62,6 +62,7 @@ import com.qashyapp.qashy.ui.AmountSheetBody
 import com.qashyapp.qashy.ui.CurrencyPills
 import com.qashyapp.qashy.ui.CurrencySheet
 import com.qashyapp.qashy.ui.DayPicker
+import com.qashyapp.qashy.ui.DeleteButton
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.SaveFailed
 import com.qashyapp.qashy.ui.Segmented
@@ -98,6 +99,7 @@ fun SubSheet(
     lock: LockedReminders,
     onNewCategory: () -> Unit,
     onSave: () -> Unit,
+    onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var currencies by rememberSaveable { mutableStateOf(false) }
@@ -181,6 +183,7 @@ fun SubSheet(
             Reminder(draft, lock)
 
             CategoryChips(categories, setOfNotNull(draft.category), onPick = { draft.category = it }, onNew = onNewCategory)
+            if (draft.editing != null) DeleteButton { close(onDelete) }
         }
     }
 

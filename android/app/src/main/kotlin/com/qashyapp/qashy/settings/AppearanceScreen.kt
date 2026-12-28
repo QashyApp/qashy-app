@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -23,7 +24,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +57,8 @@ import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.Spacing
+import com.qashyapp.qashy.data.Swipe
+import com.qashyapp.qashy.data.Swipes
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.home.ExpenseCard
 import com.qashyapp.qashy.money.formatMoney
@@ -170,7 +176,79 @@ fun AppearanceScreen(
                 )
             }
         }
+        SwipeChoices(settings.look, onLook)
     }
+}
+
+private enum class SwipeList(@StringRes val label: Int, @StringRes val own: Int?) {
+    Expenses(R.string.swipe_expenses, null),
+    Budgets(R.string.swipe_budgets, R.string.show_on_home),
+    Subs(R.string.swipe_subs, R.string.pause),
+}
+
+/** What a swipe each way does on a row, one list at a time. */
+@Composable
+private fun SwipeChoices(look: Look, onLook: ((Look) -> Look) -> Unit) {
+    var list by rememberSaveable { mutableStateOf(SwipeList.Expenses) }
+    val swipes = when (list) {
+        SwipeList.Expenses -> look.expenses
+        SwipeList.Budgets -> look.budgets
+        SwipeList.Subs -> look.subs
+    }
+
+    fun choose(change: (Swipes) -> Swipes) {
+        val of = list
+        onLook {
+            when (of) {
+                SwipeList.Expenses -> it.copy(expenses = change(it.expenses))
+                SwipeList.Budgets -> it.copy(budgets = change(it.budgets))
+                SwipeList.Subs -> it.copy(subs = change(it.subs))
+            }
+        }
+    }
+
+    Choices {
+        Choice(stringResource(R.string.swipes)) {
+            Segmented(
+                options = SwipeList.entries,
+                selected = list,
+                label = { stringResource(it.label) },
+                onSelect = { list = it },
+                // The longest name needs the most, with large text above all.
+                weight = { if (it == SwipeList.Expenses) 1.35f else 1f },
+            )
+        }
+        Choice(stringResource(R.string.swipe_left)) {
+            SwipeOptions(list, swipes.left) { swipe -> choose { it.copy(left = swipe) } }
+        }
+        Choice(stringResource(R.string.swipe_right)) {
+            SwipeOptions(list, swipes.right) { swipe -> choose { it.copy(right = swipe) } }
+        }
+    }
+}
+
+/** What one way can do on [list]'s rows. */
+@Composable
+private fun SwipeOptions(list: SwipeList, chosen: Swipe, onChoose: (Swipe) -> Unit) {
+    val options = Swipe.entries.filter { it != Swipe.Own || list.own != null }
+    Segmented(
+        options = options,
+        selected = chosen,
+        label = {
+            stringResource(
+                when (it) {
+                    Swipe.Delete -> R.string.delete
+                    Swipe.Edit -> R.string.edit
+                    Swipe.Duplicate -> R.string.duplicate
+                    Swipe.Own -> list.own ?: R.string.swipe_off
+                    Swipe.Off -> R.string.swipe_off
+                },
+            )
+        },
+        onSelect = onChoose,
+        // Two even rows: four in two and two, five in three and two.
+        perRow = (options.size + 1) / 2,
+    )
 }
 
 /** The bar at the bottom and the + button. */

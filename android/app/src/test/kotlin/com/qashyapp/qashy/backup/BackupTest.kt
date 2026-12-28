@@ -8,6 +8,8 @@ import com.qashyapp.qashy.data.Corners
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.data.Spacing
+import com.qashyapp.qashy.data.Swipe
+import com.qashyapp.qashy.data.Swipes
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.db.Budget
 import com.qashyapp.qashy.db.BudgetLimit
@@ -104,7 +106,11 @@ class BackupTest {
 
     @Test
     fun `the chosen look comes back`() {
-        val shaped = backup.copy(settings = backup.settings.copy(look = BackupLook(Corners.Sharp, Spacing.Compact, BarStyle.Pill, PlusPlace.Middle, false)))
+        val look = BackupLook(
+            Corners.Sharp, Spacing.Compact, BarStyle.Pill, PlusPlace.Middle, false,
+            Swipe.Duplicate, Swipe.Off, Swipe.Own, Swipe.Edit, Swipe.Delete, Swipe.Duplicate,
+        )
+        val shaped = backup.copy(settings = backup.settings.copy(look = look))
         assertSame(shaped, backupFromJson(shaped.toJson()))
         val restoring = Restoring(shaped.settings)
         assertEquals(restoring, restoringFromJson(restoring.toJson()))
@@ -123,6 +129,19 @@ class BackupTest {
         assertEquals(BackupLook(spacing = Spacing.Compact), newer)
         assertEquals(BackupLook(), read(JSONObject()))
         assertEquals(Look(Corners.Soft, Spacing.Compact), newer.over(Look(Corners.Soft, Spacing.Roomy)))
+    }
+
+    @Test
+    fun `only the swipes a backup says change, and an expense takes none it can't do`() {
+        val mine = Look(budgets = Swipes(Swipe.Off, Swipe.Edit), subs = Swipes(Swipe.Duplicate, Swipe.Off))
+        val said = BackupLook(expenseLeft = Swipe.Own, expenseRight = Swipe.Duplicate, subRight = Swipe.Own)
+        assertEquals(
+            mine.copy(
+                expenses = Swipes(Swipe.Delete, Swipe.Duplicate),
+                subs = Swipes(Swipe.Duplicate, Swipe.Own),
+            ),
+            said.over(mine),
+        )
     }
 
     @Test

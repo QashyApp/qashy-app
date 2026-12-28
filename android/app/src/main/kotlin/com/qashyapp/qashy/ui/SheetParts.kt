@@ -308,6 +308,21 @@ fun Modifier.fadedEdges(state: ScrollableState, color: Color, bottom: Boolean = 
     }
 }
 
+/** At the foot of a sheet that changes something. It doesn't ask first: Undo follows. */
+@Composable
+fun DeleteButton(onClick: () -> Unit) {
+    val confirm = rememberConfirm()
+    SheetButton(
+        stringResource(R.string.delete),
+        onClick = {
+            confirm()
+            onClick()
+        },
+        Modifier.fillMaxWidth(),
+        color = Qashy.colors.over,
+    )
+}
+
 /** Said above the button of a sheet that came back because saving didn't work. */
 @Composable
 fun SaveFailed(failed: Boolean) {

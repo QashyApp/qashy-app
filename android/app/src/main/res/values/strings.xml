@@ -41,6 +41,13 @@
     <string name="plus_middle">Middle</string>
     <string name="beside_note">Beside needs the pill.</string>
     <string name="bar_names">Names under icons</string>
+    <string name="swipes">Swipes</string>
+    <string name="swipe_expenses">Expenses</string>
+    <string name="swipe_budgets">Budgets</string>
+    <string name="swipe_subs">Subs</string>
+    <string name="swipe_left">Swipe left</string>
+    <string name="swipe_right">Swipe right</string>
+    <string name="swipe_off">Off</string>
     <string name="sample_expense">Coffee</string>
 
     <string name="back">Back</string>
@@ -162,6 +169,7 @@
     <string name="ok">OK</string>
     <string name="delete">Delete</string>
     <string name="edit">Edit</string>
+    <string name="duplicate">Duplicate</string>
     <string name="undo">Undo</string>
     <string name="today">Today</string>
     <string name="yesterday">Yesterday</string>
@@ -248,7 +256,15 @@
     <string name="custom">Custom</string>
     <string name="list_and">%1$s and %2$s</string>
     <string name="new_budget">New budget</string>
-    <string name="budget_hint">Tap to edit. Swipe right for Home, left to delete.</string>
+    <string name="tap_to_edit">Tap to edit.</string>
+    <string name="hint_swipes">Tap to edit. Swipe right %1$s, left %2$s.</string>
+    <string name="hint_swipe_right">Tap to edit. Swipe right %1$s.</string>
+    <string name="hint_swipe_left">Tap to edit. Swipe left %1$s.</string>
+    <string name="hint_swipe_either">Tap to edit. Swipe either way %1$s.</string>
+    <string name="to_delete">to delete</string>
+    <string name="to_edit">to edit</string>
+    <string name="to_duplicate">to duplicate</string>
+    <string name="for_home">for Home</string>
     <string name="all_spending">All spending</string>
     <string name="summary_days">%1$s, %2$s to %3$s</string>
     <string name="summary_repeats">%1$s, %2$s to %3$s, repeats</string>

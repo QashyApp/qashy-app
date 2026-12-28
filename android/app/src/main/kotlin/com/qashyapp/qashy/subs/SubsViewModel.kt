@@ -190,6 +190,12 @@ class SubsViewModel(
         draft = SubDraft(sub, home, today)
     }
 
+    /** A new subscription's sheet, filled in as this one: nothing is added until it is saved. */
+    fun duplicate(sub: Subscription) {
+        today = LocalDate.now()
+        draft = SubDraft(null, home, today).apply { copy(sub, today) }
+    }
+
     fun close() {
         draft = null
     }

@@ -1,6 +1,7 @@
 package com.qashyapp.qashy.budget
 
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,21 @@ class BudgetDraft(val editing: Plan?, val currency: String, today: LocalDate, va
 
     /** What it counts: nothing picked means everything. */
     val counted: Set<String> get() = if (limited) categories else emptySet()
+
+    /** Fills this new one in as [plan] is, but for a span that is over: that starts again [today]. */
+    fun copy(plan: Plan, today: LocalDate) {
+        val budget = plan.budget
+        expression = fromMinor(budget.amountMinor, currency).plain()
+        name.setTextAndPlaceCursorAtEnd(budget.name)
+        kind = budget.kind
+        budget.firstDay?.let { first = LocalDate.ofEpochDay(it) }
+        budget.lastDay?.let { last = LocalDate.ofEpochDay(it) }
+        repeats = budget.repeats
+        if (budget.isOver(today)) chooseFirst(today)
+        limited = plan.categories.isNotEmpty()
+        categories = plan.categories
+        carries = budget.carryFrom != null
+    }
 
     fun press(key: Char) {
         expression = Calculator.press(expression, key, fractionDigits(currency))
