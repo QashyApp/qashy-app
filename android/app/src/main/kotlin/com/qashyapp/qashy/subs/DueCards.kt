@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +43,7 @@ import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.STILL_HERE_MILLIS
+import com.qashyapp.qashy.ui.rememberAccepted
 import com.qashyapp.qashy.ui.rememberConfirm
 import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
@@ -57,7 +60,7 @@ fun SubItem.amount(home: String): String =
 
 fun SubItem.title(category: Category?): String = sub.name.ifEmpty { category?.name.orEmpty() }
 
-/** A charge waiting on Home, to be marked paid or skipped. */
+/** A charge waiting on Home, to be marked paid or skipped. A tap elsewhere on it edits. */
 @Composable
 fun DueCard(
     item: SubItem,
@@ -66,6 +69,7 @@ fun DueCard(
     home: String,
     onPaid: () -> Unit,
     onSkip: () -> Unit,
+    onEdit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val due = item.sub.due
@@ -90,14 +94,15 @@ fun DueCard(
         ) {
             val title = item.title(category)
             Row(
-                Modifier.weight(1f),
+                Modifier.weight(1f).clickable(onClickLabel = stringResource(R.string.edit), onClick = onEdit),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 LogoTile(item.sub.logo ?: category?.logo, title, room.logo, radius = 15.dp)
                 Column {
                     Text(title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("$day, ${item.amount(home)}", color = Qashy.colors.muted, fontSize = 13.sp, maxLines = 1, softWrap = false)
+                    // It asks for the whole line, as a row that may wrap only makes room for the longest word.
+                    Text("$day, ${item.amount(home)}", Modifier.width(IntrinsicSize.Max), color = Qashy.colors.muted, fontSize = 13.sp)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -150,6 +155,7 @@ internal fun SlideAway(
     content: @Composable (leave: (direction: Int, then: () -> Unit) -> Unit) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val accepted = rememberAccepted()
     val gone = remember { Animatable(0f) }
     var leaving by remember { mutableStateOf(false) }
     Box(
@@ -162,9 +168,10 @@ internal fun SlideAway(
             // One answer only, however fast the taps.
             if (!leaving) {
                 leaving = true
+                accepted.take(then)
                 scope.launch {
                     gone.animateTo(direction.toFloat(), tween(260))
-                    then()
+                    accepted.carryOut()
                     // Still here a moment later: it didn't work after all, so it comes back.
                     delay(STILL_HERE_MILLIS)
                     gone.animateTo(0f)
