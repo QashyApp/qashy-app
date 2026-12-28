@@ -2,9 +2,11 @@ package com.qashyapp.qashy.backup
 
 import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.data.Accent
+import com.qashyapp.qashy.data.BarStyle
 import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.Corners
 import com.qashyapp.qashy.data.Look
+import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.data.Spacing
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.db.Budget
@@ -102,7 +104,7 @@ class BackupTest {
 
     @Test
     fun `the chosen look comes back`() {
-        val shaped = backup.copy(settings = backup.settings.copy(look = BackupLook(Corners.Sharp, Spacing.Compact)))
+        val shaped = backup.copy(settings = backup.settings.copy(look = BackupLook(Corners.Sharp, Spacing.Compact, BarStyle.Pill, PlusPlace.Middle, false)))
         assertSame(shaped, backupFromJson(shaped.toJson()))
         val restoring = Restoring(shaped.settings)
         assertEquals(restoring, restoringFromJson(restoring.toJson()))
@@ -117,7 +119,7 @@ class BackupTest {
     @Test
     fun `a choice that is missing or unknown leaves the phone's own`() {
         fun read(look: JSONObject) = backupFromJson(changed { getJSONObject("settings").put("look", look) }).settings.look
-        val newer = read(JSONObject().put("corners", "Squircle").put("spacing", "Compact").put("bar", "Pill"))
+        val newer = read(JSONObject().put("corners", "Squircle").put("spacing", "Compact").put("names", "no").put("home", "Calendar"))
         assertEquals(BackupLook(spacing = Spacing.Compact), newer)
         assertEquals(BackupLook(), read(JSONObject()))
         assertEquals(Look(Corners.Soft, Spacing.Compact), newer.over(Look(Corners.Soft, Spacing.Roomy)))

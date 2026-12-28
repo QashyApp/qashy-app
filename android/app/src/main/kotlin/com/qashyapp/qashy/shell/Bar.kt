@@ -1,0 +1,304 @@
+package com.qashyapp.qashy.shell
+
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.sp
+import com.qashyapp.qashy.data.BarStyle
+import com.qashyapp.qashy.data.Look
+import com.qashyapp.qashy.data.PlusPlace
+import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.ui.AddButton
+import kotlin.math.roundToInt
+
+/** What the + does on the screen in front. */
+internal class Add(@StringRes val label: Int, val run: () -> Unit)
+
+/** How far a tab's name may shrink to fit, before it is left out. */
+private const val SMALLEST_NAME = 0.7f
+
+/** The pill keeps this far from the sides, and at least this far from the bottom. */
+private val PILL_MARGIN = 16.dp
+
+/** Room inside the pill's ends, so that the mark does not crowd them. */
+private val PILL_ENDS = 4.dp
+
+/** How far the dock and the pill, and everything that goes with them, take to change places. */
+private val GLIDE = spring(0.8f, Spring.StiffnessMediumLow, Dp.VisibilityThreshold)
+
+/** What the bar comes to for a look. */
+internal class BarFit(
+    /** Above whatever the system keeps at the bottom. */
+    val height: Dp,
+    /** Whether the names are under the icons: they are on and can be fitted. */
+    val named: Boolean,
+    /** How large the names are, against their usual size. */
+    val scale: Float,
+)
+
+/** The bar for [look] on a screen [screen] wide. */
+@Composable
+internal fun fitBar(look: Look, screen: Dp): BarFit {
+    val pill = look.bar == BarStyle.Pill
+    val density = LocalDensity.current
+    // Large text makes it taller.
+    val tall = (if (pill) 66.dp else 84.dp) + (with(density) { 16.sp.toDp() } - 16.dp).coerceAtLeast(0.dp)
+
+    val names = Tab.entries.map { stringResource(it.label) }
+    val style = MaterialTheme.typography.labelSmall
+    val measurer = rememberTextMeasurer()
+    val widest = remember(names, style, density) {
+        val bold = style.copy(fontWeight = FontWeight.Bold)
+        with(density) { names.maxOf { measurer.measure(it, bold, softWrap = false).size.width }.toDp() }
+    }
+    var row = min(screen, 600.dp)
+    if (pill) row -= (PILL_MARGIN + PILL_ENDS) * 2
+    if (look.plusAt == PlusPlace.Beside) row -= tall + 10.dp
+    val slot = row / (Tab.entries.size + if (look.plusAt == PlusPlace.Middle) 1 else 0)
+    // Large text in a narrow bar: a little smaller, and past that better no names than cut ones.
+    val scale = ((slot - 4.dp) / widest).coerceAtMost(1f)
+    val named = look.names && scale >= SMALLEST_NAME
+    return BarFit(
+        height = if (named) tall else if (pill) 54.dp else 66.dp,
+        named = named,
+        scale = scale.coerceAtLeast(SMALLEST_NAME),
+    )
+}
+
+/** How far above the screen's edge the pill floats, clear of the system's bar or handle. */
+internal fun pillBottom(inset: Dp) = max(inset + 4.dp, PILL_MARGIN)
+
+/** A measure on its way to where the look now puts it. */
+@Composable
+internal fun glide(to: Dp): Dp {
+    val value by animateDpAsState(to, GLIDE, label = "bar")
+    // A spring can swing a hair past zero, which no size or padding may be.
+    return value.coerceAtLeast(0.dp)
+}
+
+/**
+ * The bar and the +, over the screens. Each is drawn once, here, so that it travels to its new place
+ * when the look changes rather than being swapped.
+ */
+@Composable
+internal fun Floats(
+    look: Look,
+    selected: Tab,
+    fit: BarFit,
+    /** The bar's height, on its way to [BarFit.height]. */
+    height: Dp,
+    /** 0 while docked, 1 while floating, and between the two as it changes. */
+    floating: Float,
+    /** What the system keeps at the bottom. It takes hold at once: only what the look changes glides. */
+    inset: Dp,
+    add: Add?,
+    /** 1 while the bar is up, down to 0 as it slides away below the screen. */
+    shown: () -> Float,
+    onSelect: (Tab) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val pill = look.bar == BarStyle.Pill
+        val place = look.plusAt
+        // On a wide screen the pill and the + stay with the column of content.
+        val column = min(maxWidth, 600.dp)
+        val edge = (maxWidth - column) / 2
+
+        val left = if (pill) edge + PILL_MARGIN else 0.dp
+        val width = when {
+            !pill -> maxWidth
+            place == PlusPlace.Beside -> column - PILL_MARGIN * 2 - fit.height - 10.dp
+            else -> column - PILL_MARGIN * 2
+        }
+        val barBottom = pillBottom(inset) * floating
+        val barTall = height + inset * (1f - floating)
+
+        val size = when (place) {
+            PlusPlace.Corner -> 68.dp
+            PlusPlace.Beside -> fit.height
+            // Never smaller than a finger: the bar around it would take the touch.
+            PlusPlace.Middle -> if (pill) max(fit.height - 12.dp, 48.dp) else 52.dp
+        }
+        // Measured from the right, as the screens measure what lines up with it.
+        val end = when (place) {
+            PlusPlace.Corner -> edge + Qashy.room.side
+            PlusPlace.Beside -> edge + PILL_MARGIN
+            PlusPlace.Middle -> maxWidth - left - (width + size) / 2
+        }
+        // From where the bar's row stands: on the system's bar when docked, at the pill's foot when not.
+        val above = when (place) {
+            PlusPlace.Corner -> fit.height + 18.dp
+            PlusPlace.Beside -> 0.dp
+            // In the dock it stands a little high, level with the icons more than with the names.
+            PlusPlace.Middle -> (fit.height - size) / 2 + if (!pill && fit.named) 6.dp else 0.dp
+        }
+        val foot = inset * (1f - floating) + barBottom
+
+        val barLeft = glide(left)
+        val barWidth = glide(width)
+        val shape = RoundedCornerShape(glide(if (pill) Qashy.corner(fit.height / 2) else 0.dp))
+        Box(
+            Modifier
+                .align(Alignment.BottomStart)
+                .offset {
+                    val down = (1f - shown()) * (barBottom + barTall).toPx()
+                    IntOffset(barLeft.roundToPx(), (down - barBottom.toPx()).roundToInt())
+                }
+                .size(barWidth, barTall)
+                .shadow(glide(if (pill) 10.dp else 0.dp), shape)
+                .background(Qashy.colors.nav, shape)
+                // A touch between the tabs stays on the bar, and reaches nothing under it.
+                .pointerInput(Unit) {},
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Tabs(look, selected, fit, height, onSelect)
+        }
+
+        val plusEnd = glide(end)
+        val plusAbove = glide(above)
+        val plusSize = glide(size)
+        val corner = glide(Qashy.corner(if (place == PlusPlace.Corner) 24.dp else size / 2))
+        // The last one is kept while it shrinks away.
+        var last by remember { mutableStateOf(add) }
+        if (add != null) last = add
+        AnimatedVisibility(
+            visible = add != null,
+            modifier = Modifier.align(Alignment.BottomEnd).offset {
+                val down = (1f - shown()) * (barBottom + barTall).toPx()
+                IntOffset(-plusEnd.roundToPx(), (down - (foot + plusAbove).toPx()).roundToInt())
+            },
+            enter = scaleIn(initialScale = 0.3f) + fadeIn(),
+            exit = scaleOut(targetScale = 0.3f) + fadeOut(),
+        ) {
+            last?.let {
+                AddButton(stringResource(it.label), it.run, corner, plusSize * 0.44f, Modifier.size(plusSize))
+            }
+        }
+    }
+}
+
+/** The tabs, with a mark that springs to the chosen one. */
+@Composable
+private fun Tabs(look: Look, selected: Tab, fit: BarFit, height: Dp, onSelect: (Tab) -> Unit) {
+    val ends = glide(if (look.bar == BarStyle.Pill) PILL_ENDS else 0.dp)
+    BoxWithConstraints(Modifier.widthIn(max = 600.dp).fillMaxWidth().height(height).padding(horizontal = ends)) {
+        val pill = look.bar == BarStyle.Pill
+        val middle = look.plusAt == PlusPlace.Middle
+        // The room the + takes in the middle, as a part of a tab's.
+        val gap by animateFloatAsState(if (middle) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "gap")
+        val at by animateFloatAsState(
+            selected.ordinal.toFloat(),
+            // Bouncier than this and a jump across the bar carries the mark past the screen's edge.
+            spring(dampingRatio = 0.75f, stiffness = 500f, visibilityThreshold = 0.001f),
+            label = "mark",
+        )
+        val slot = maxWidth / (Tab.entries.size + gap)
+        val settled = maxWidth / (Tab.entries.size + if (middle) 1 else 0)
+
+        val named = fit.named
+        val names = Tab.entries.map { stringResource(it.label) }
+        val style = MaterialTheme.typography.labelSmall
+
+        val markWidth = glide(if (pill) min(settled - 4.dp, 76.dp) else 64.dp)
+        val markHeight = glide(if (pill) height - 12.dp else 34.dp)
+        val markTop = glide(
+            when {
+                pill -> 6.dp
+                named -> 12.dp
+                else -> (height - 34.dp) / 2
+            },
+        )
+        val markShape = RoundedCornerShape(glide(Qashy.corner(if (pill) (height - 12.dp) / 2 else 17.dp)))
+        Box(
+            Modifier
+                .offset {
+                    // Past the second tab it steps over the middle.
+                    val past = gap.coerceAtLeast(0f) * (at - 1f).coerceIn(0f, 1f)
+                    IntOffset((slot * (at + past) + (slot - markWidth) / 2).roundToPx(), markTop.roundToPx())
+                }
+                .size(markWidth, markHeight)
+                .background(Qashy.colors.pill, markShape),
+        )
+
+        // Under a dock with names the icons keep one height, chosen or not; otherwise they are centred.
+        val hung = !pill && named
+        val head = glide(if (hung) 17.dp else 0.dp)
+        val bias by animateFloatAsState(if (hung) -1f else 0f, label = "bias")
+        val between = glide(if (pill) 3.dp else 6.dp)
+        Row(Modifier.fillMaxSize().selectableGroup()) {
+            Tab.entries.forEachIndexed { index, tab ->
+                if (index == Tab.entries.size / 2 && gap > 0f) Spacer(Modifier.weight(gap))
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .selectable(tab == selected, role = Role.Tab) { onSelect(tab) }
+                        .padding(top = head),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(0.dp, BiasAlignment.Vertical(bias)),
+                ) {
+                    Icon(tab.icon, contentDescription = names[index].takeUnless { named }, tint = Qashy.colors.ink)
+                    AnimatedVisibility(named) {
+                        Text(
+                            names[index],
+                            Modifier.padding(top = between),
+                            color = Qashy.colors.ink,
+                            style = style,
+                            fontSize = style.fontSize * fit.scale,
+                            fontWeight = if (tab == selected) FontWeight.Bold else FontWeight.Normal,
+                            softWrap = false,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

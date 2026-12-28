@@ -100,6 +100,9 @@ private val REMINDED = stringSetPreferencesKey("reminded")
 private val PAIR_AGAIN = booleanPreferencesKey("pair_again")
 private val CORNERS = stringPreferencesKey("corners")
 private val SPACING = stringPreferencesKey("spacing")
+private val BAR = stringPreferencesKey("bar")
+private val PLUS = stringPreferencesKey("plus")
+private val NAMES = booleanPreferencesKey("names")
 private const val WIDGET_LOOK = "widget_look_"
 
 private fun widgetLook(id: Int) = stringPreferencesKey("$WIDGET_LOOK$id")
@@ -251,11 +254,20 @@ class SettingsStore(context: Context) {
     private fun MutablePreferences.put(look: Look) {
         this[CORNERS] = look.corners.name
         this[SPACING] = look.spacing.name
+        this[BAR] = look.bar.name
+        this[PLUS] = look.plus.name
+        this[NAMES] = look.names
     }
 
     private fun Preferences.look(): Look {
         val plain = Look()
-        return Look(enumOr(this[CORNERS], plain.corners), enumOr(this[SPACING], plain.spacing))
+        return Look(
+            enumOr(this[CORNERS], plain.corners),
+            enumOr(this[SPACING], plain.spacing),
+            enumOr(this[BAR], plain.bar),
+            enumOr(this[PLUS], plain.plus),
+            this[NAMES] ?: plain.names,
+        )
     }
 
     suspend fun setHomeBudget(id: String?) {

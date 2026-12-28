@@ -59,7 +59,7 @@ import com.qashyapp.qashy.money.formatRounded
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.rounded
-import com.qashyapp.qashy.ui.NoticeBar
+import com.qashyapp.qashy.ui.LocalFloating
 import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.SwipeAction
 import com.qashyapp.qashy.ui.SwipeRow
@@ -95,7 +95,7 @@ fun BudgetScreen(model: BudgetViewModel, categories: CategoriesViewModel, look: 
             LazyColumn(
                 Modifier.fillMaxSize().statusBarsPadding().fadedEdges(list, Qashy.colors.background, bottom = false),
                 list,
-                contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = Qashy.room.top, bottom = 96.dp),
+                contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = Qashy.room.top, bottom = 96.dp + LocalFloating.current.bar),
                 verticalArrangement = Arrangement.spacedBy(Qashy.room.gap),
             ) {
                 item(key = "header") {
@@ -121,7 +121,6 @@ fun BudgetScreen(model: BudgetViewModel, categories: CategoriesViewModel, look: 
                 }
             }
         }
-        NoticeBar(model.notices, Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 16.dp))
     }
     BudgetEditor(model, categories)
 }

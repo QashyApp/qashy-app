@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -30,6 +31,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.theme.Qashy
@@ -97,6 +100,8 @@ fun <T> Segmented(
     modifier: Modifier = Modifier,
     /** How much of the width each takes, against the others. */
     weight: (T) -> Float = { 1f },
+    /** Which can be chosen as things stand. */
+    enabled: (T) -> Boolean = { true },
 ) {
     Row(
         modifier
@@ -113,7 +118,8 @@ fun <T> Segmented(
                 Modifier
                     .weight(weight(option))
                     .heightIn(min = 44.dp)
-                    .selectable(on, role = Role.RadioButton) { onSelect(option) }
+                    .selectable(on, enabled = enabled(option), role = Role.RadioButton) { onSelect(option) }
+                    .alpha(if (enabled(option)) 1f else 0.4f)
                     .background(fill, rounded(20.dp)),
                 contentAlignment = Alignment.Center,
             ) {
@@ -186,7 +192,7 @@ fun TabScreen(title: String, content: @Composable ColumnScope.() -> Unit) {
             .statusBarsPadding()
             .fadedEdges(scroll, Qashy.colors.background, bottom = false)
             .verticalScroll(scroll)
-            .padding(start = Qashy.room.side, end = Qashy.room.side, top = Qashy.room.top, bottom = 32.dp),
+            .padding(start = Qashy.room.side, end = Qashy.room.side, top = Qashy.room.top, bottom = 32.dp + LocalFloating.current.bar),
     ) {
         Text(title, style = QashyText.title, modifier = Modifier.padding(bottom = Qashy.room.inside).semantics { heading() })
         content()
@@ -209,19 +215,31 @@ fun ComingSoon(text: String) {
     }
 }
 
-/** The big button in a tab's corner that adds something. */
+/** What floats over the bottom of the screens: a list ends clear of it. */
+data class Floating(
+    /** How much of the bottom a floating bar covers. A docked one covers none: screens end above it. */
+    val bar: Dp = 0.dp,
+    /** Whether the + has the screen's corner, where it covers what is under it. */
+    val plus: Boolean = true,
+) {
+    /** What a tab that adds things leaves free below its last one. */
+    val listEnd: Dp get() = bar + if (plus) 104.dp else 32.dp
+}
+
+val LocalFloating = compositionLocalOf { Floating() }
+
+/** The big button that adds something. Its size comes from [modifier]. */
 @Composable
-fun AddButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun AddButton(label: String, onClick: () -> Unit, corner: Dp, icon: Dp, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(corner.coerceAtLeast(0.dp))
     Box(
+        // The shadow comes after the tap, so that it dips with the button.
         modifier
-            .padding(end = Qashy.room.side, bottom = 18.dp)
-            .size(68.dp)
-            // The shadow comes after the tap, so that it dips with the button.
             .clickable(role = Role.Button, onClick = onClick)
-            .shadow(10.dp, rounded(24.dp))
+            .shadow(10.dp, shape)
             .background(Qashy.colors.accent),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.plus, contentDescription = label, Modifier.size(30.dp), tint = Qashy.colors.onAccent)
+        Icon(Icons.plus, contentDescription = label, Modifier.size(icon), tint = Qashy.colors.onAccent)
     }
 }

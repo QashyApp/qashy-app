@@ -32,6 +32,15 @@
     <string name="spacing">Spacing</string>
     <string name="spacing_roomy">Roomy</string>
     <string name="spacing_compact">Compact</string>
+    <string name="bar">Bar</string>
+    <string name="bar_dock">Dock</string>
+    <string name="bar_pill">Pill</string>
+    <string name="plus_button">+ button</string>
+    <string name="plus_corner">Corner</string>
+    <string name="plus_beside">Beside</string>
+    <string name="plus_middle">Middle</string>
+    <string name="beside_note">Beside needs the pill.</string>
+    <string name="bar_names">Names under icons</string>
     <string name="sample_expense">Coffee</string>
 
     <string name="back">Back</string>

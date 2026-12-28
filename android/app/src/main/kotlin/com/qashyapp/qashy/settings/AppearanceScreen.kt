@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -47,9 +46,11 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.Accent
+import com.qashyapp.qashy.data.BarStyle
 import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.Corners
 import com.qashyapp.qashy.data.Look
+import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.Spacing
 import com.qashyapp.qashy.data.ThemeMode
@@ -61,8 +62,10 @@ import com.qashyapp.qashy.theme.color
 import com.qashyapp.qashy.theme.colorsFor
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Icons
+import com.qashyapp.qashy.ui.LocalFloating
 import com.qashyapp.qashy.ui.Segmented
 import com.qashyapp.qashy.ui.SheetButton
+import com.qashyapp.qashy.ui.SwitchRow
 import com.qashyapp.qashy.ui.fadedEdges
 
 /** How the app looks and how much fits on it. A choice takes hold at once. */
@@ -80,10 +83,10 @@ fun AppearanceScreen(
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .navigationBarsPadding()
             .fadedEdges(scroll, Qashy.colors.background, bottom = false)
             .verticalScroll(scroll)
-            .padding(start = Qashy.room.side, end = Qashy.room.side, bottom = 32.dp),
+            // The bar stays up here, so that its choices show on it.
+            .padding(start = Qashy.room.side, end = Qashy.room.side, bottom = 32.dp + LocalFloating.current.bar),
         verticalArrangement = Arrangement.spacedBy(Qashy.room.between),
     ) {
         Row(Modifier.fillMaxWidth().padding(top = Qashy.room.top), verticalAlignment = Alignment.CenterVertically) {
@@ -117,6 +120,7 @@ fun AppearanceScreen(
                 }
             }
         }
+        BarChoices(settings.look, onLook)
         Choices {
             Choice(stringResource(R.string.corners)) {
                 Segmented(
@@ -166,6 +170,49 @@ fun AppearanceScreen(
                 )
             }
         }
+    }
+}
+
+/** The bar at the bottom and the + button. */
+@Composable
+private fun BarChoices(look: Look, onLook: ((Look) -> Look) -> Unit) {
+    Choices {
+        Choice(stringResource(R.string.bar)) {
+            Segmented(
+                options = BarStyle.entries,
+                selected = look.bar,
+                label = {
+                    stringResource(
+                        when (it) {
+                            BarStyle.Dock -> R.string.bar_dock
+                            BarStyle.Pill -> R.string.bar_pill
+                        },
+                    )
+                },
+                onSelect = { bar -> onLook { it.copy(bar = bar) } },
+            )
+        }
+        Choice(stringResource(R.string.plus_button)) {
+            Segmented(
+                options = PlusPlace.entries,
+                selected = look.plusAt,
+                label = {
+                    stringResource(
+                        when (it) {
+                            PlusPlace.Corner -> R.string.plus_corner
+                            PlusPlace.Beside -> R.string.plus_beside
+                            PlusPlace.Middle -> R.string.plus_middle
+                        },
+                    )
+                },
+                onSelect = { plus -> onLook { it.copy(plus = plus) } },
+                enabled = { look.bar == BarStyle.Pill || it != PlusPlace.Beside },
+            )
+            if (look.bar == BarStyle.Dock) {
+                Text(stringResource(R.string.beside_note), color = Qashy.colors.muted, fontSize = 13.sp)
+            }
+        }
+        SwitchRow(stringResource(R.string.bar_names), "", look.names, { names -> onLook { it.copy(names = names) } })
     }
 }
 

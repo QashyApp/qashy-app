@@ -110,7 +110,7 @@ class Backups(
     }
 }
 
-private fun Settings.carried() = BackupSettings(currency, theme, accent, budgetLook, homeBudget, preserveHistory, BackupLook(look.corners, look.spacing))
+private fun Settings.carried() = BackupSettings(currency, theme, accent, budgetLook, homeBudget, preserveHistory, BackupLook(look.corners, look.spacing, look.bar, look.plus, look.names))
 
 /** The backup's budgets taken apart again into the rows they are stored as. */
 internal fun Backup.tables() = Tables(

@@ -26,16 +26,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -58,15 +55,12 @@ import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.budget.Standing
 import com.qashyapp.qashy.budget.budgetTitle
 import com.qashyapp.qashy.category.CategoriesViewModel
-import com.qashyapp.qashy.category.CategorySheet
 import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Expense
-import com.qashyapp.qashy.expense.ExpenseSheet
 import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.money.formatRounded
-import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.subs.DueCard
 import com.qashyapp.qashy.subs.SubItem
 import com.qashyapp.qashy.subs.SubsViewModel
@@ -74,9 +68,8 @@ import com.qashyapp.qashy.subs.title
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.rounded
-import com.qashyapp.qashy.ui.AddButton
 import com.qashyapp.qashy.ui.Icons
-import com.qashyapp.qashy.ui.NoticeBar
+import com.qashyapp.qashy.ui.LocalFloating
 import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.SwipeAction
 import com.qashyapp.qashy.ui.SwipeRow
@@ -102,7 +95,6 @@ private val weekday = DateTimeFormatter.ofPattern("EEEE d", Locale.ENGLISH)
 fun HomeScreen(
     model: HomeViewModel,
     categories: CategoriesViewModel,
-    rates: Rates,
     budgets: BudgetViewModel,
     subs: SubsViewModel,
     look: BudgetLook,
@@ -118,7 +110,6 @@ fun HomeScreen(
     val current = YearMonth.from(today)
     val weekStart = remember { regionWeekStart() }
     val first by model.firstDay.collectAsStateWithLifecycle(null)
-    val all by model.categories.collectAsStateWithLifecycle(emptyList())
     val subscriptions by remember(today) { subs.state(today) }.collectAsStateWithLifecycle(null)
     // Pages count back from this month, so a new older month never moves the one on screen.
     val back = first?.day
@@ -168,48 +159,9 @@ fun HomeScreen(
                 )
             }
         }
-        NoticeBar(
-            model.notices,
-            Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 100.dp, bottom = 24.dp),
-        )
-
-        AddButton(stringResource(R.string.add_expense), model::add, Modifier.align(Alignment.BottomEnd))
     }
 
     BudgetEditor(budgets, categories)
-
-    model.draft?.let { draft ->
-        var making by rememberSaveable { mutableStateOf(false) }
-        // A sheet that comes back after a failed save is a new one, ready to be tapped.
-        key(draft.failures) {
-            ExpenseSheet(
-                draft,
-                all,
-                today,
-                rates,
-                onNewCategory = { making = true },
-                onSave = { model.save(draft, it) },
-                onDismiss = model::close,
-            )
-        }
-        if (making) {
-            CategorySheet(
-                category = null,
-                others = all,
-                expenses = 0,
-                onSave = { name, logo, picture ->
-                    val before = draft.category
-                    draft.category = categories.save(null, name, logo, picture) {
-                        draft.category = before
-                        draft.failures++
-                    }
-                    making = false
-                },
-                onDelete = {},
-                onDismiss = { making = false },
-            )
-        }
-    }
 }
 
 @Composable
@@ -244,7 +196,7 @@ private fun MonthPage(
     LazyColumn(
         Modifier.fillMaxSize().fadedEdges(list, Qashy.colors.background, bottom = false),
         list,
-        contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = 8.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = 8.dp, bottom = LocalFloating.current.listEnd),
     ) {
         item(key = "header") {
             Row(
