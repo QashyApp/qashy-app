@@ -253,7 +253,7 @@ private fun MonthPage(
             // Short beside the way back to this month, where a long name would break in the middle.
             val title = if (past) month.format(if (month.year == today.year) monthShort else monthShortAndYear) else name
             val measurer = rememberTextMeasurer()
-            val style = LocalTextStyle.current.merge(TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp))
+            val style = LocalTextStyle.current.merge(TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 12.sp))
             // The name shrinks to this and no further: with less room, the buttons go under it.
             val least = with(LocalDensity.current) { measurer.measure(title, style, maxLines = 1).size.width.toDp() }
             FlowRow(
@@ -271,7 +271,7 @@ private fun MonthPage(
                     color = Qashy.colors.muted,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = LocalTextStyle.current.fontSize),
+                    autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = LocalTextStyle.current.fontSize),
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
