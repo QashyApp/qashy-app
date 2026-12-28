@@ -20,6 +20,9 @@ private const val PROVIDER = "AndroidKeyStore"
 class Identity(private val alias: String = "qashy-sync") {
     private val store by lazy { KeyStore.getInstance(PROVIDER).apply { load(null) } }
 
+    /** Whether this phone has a key yet. Without one it was never in a group. */
+    fun exists(): Boolean = store.containsAlias(alias)
+
     /** This phone's key, ready for a secure connection. It never leaves the hardware. */
     fun keyManager(): KeyManager = OwnKey(alias, keys().getKey(alias, null) as PrivateKey, certificate())
 
@@ -28,7 +31,7 @@ class Identity(private val alias: String = "qashy-sync") {
     private fun certificate() = keys().getCertificate(alias) as X509Certificate
 
     private fun keys(): KeyStore {
-        if (!store.containsAlias(alias)) make()
+        if (!exists()) make()
         return store
     }
 

@@ -284,6 +284,9 @@ interface ExpenseDao {
     @Query("SELECT * FROM expense WHERE ratePending")
     suspend fun pending(): List<Expense>
 
+    @Query("SELECT COUNT(*) FROM expense WHERE ratePending")
+    fun watchPendingCount(): Flow<Int>
+
     @Upsert
     suspend fun save(expense: Expense)
 

@@ -87,15 +87,16 @@ class SaveFirst(val saved: Boolean, val save: () -> Unit)
 fun PairingSheet(flow: PairingFlow, onClose: () -> Unit, saveFirst: SaveFirst? = null, onDone: () -> Unit = onClose) {
     val state by flow.state.collectAsStateWithLifecycle()
     val title = when (val now = state) {
-        is PairState.Searching -> R.string.sync_add
-        is PairState.Comparing -> R.string.pair_same
-        is PairState.Choosing -> R.string.pair_keep
-        is PairState.Joining -> if (now.group.isEmpty()) R.string.pair_replace else R.string.pair_join
-        is PairState.Copying -> R.string.pair_copying
-        is PairState.Done -> if (now.formed) R.string.pair_paired else R.string.pair_joined
-        is PairState.Failed -> R.string.pair_failed
+        is PairState.Searching -> stringResource(R.string.sync_add)
+        is PairState.Comparing -> stringResource(R.string.pair_same)
+        is PairState.Choosing -> stringResource(R.string.pair_keep)
+        is PairState.Joining -> stringResource(if (now.group.isEmpty()) R.string.pair_replace else R.string.pair_join)
+        is PairState.Waiting -> stringResource(R.string.pair_waiting, now.name)
+        is PairState.Copying -> stringResource(R.string.pair_copying)
+        is PairState.Done -> stringResource(if (now.formed) R.string.pair_paired else R.string.pair_joined)
+        is PairState.Failed -> stringResource(R.string.pair_failed)
     }
-    Sheet(stringResource(title), onClose, held = state is PairState.Copying) { close ->
+    Sheet(title, onClose, held = state is PairState.Copying) { close ->
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val cancel = { close(onClose) }
             when (val now = state) {
@@ -103,6 +104,11 @@ fun PairingSheet(flow: PairingFlow, onClose: () -> Unit, saveFirst: SaveFirst? =
                 is PairState.Comparing -> Comparing(now, flow::match, cancel)
                 is PairState.Choosing -> Choosing(now, flow::keep, cancel)
                 is PairState.Joining -> Joining(now, saveFirst, flow::join, cancel)
+                is PairState.Waiting -> {
+                    Note(stringResource(R.string.pair_copying_note))
+                    QuietButton(stringResource(R.string.cancel), cancel)
+                }
+
                 is PairState.Copying -> {
                     Note(stringResource(R.string.pair_copying_note))
                     Filling()

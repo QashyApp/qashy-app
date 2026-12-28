@@ -13,11 +13,11 @@ import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.db.Image
 import com.qashyapp.qashy.db.QashyDatabase
 import com.qashyapp.qashy.db.Member
-import com.qashyapp.qashy.db.Peer
 import com.qashyapp.qashy.db.Shared
 import com.qashyapp.qashy.db.Subscription
 import com.qashyapp.qashy.logo.PickedImage
 import com.qashyapp.qashy.lock.Locker
+import com.qashyapp.qashy.sync.Device
 import com.qashyapp.qashy.sync.SyncStore
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -67,17 +67,25 @@ class Ledger(private val locker: Locker) {
     val firstDay: Flow<Long?> = watch { it.expenses().watchFirstDay() }
     val lastCategory: Flow<String?> = watch { it.expenses().watchLastCategory() }
     val recentCurrencies: Flow<List<String>> = watch { it.expenses().watchRecentCurrencies() }
+    val pendingCount: Flow<Int> = watch { it.expenses().watchPendingCount() }
     val rates: Flow<List<String>> = watch { it.rates().watchAll() }
 
     /** The settings a sync group holds in common. Empty without one. */
     val sharedSettings: Flow<List<Shared>> = watch { it.sync().watchShared() }
 
-    /** The sync group, this phone included, and when each of the others was last heard from. */
+    /** The sync group, this phone included. */
     val members: Flow<List<Member>> = watch { it.sync().watchMembers() }
-    val peers: Flow<List<Peer>> = watch { it.sync().watchPeers() }
 
-    /** This phone's id among the group's. */
-    suspend fun syncId(): String = locker.database().sync().state().phone
+    /** The group without this phone. Empty without a group. */
+    val devices: Flow<List<Device>> = watch { database ->
+        val dao = database.sync()
+        combine(dao.watchMembers(), dao.watchPeers()) { members, peers ->
+            val self = dao.state().phone
+            members.filter { it.id != self }.map { member ->
+                Device(member.id, member.name, peers.firstOrNull { it.id == member.id }?.syncedAt)
+            }
+        }
+    }
 
     /** Tells the sync group of a change to a setting it holds in common. */
     suspend fun share(name: String, value: String) {

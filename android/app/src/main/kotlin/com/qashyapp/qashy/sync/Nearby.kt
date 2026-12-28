@@ -45,8 +45,8 @@ class Nearby(context: Context) {
     private val nsd = context.getSystemService(NsdManager::class.java)
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
 
-    // An announcement to add a device can linger after it is withdrawn, and is no other phone.
-    private val pairingNames = CopyOnWriteArrayList<String>()
+    // An announcement can linger after it is withdrawn, and is no other phone.
+    private val ownNames = CopyOnWriteArrayList<String>()
 
     /**
      * Says that this phone answers on [port], until closed. The name it goes by is made up for this
@@ -69,10 +69,8 @@ class Nearby(context: Context) {
 
             override fun onUnregistrationFailed(info: NsdServiceInfo, error: Int) = fail("withdraw", error)
         }
-        if (purpose == Purpose.Pair) {
-            pairingNames += own
-            if (pairingNames.size > KEPT_NAMES) pairingNames.removeAt(0)
-        }
+        ownNames += own
+        if (ownNames.size > KEPT_NAMES) ownNames.removeAt(0)
         nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
         // Android has already forgotten one it could not announce, and objects to being told.
         return Announced(own) { runCatching { nsd.unregisterService(listener) } }
@@ -101,7 +99,7 @@ class Nearby(context: Context) {
                 override fun onServiceUpdated(info: NsdServiceInfo) {
                     val addresses = info.hostAddresses
                     val address = addresses.firstOrNull { it is Inet4Address } ?: addresses.firstOrNull() ?: return
-                    val name = info.attributes[NAME]?.decodeToString().orEmpty()
+                    val name = Pairing.clean(info.attributes[NAME]?.decodeToString().orEmpty())
                     found[id] = Found(id, InetSocketAddress(address, info.port), name)
                     publish()
                 }
@@ -122,7 +120,7 @@ class Nearby(context: Context) {
 
             override fun onServiceFound(service: NsdServiceInfo) {
                 val id = service.serviceName
-                if (!closed && id != own && id !in pairingNames && id !in watches) watches[id] = watch(service)
+                if (!closed && id != own && id !in ownNames && id !in watches) watches[id] = watch(service)
             }
 
             override fun onServiceLost(service: NsdServiceInfo) {

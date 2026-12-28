@@ -103,6 +103,8 @@ class SyncHub(
     /** Adding a device. [fresh] is a phone still in first setup. Needs the records open. */
     suspend fun pairing(fresh: Boolean, settings: suspend () -> Map<String, String>): PairingFlow {
         val store = store(locker.database())
+        // A phone filled from another before either was in a group has that one's id.
+        if (!identity.exists()) store.renew()
         val name = Pairing.clean(
             android.provider.Settings.Global.getString(context.contentResolver, android.provider.Settings.Global.DEVICE_NAME)
                 ?: Build.MODEL,
@@ -144,7 +146,13 @@ class SyncHub(
         database.sync().watchMemberCount().map { it > 0 }.distinctUntilChanged()
             // Locking closes the database under the query.
             .catch { if (locker.opened.value === database) throw it }
-            .collectLatest { grouped -> if (grouped) run(database) }
+            .collectLatest { grouped ->
+                if (grouped) try {
+                    run(database)
+                } catch (error: Exception) {
+                    if (error is CancellationException || locker.opened.value === database) throw error
+                }
+            }
     }
 
     @OptIn(FlowPreview::class)
@@ -189,15 +197,17 @@ class SyncHub(
         }
     }
 
-    private suspend fun answer(store: SyncStore, caller: Socket) = quietly {
-        lockIfDue()
-        val members = store.members()
-        channel().answer(caller) { key -> members.any { it.key.contentEquals(key.encoded) } }.use { socket ->
-            val peer = members.first { it.key.contentEquals(socket.peerKey.encoded) }.id
-            store.exchange(socket.inputStream, socket.outputStream, peer, calling = false)
+    private suspend fun answer(store: SyncStore, caller: Socket) = caller.use {
+        quietly {
+            lockIfDue()
+            val members = store.members()
+            channel().answer(caller) { key -> members.any { it.key.contentEquals(key.encoded) } }.use { socket ->
+                val peer = members.first { it.key.contentEquals(socket.peerKey.encoded) }.id
+                store.exchange(socket.inputStream, socket.outputStream, peer, calling = false)
+            }
+            // What another phone deleted is deleted here for good, too.
+            ledger.clean(pictures = false)
         }
-        // What another phone deleted is deleted here for good, too.
-        ledger.clean(pictures = false)
     }
 
     private suspend fun call(store: SyncStore, phone: Found): Boolean = calls.withLock {

@@ -455,6 +455,7 @@
     <string name="reminders">Reminders</string>
     <string name="sync">Sync</string>
     <string name="sync_ready">Ready to sync</string>
+    <string name="sync_unlock">Unlock Qashy to sync</string>
     <string name="sync_ready_note">On your Wi-Fi</string>
     <string name="due_today_notice">%1$s, due today</string>
     <string name="due_tomorrow_notice">%1$s, due tomorrow</string>
@@ -560,7 +561,7 @@
         <item quantity="other">Synced %d days ago</item>
     </plurals>
     <string name="sync_background">Background sync</string>
-    <string name="sync_background_detail">Checks about every 30 minutes</string>
+    <string name="sync_background_detail">Checks about every 30 minutes. Catches up when your other phone is open or has Instant sync on.</string>
     <string name="sync_instant">Instant sync</string>
     <string name="sync_instant_detail">In seconds, with a notification</string>
     <string name="sync_add">Add a device</string>

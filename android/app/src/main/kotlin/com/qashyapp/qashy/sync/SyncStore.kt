@@ -73,8 +73,19 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
         purge()
     }
 
-    /** Takes in what [from] sent: each record replaces the one here only if it is newer. */
-    suspend fun apply(batch: Batch, from: String) = database.withWriteTransaction { merge(batch, from) }
+    /**
+     * Takes in what [from] sent: each record replaces the one here only if it is newer. A phone's
+     * numbering only grows, so a batch that goes no further than the last one has nothing new. If it
+     * was overtaken on the way, it could even bring back what has been deleted since.
+     */
+    suspend fun apply(batch: Batch, from: String) = database.withWriteTransaction {
+        val got = got(from)
+        if (batch.upto > got) merge(batch, from) else heard(from, got)
+    }
+
+    private suspend fun heard(from: String, got: Long) {
+        if (dao.members().any { it.id == from }) dao.save(Peer(from, got, System.currentTimeMillis()))
+    }
 
     /**
      * Replaces everything here with [from]'s records, on joining its group. This phone keeps only its
@@ -140,9 +151,19 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
         val me = dao.members().firstOrNull { it.id == self }
         if (me == null || me.key.contentEquals(key)) return@withWriteTransaction false
         forgetGroup()
-        dao.save(dao.state().copy(phone = UUID.randomUUID().toString().replace("-", "")))
+        dao.save(dao.state().copy(phone = newId()))
         true
     }
+
+    /**
+     * Takes a new id, unless in a group: a phone filled from another has that one's, and two with the
+     * same id can't pair.
+     */
+    suspend fun renew() = database.withWriteTransaction {
+        if (dao.members().isEmpty()) dao.save(dao.state().copy(phone = newId()))
+    }
+
+    private fun newId() = UUID.randomUUID().toString().replace("-", "")
 
     /** Forgets the group and keeps the records. */
     suspend fun leave() = database.withWriteTransaction { forgetGroup() }
@@ -182,24 +203,26 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
             seen = maxOf(seen, change.number, change.born)
             if (change.born < restored && change.kind in RECORDS) continue
             val here = dao.change(change.kind, change.id)
-            // Who is known to have deleted it, this phone and the sender among them.
+            // Who is known to have deleted it, this phone and the sender among them. Those who deleted
+            // it before it was brought back may not know that it is gone again.
+            val same = here?.takeIf { it.deleted && it.born == change.born }
             val knows = if (!change.deleted) {
                 ""
             } else {
-                union(here?.takeIf { it.deleted }?.seenBy.orEmpty(), change.seenBy, state.phone, from)
+                union(same?.seenBy.orEmpty(), change.seenBy, state.phone, from)
             }
             if (change.version().beats(here?.version())) {
                 picture(read(change.kind, change.id))?.let(pictures::add)
                 if (change.deleted) erase(change.kind, change.id) else write(record!!)
                 dao.save(change.copy(seq = ++seq, seenBy = knows))
-            } else if (change.deleted && here?.deleted == true) {
-                dao.save(here.copy(seenBy = knows))
+            } else if (change.deleted && same != null) {
+                dao.save(same.copy(seenBy = knows))
             }
         }
         repair()
         pictures.chunked(500).forEach { database.images().deleteUnused(it) }
         dao.save(state.copy(seen = seen, seq = seq, applying = false))
-        if (dao.members().any { it.id == from }) dao.save(Peer(from, batch.upto, System.currentTimeMillis()))
+        heard(from, batch.upto)
         settle(state.phone)
     }
 

@@ -2,10 +2,12 @@ package com.qashyapp.qashy.sync
 
 import com.qashyapp.qashy.backup.category
 import com.qashyapp.qashy.backup.expense
+import com.qashyapp.qashy.backup.image
 import com.qashyapp.qashy.backup.plan
 import com.qashyapp.qashy.backup.subscription
 import com.qashyapp.qashy.backup.toJson
 import com.qashyapp.qashy.budget.Plan
+import com.qashyapp.qashy.data.SHARED_CURRENCY
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Change
 import com.qashyapp.qashy.db.Expense
@@ -14,6 +16,7 @@ import com.qashyapp.qashy.db.Member
 import com.qashyapp.qashy.db.Shared
 import com.qashyapp.qashy.db.Subscription
 import java.util.Base64
+import java.util.Currency
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -61,9 +64,8 @@ fun readBatch(next: () -> JSONObject): Batch {
         val frame = next()
         frame.getJSONArray("entries").forEachObject { entries += entry(it) }
         frame.getJSONArray("images").forEachObject {
-            val bytes = Base64.getDecoder().decode(it.get("data") as String)
-            total += bytes.size
-            images += Image(it.get("id") as String, bytes)
+            images += image(it)
+            total += images.last().bytes.size
         }
         check(entries.size <= MOST_ENTRIES && total <= MOST_IMAGE_BYTES) { "More than a phone would hold" }
         if (frame.get("last") as Boolean) return Batch(entries, images, frame.number("upto"))
@@ -140,6 +142,8 @@ private fun entry(json: JSONObject): Entry {
         else -> Shared(body.get("name") as String, body.get("value") as String).let { it to it.name }
     }
     check(named == id) { "The record is not the one named" }
+    // Throws on one that doesn't exist.
+    if (record is Shared && id == SHARED_CURRENCY) Currency.getInstance(record.value)
     return Entry(change, record)
 }
 
