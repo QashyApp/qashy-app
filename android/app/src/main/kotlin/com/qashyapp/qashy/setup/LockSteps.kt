@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.lock.MIN_PASSWORD
 import com.qashyapp.qashy.lock.passwordStrength
 import com.qashyapp.qashy.theme.Qashy
@@ -57,7 +59,8 @@ import com.qashyapp.qashy.ui.SwitchRow
 import com.qashyapp.qashy.ui.Warning
 
 @Composable
-internal fun LockStep(setup: SetupViewModel, onNext: () -> Unit) {
+internal fun LockStep(setup: SetupViewModel, biometrics: Biometrics, onNext: () -> Unit) {
+    var noScreenLock by remember { mutableStateOf(false) }
     SetupPage(
         title = stringResource(R.string.lock_title),
         detail = stringResource(R.string.lock_detail),
@@ -86,8 +89,12 @@ internal fun LockStep(setup: SetupViewModel, onNext: () -> Unit) {
                             title = stringResource(R.string.biometric_lock),
                             detail = stringResource(R.string.biometric_lock_detail),
                             checked = setup.biometricLock,
-                            onChange = { setup.biometricLock = it },
+                            onChange = {
+                                noScreenLock = it && !biometrics.hasScreenLock
+                                setup.biometricLock = it && !noScreenLock
+                            },
                         )
+                        if (noScreenLock) Problem(R.string.no_screen_lock)
                     }
                 }
             }
@@ -141,6 +148,15 @@ internal fun LockStep(setup: SetupViewModel, onNext: () -> Unit) {
     }
 }
 
+/** Why a switch stayed off. */
+@Composable
+private fun Problem(text: Int) = Text(
+    stringResource(text),
+    Modifier.padding(bottom = 14.dp),
+    color = Qashy.colors.over,
+    fontWeight = FontWeight.SemiBold,
+)
+
 @Composable
 private fun LockCard(
     icon: ImageVector,
@@ -183,7 +199,8 @@ private fun LockCard(
 }
 
 @Composable
-internal fun PasswordStep(setup: SetupViewModel, onNext: () -> Unit) {
+internal fun PasswordStep(setup: SetupViewModel, biometrics: Biometrics, onNext: () -> Unit) {
+    var noBiometrics by remember { mutableStateOf(false) }
     var show by rememberSaveable { mutableStateOf(false) }
     val password = setup.password.text
     val repeated = setup.repeated.text
@@ -197,7 +214,13 @@ internal fun PasswordStep(setup: SetupViewModel, onNext: () -> Unit) {
     ) {
         PasswordField(setup.password, stringResource(R.string.password_hint), show, ImeAction.Next)
         StrengthMeter(strength, empty = password.isEmpty())
-        PasswordField(setup.repeated, stringResource(R.string.password_repeat_hint), show, ImeAction.Done)
+        PasswordField(
+            setup.repeated,
+            stringResource(R.string.password_repeat_hint),
+            show,
+            ImeAction.Done,
+            onDone = { if (ready) onNext() },
+        )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val mismatch = repeated.isNotEmpty() && !password.startsWith(repeated)
             Text(
@@ -212,13 +235,17 @@ internal fun PasswordStep(setup: SetupViewModel, onNext: () -> Unit) {
                 modifier = Modifier.widthIn(min = 88.dp).width(IntrinsicSize.Max),
             )
         }
-        Box(Modifier.pane(Qashy.colors.card, rounded(22.dp)).padding(horizontal = 18.dp)) {
+        Column(Modifier.pane(Qashy.colors.card, rounded(22.dp)).padding(horizontal = 18.dp)) {
             SwitchRow(
                 title = stringResource(R.string.biometric_unlock),
                 detail = stringResource(R.string.biometric_unlock_detail),
                 checked = setup.biometricUnlock,
-                onChange = { setup.biometricUnlock = it },
+                onChange = {
+                    noBiometrics = it && !biometrics.hasBiometrics
+                    setup.biometricUnlock = it && !noBiometrics
+                },
             )
+            if (noBiometrics) Problem(R.string.no_biometrics)
         }
         NoResetWarning()
     }

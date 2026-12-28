@@ -259,6 +259,8 @@ class SettingsStore(context: Context) {
         homeBudget = from.settings.homeBudget,
         preserveHistory = from.settings.preserveHistory,
         biometricLock = from.lock?.biometricLock ?: biometricLock,
+        lockedReminders = from.lock?.lockedReminders ?: lockedReminders,
+        lockedWidgets = from.lock?.lockedWidgets ?: lockedWidgets,
         look = from.settings.look.over(look),
         savedLooks = from.settings.savedLooks ?: savedLooks,
     )

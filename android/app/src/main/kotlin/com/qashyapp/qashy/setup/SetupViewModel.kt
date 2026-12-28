@@ -68,6 +68,11 @@ class SetupViewModel(
         if (next != steps.last()) steps.add(next)
     }
 
+    /** Not while setup is finishing, nor once the password is on, as another could no longer be chosen. */
+    fun back() {
+        if (steps.size > 1 && !saving && !locker.passwordOn.value) steps.removeLastOrNull()
+    }
+
     var currency by mutableStateOf(Settings().currency)
 
     /** A backup to start from, in place of an empty app. Its currency and budgets come with it. */
@@ -184,10 +189,11 @@ class SetupViewModel(
     }
 
     private suspend fun apply(biometrics: Biometrics, promptTitle: String, dismiss: String) {
-        if (lock == LockChoice.Password && !locker.passwordOn.value) {
-            locker.setPassword(password.text)
+        if (lock == LockChoice.Password) {
+            // On already when an earlier try got this far.
+            if (!locker.passwordOn.value) locker.setPassword(password.text)
             // Dismissing the prompt just leaves the shortcut off.
-            if (biometricUnlock && biometrics.hasBiometrics) {
+            if (biometricUnlock && !locker.shortcutOn.value && biometrics.hasBiometrics) {
                 biometrics.unlock(promptTitle, dismiss, locker.newShortcutCipher())?.let { locker.saveShortcut(it) }
             }
         }

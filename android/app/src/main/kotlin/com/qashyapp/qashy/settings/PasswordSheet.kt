@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -29,6 +31,7 @@ import com.qashyapp.qashy.ui.QuietButton
 import com.qashyapp.qashy.ui.Sheet
 import com.qashyapp.qashy.ui.StrengthMeter
 import com.qashyapp.qashy.ui.Warning
+import kotlinx.coroutines.flow.drop
 
 /** Which password change is being made. */
 enum class PasswordChange(val title: Int, val action: Int, val asksCurrent: Boolean, val asksNew: Boolean) {
@@ -39,7 +42,8 @@ enum class PasswordChange(val title: Int, val action: Int, val asksCurrent: Bool
 
 @Composable
 fun PasswordSheet(change: PasswordChange, security: SecurityViewModel, onDismiss: () -> Unit) {
-    Sheet(stringResource(change.title), onDismiss) {
+    // Closed halfway, it would look called off, and the change would still go through.
+    Sheet(stringResource(change.title), onDismiss, held = security.busy) {
         // Plain remembered state, so locking the app or closing the sheet forgets what was typed.
         val current = remember { TextFieldState() }
         val new = remember { TextFieldState() }
@@ -49,6 +53,9 @@ fun PasswordSheet(change: PasswordChange, security: SecurityViewModel, onDismiss
         val ready = !security.busy &&
             (!change.asksCurrent || current.text.isNotEmpty()) &&
             (!change.asksNew || matches)
+
+        // Typing again takes the error away.
+        LaunchedEffect(current) { snapshotFlow { current.text.toString() }.drop(1).collect { security.problem = null } }
 
         fun submit() {
             if (!ready) return

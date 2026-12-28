@@ -75,7 +75,9 @@ class BackupViewModel(
         exporting = true
     }
 
+    /** A file still being made is dropped too, or its picker would come up later out of nowhere. */
     fun closeExport() {
+        preparing?.cancel()
         exporting = false
         password.clearText()
         repeated.clearText()
@@ -86,7 +88,6 @@ class BackupViewModel(
      * that was being made. A file whose place is being picked stays: it was asked for.
      */
     private fun forget() {
-        preparing?.cancel()
         if (toSave != null) {
             toSave = null
             ready = null

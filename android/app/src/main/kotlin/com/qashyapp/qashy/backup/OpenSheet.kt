@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.drop
 @Composable
 fun OpenBackupSheet(opener: BackupOpener) {
     if (opener.waiting == null) return
-    Sheet(stringResource(R.string.restore), opener::cancel) { close ->
+    Sheet(stringResource(R.string.restore), opener::forget) { close ->
         LaunchedEffect(opener) { snapshotFlow { opener.password.text.toString() }.drop(1).collect { opener.typing() } }
         Text(stringResource(R.string.restore_password_detail), color = Qashy.colors.muted)
         PasswordField(
@@ -47,9 +47,9 @@ fun OpenBackupSheet(opener: BackupOpener) {
                 opener::unlock,
                 Modifier.fillMaxWidth(),
                 filled = true,
-                enabled = !opener.busy,
+                enabled = !opener.busy && opener.password.text.isNotEmpty(),
             )
-            QuietButton(stringResource(R.string.cancel), onClick = { close(opener::cancel) })
+            QuietButton(stringResource(R.string.cancel), onClick = { close(opener::forget) })
         }
     }
 }
