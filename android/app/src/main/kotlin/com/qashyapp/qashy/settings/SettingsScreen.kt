@@ -36,6 +36,7 @@ import com.qashyapp.qashy.budget.BudgetViewModel
 import com.qashyapp.qashy.category.CategoriesViewModel
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.StartTab
+import com.qashyapp.qashy.db.UNCATEGORIZED
 import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.sync.SyncSection
 import com.qashyapp.qashy.sync.SyncViewModel
@@ -70,7 +71,7 @@ fun SettingsScreen(
         LinkRow(stringResource(R.string.appearance), "", onAppearance, above = 0.dp)
         StartCard(settings.startTab, onStartTab)
         HistoryCard(settings.preserveHistory, budgets)
-        LinkRow(stringResource(R.string.categories), all?.size?.toString().orEmpty(), onCategories)
+        LinkRow(stringResource(R.string.categories), all?.count { it.id != UNCATEGORIZED }?.toString().orEmpty(), onCategories)
         SecuritySection(settings, security, biometrics)
         SyncSection(sync, backup, settings.backgroundSync, settings.instantSync, passwordOn, settings.pairAgain)
         DataSection(backup)

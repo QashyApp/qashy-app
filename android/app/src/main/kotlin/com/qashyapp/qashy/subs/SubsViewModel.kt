@@ -229,9 +229,10 @@ class SubsViewModel(
         this.draft = null
         viewModelScope.launch {
             try {
-                val sub = draft.build() ?: return@launch
+                val today = LocalDate.now()
+                val sub = draft.build(today) ?: return@launch
                 val picture = draft.picture?.takeIf { it.id == sub.logo }
-                val past = draft.past(LocalDate.now())
+                val past = draft.past(today)
                 if (past.isEmpty()) {
                     ledger.saveSubscription(sub, picture)
                     reminders.dismiss(sub.id)
@@ -257,19 +258,29 @@ class SubsViewModel(
         }
     }
 
-    /** Saves [sub] with its first [count] charges, which are in the past, marked paid. */
-    private suspend fun saveWithPast(sub: Subscription, count: Int, before: Subscription?, picture: PickedImage?) {
+    /**
+     * Saves [sub] with its first [count] charges, which are in the past, marked paid. Undo takes it all
+     * back. [paused] is its title when this was done by pausing it, which is then what is said.
+     */
+    private suspend fun saveWithPast(
+        sub: Subscription,
+        count: Int,
+        before: Subscription?,
+        picture: PickedImage?,
+        paused: String? = null,
+    ) {
         val today = LocalDate.now()
         val payments = List(count) { sub.copy(settled = it).payment(today, rates, home) }
-        val title = sub.name.ifEmpty { ledger.categoryName(sub.categoryId) }
+        val title = paused ?: sub.name.ifEmpty { ledger.categoryName(sub.categoryId) }
         // Undo gives back what it was, picture and all.
         val kept = before?.let { picture(it) }
         val added = ledger.saveWithPayments(sub.copy(settled = count), payments, picture)
         reminders.dismiss(sub.id)
         dropNotice(sub.id)
-        if (added.isEmpty()) return ledger.clean()
+        if (added.isEmpty() && paused == null) return ledger.clean()
+        val said = if (paused == null) R.string.past_added_notice else R.string.paused_notice
         notices.show(
-            Notice(R.string.past_added_notice, title, about = setOf(sub.id) + added, undo = {
+            Notice(said, title, about = setOf(sub.id) + added, undo = {
                 ledger.unsaveSubscription(sub.id, before, added, kept)
             }),
         )
@@ -292,8 +303,17 @@ class SubsViewModel(
         val saved = draft.editing ?: return
         if (this.draft !== draft) return
         this.draft = null
-        val edited = draft.build() ?: saved
-        togglePause(saved, title, edited, draft.picture?.takeIf { it.id == edited.logo })
+        val today = LocalDate.now()
+        val built = draft.build(today)
+        val edited = built ?: saved
+        val picture = draft.picture?.takeIf { it.id == edited.logo }
+        val past = draft.past(today)
+        // Pausing saves too, so the charges the sheet said it would add are added.
+        if (built != null && !saved.paused && past.isNotEmpty()) {
+            change(saved) { saveWithPast(built.copy(paused = true), past.size, saved, picture, title) }
+        } else {
+            togglePause(saved, title, edited, picture)
+        }
     }
 
     fun togglePause(sub: Subscription, title: String, edited: Subscription = sub, picture: PickedImage? = null) {

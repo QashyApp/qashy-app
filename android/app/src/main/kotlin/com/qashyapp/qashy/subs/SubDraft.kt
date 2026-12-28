@@ -117,11 +117,12 @@ class SubDraft(val editing: Subscription?, home: String, today: LocalDate) {
     }
 
     /** The subscription to save, or null while an answer is missing. */
-    fun build(): Subscription? {
+    fun build(today: LocalDate): Subscription? {
         val price = priceMinor
         if (price <= 0 || !named) return null
         // Its charges keep being counted from where they were unless the dates were touched.
-        val same = dated?.takeIf { it.unit == chosenUnit && it.every == chosenEvery && it.due == next }
+        // Ones to be marked paid are counted from the date chosen, which is what the sheet listed.
+        val same = dated?.takeIf { it.unit == chosenUnit && it.every == chosenEvery && it.due == next && past(today).isEmpty() }
         val now = System.currentTimeMillis()
         return Subscription(
             id = editing?.id ?: Ledger.newId(),

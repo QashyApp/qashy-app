@@ -562,6 +562,7 @@ private fun verdict(standing: Standing, title: String, home: String, today: Loca
     val note = when {
         past -> stringResource(if (standing.left >= 0) R.string.finished_under else R.string.finished_over, margin)
         standing.gone == 0 -> stringResource(R.string.starts, shortDate(standing.period.first, today))
+        usedUp && standing.left < 0 -> stringResource(R.string.used_up_over, title, margin)
         usedUp -> stringResource(R.string.used_up, title)
         else -> {
             val left = stringResource(if (standing.left < 0) R.string.card_over else R.string.card_left, margin, limit)
