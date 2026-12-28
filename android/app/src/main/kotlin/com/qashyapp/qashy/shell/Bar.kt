@@ -182,7 +182,7 @@ internal fun Floats(
 ) {
     val glass = Qashy.glass
     // With blur off the bar is solid and leaves no picture of itself for a lens to look through.
-    val blurred = rememberBlurOn()
+    val blurred = behind != null && rememberBlurOn()
     // The bar's glass as it was drawn, for the drop on it and for the + where it sits on the bar.
     val pane = rememberLayerBackdrop()
     val floor = behind?.let { rememberCombinedBackdrop(it, pane) }
@@ -249,7 +249,7 @@ internal fun Floats(
                 .pointerInput(Unit) {},
             contentAlignment = Alignment.TopCenter,
         ) {
-            Tabs(look, selected, fit, height, onSelect, pane.takeIf { behind != null && blurred })
+            Tabs(look, selected, fit, height, onSelect, pane.takeIf { blurred })
         }
 
         val plusEnd = glide(end)

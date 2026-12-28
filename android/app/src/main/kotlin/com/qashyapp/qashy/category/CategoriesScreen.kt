@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.category
 
+import com.qashyapp.qashy.theme.held
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +23,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -84,7 +84,7 @@ fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
                         Modifier
                             .animateItem()
                             .fillMaxWidth()
-                            .clip(rounded(22.dp))
+                            .held(rounded(22.dp))
                             .clickable(role = Role.Button) { editing = category.id }
                             .pane(Qashy.colors.card, rounded(22.dp))
                             .heightIn(min = Qashy.room.row)

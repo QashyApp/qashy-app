@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.settings
 
+import com.qashyapp.qashy.theme.held
 import androidx.compose.ui.unit.Dp
 import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rounded
@@ -21,7 +22,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -110,7 +110,7 @@ private fun LinkRow(title: String, value: String, onClick: () -> Unit, above: Dp
         Modifier
             .padding(top = above)
             .fillMaxWidth()
-            .clip(rounded(24.dp))
+            .held(rounded(24.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .pane(Qashy.colors.card, rounded(24.dp))
             .heightIn(min = (Qashy.room.row - 8.dp).coerceAtLeast(48.dp))

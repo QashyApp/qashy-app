@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.home
 
+import com.qashyapp.qashy.theme.held
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -177,7 +178,7 @@ private fun BudgetTile(standing: Standing, title: String, home: String, modifier
     val shape = rounded(22.dp)
     Row(
         modifier
-            .clip(shape)
+            .held(shape)
             .clickable(role = Role.Button, onClickLabel = edit, onClick = onClick)
             .pane(Qashy.colors.card, shape)
             .heightIn(min = Qashy.room.row)
@@ -214,7 +215,7 @@ internal fun SeeAllRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
             .fillMaxWidth()
-            .clip(shape)
+            .held(shape)
             .clickable(role = Role.Button, onClick = onClick)
             .pane(Qashy.colors.card, shape)
             .heightIn(min = Qashy.room.row - 12.dp)

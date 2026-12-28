@@ -508,14 +508,14 @@ private fun SubRow(
     Timeline(sub.due, filled = false, modifier) {
         SwipeRow(
             // The swipe stays in the card's own space, off the date and its line.
-            modifier = Modifier.clip(CARD),
+            inPlace = true,
             toLeft = swipeAction(swipes.left, delete, edit, duplicate, pause),
             toRight = swipeAction(swipes.right, delete, edit, duplicate, pause),
         ) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(CARD)
+                    .held(CARD)
                     .clickable(role = Role.Button, onClickLabel = stringResource(R.string.edit)) { model.edit(sub) }
                     .pane(Qashy.colors.card, CARD)
                     .heightIn(min = Qashy.room.row)

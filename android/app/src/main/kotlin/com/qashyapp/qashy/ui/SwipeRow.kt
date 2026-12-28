@@ -77,6 +77,8 @@ fun SwipeRow(
     toRight: SwipeAction?,
     modifier: Modifier = Modifier,
     shape: Shape = rounded(22.dp),
+    /** Whether what is swiped is cut off at the row's own edges, where something lies beside it. */
+    inPlace: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val view = LocalView.current
@@ -92,6 +94,11 @@ fun SwipeRow(
 
     Box(
         modifier
+            // Only while swiped: a row at rest may swell past its edges under a finger.
+            .graphicsLayer {
+                clip = inPlace && drag != 0f
+                this.shape = shape
+            }
             .fillMaxWidth()
             .onSizeChanged { width = it.width.toFloat() }
             .semantics {

@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.budget
 
+import com.qashyapp.qashy.theme.held
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -263,7 +263,7 @@ private fun BudgetItem(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(CARD)
+                .held(CARD)
                 .clickable(role = Role.Button, onClickLabel = stringResource(R.string.edit)) { model.edit(row) }
                 .pane(Qashy.colors.card, CARD)
                 .heightIn(min = room.row + 28.dp)

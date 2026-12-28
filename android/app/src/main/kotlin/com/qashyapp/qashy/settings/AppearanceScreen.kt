@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.settings
 
+import com.qashyapp.qashy.theme.held
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -228,7 +229,7 @@ private fun ArrangeRow(shown: Int, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(shape)
+            .held(shape)
             .clickable(role = Role.Button, onClick = onClick)
             .pane(Qashy.colors.card, shape)
             .heightIn(min = 56.dp)

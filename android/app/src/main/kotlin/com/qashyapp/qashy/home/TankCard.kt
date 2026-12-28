@@ -125,7 +125,10 @@ fun TankCard(standing: Standing, past: Boolean, line: String, spoken: String) {
                             // Under glass the water is clearer the deeper it goes, though not so clear that words in it fade.
                             val deep = Brush.verticalGradient(listOf(liquid.copy(alpha = 0.94f), liquid.copy(alpha = 0.76f)), surface, size.height)
                             drawRect(deep, Offset(0f, surface), Size(size.width, height))
-                            translate(-phase * period, surface - 13.dp.toPx()) { drawPath(wave, liquid.copy(alpha = 0.94f)) }
+                            // Cut off at the surface: see-through water laid twice over itself would leave a line.
+                            clipRect(bottom = surface) {
+                                translate(-phase * period, surface - 13.dp.toPx()) { drawPath(wave, liquid.copy(alpha = 0.94f)) }
+                            }
                         }
                     }
                     if (elapsed != null) {
