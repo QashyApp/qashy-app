@@ -1,0 +1,109 @@
+package com.qashyapp.qashy.data
+
+import kotlin.random.Random
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * A look someone kept: all that Appearance offers but the swipes and Home's order. [look] holds those
+ * two as they come, so that they never tell two saved looks apart.
+ */
+data class SavedLook(
+    val id: String,
+    val name: String,
+    val theme: ThemeMode,
+    val accent: Accent,
+    val budgetLook: BudgetLook,
+    val look: Look,
+)
+
+/** What a saved look would keep of these settings. */
+fun Settings.dress(id: String = "", name: String = "") = SavedLook(id, name, theme, accent, budgetLook, look.keeping(Look()))
+
+/** These settings with [saved] put on. */
+fun Settings.wearing(saved: SavedLook) =
+    copy(theme = saved.theme, accent = saved.accent, budgetLook = saved.budgetLook, look = saved.look.keeping(look))
+
+/** Whether [saved] is what is on now. */
+fun Settings.wears(saved: SavedLook) =
+    theme == saved.theme && accent == saved.accent && budgetLook == saved.budgetLook && look.looksLike(saved.look)
+
+/** Everything a saved look keeps picked by chance, and never what is on now. */
+fun Settings.mixed(random: Random): Settings {
+    while (true) {
+        val bar = BarStyle.entries.random(random)
+        val places = if (bar == BarStyle.Pill) PlusPlace.entries else PlusPlace.entries - PlusPlace.Beside
+        val mix = copy(
+            theme = listOf(ThemeMode.Light, ThemeMode.Dark).random(random),
+            accent = Accent.entries.random(random),
+            budgetLook = BudgetLook.entries.random(random),
+            look = look.copy(
+                corners = Corners.entries.random(random),
+                spacing = Spacing.entries.random(random),
+                bar = bar,
+                plus = places.random(random),
+                // A bar without names is the rarer choice.
+                names = random.nextInt(4) > 0,
+                style = Style.entries.random(random),
+                clarity = Clarity.entries.random(random),
+                bend = Bend.entries.random(random),
+            ),
+        )
+        if (!wears(mix.dress())) return mix
+    }
+}
+
+internal fun SavedLook.toJson(): JSONObject = JSONObject()
+    .put("id", id)
+    .put("name", name)
+    .put("theme", theme.name)
+    .put("accent", accent.name)
+    .put("budgetLook", budgetLook.name)
+    .put("corners", look.corners.name)
+    .put("spacing", look.spacing.name)
+    .put("bar", look.bar.name)
+    .put("plus", look.plus.name)
+    .put("names", look.names)
+    .put("style", look.style.name)
+    .put("clarity", look.clarity.name)
+    .put("bend", look.bend.name)
+
+/**
+ * The saved looks in [array]. One without an id or a name is passed over, and a choice that is missing
+ * or that only a newer Qashy knows is the plain one.
+ */
+internal fun readSavedLooks(array: JSONArray): List<SavedLook> =
+    (0 until array.length()).mapNotNull { array.optJSONObject(it)?.let(::savedLook) }.distinctBy { it.id }
+
+private fun savedLook(json: JSONObject): SavedLook? {
+    val id = (json.opt("id") as? String).orEmpty()
+    val name = (json.opt("name") as? String).orEmpty().trim().take(LOOK_NAME_LENGTH)
+    if (id.isEmpty() || name.isEmpty()) return null
+    val plain = Look()
+    return SavedLook(
+        id,
+        name,
+        enumOr(json.opt("theme") as? String, ThemeMode.Dark),
+        enumOr(json.opt("accent") as? String, Accent.Blue),
+        enumOr(json.opt("budgetLook") as? String, BudgetLook.Ring),
+        plain.copy(
+            corners = enumOr(json.opt("corners") as? String, plain.corners),
+            spacing = enumOr(json.opt("spacing") as? String, plain.spacing),
+            bar = enumOr(json.opt("bar") as? String, plain.bar),
+            plus = enumOr(json.opt("plus") as? String, plain.plus),
+            names = json.opt("names") as? Boolean ?: plain.names,
+            style = enumOr(json.opt("style") as? String, plain.style),
+            clarity = enumOr(json.opt("clarity") as? String, plain.clarity),
+            bend = enumOr(json.opt("bend") as? String, plain.bend),
+        ),
+    )
+}
+
+internal fun List<SavedLook>.toJsonArray(): JSONArray = JSONArray().also { array -> forEach { array.put(it.toJson()) } }
+
+/** The one of [T] called [name], or [fallback] for a name that none has. */
+internal inline fun <reified T : Enum<T>> enumOr(name: String?, fallback: T): T =
+    enumValues<T>().firstOrNull { it.name == name } ?: fallback
+
+/** The longest name a saved look can have. */
+const val LOOK_NAME_LENGTH = 24

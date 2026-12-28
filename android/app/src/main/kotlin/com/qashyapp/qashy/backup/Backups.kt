@@ -111,7 +111,8 @@ class Backups(
     }
 }
 
-private fun Settings.carried() = BackupSettings(currency, theme, accent, budgetLook, homeBudget, preserveHistory, look.carried())
+private fun Settings.carried() =
+    BackupSettings(currency, theme, accent, budgetLook, homeBudget, preserveHistory, look.carried(), savedLooks)
 
 private fun Look.carried() = BackupLook(
     corners, spacing, bar, plus, names,

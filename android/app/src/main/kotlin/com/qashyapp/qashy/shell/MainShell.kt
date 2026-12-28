@@ -2,6 +2,7 @@ package com.qashyapp.qashy.shell
 
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.settings.AppearanceScreen
+import com.qashyapp.qashy.settings.LooksViewModel
 import com.qashyapp.qashy.ui.centered
 import android.os.Build
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -141,6 +142,7 @@ fun MainShell(
         BudgetViewModel(container.ledger, container.settings, container.locker.opened.map { it != null }, settings.currency)
     }
     val categories = viewModel { CategoriesViewModel(container.ledger) }
+    val looks = viewModel { LooksViewModel(container.settings) }
     val backup = viewModel { BackupViewModel(container.backups, container.documents, container.gate.locks) }
     val sync = if (Build.VERSION.SDK_INT >= SYNC_ANDROID) {
         viewModel {
@@ -300,6 +302,7 @@ fun MainShell(
                             entry<Route.Appearance> {
                                 AppearanceScreen(
                                     settings,
+                                    looks,
                                     onTheme,
                                     onAccent,
                                     budgets::setLook,
@@ -320,7 +323,7 @@ fun MainShell(
 
             // Whatever just happened is said here. Only the newest: an older one runs out unseen rather
             // than coming back under a finger.
-            val newest = listOf(home.notices, budgets.notices, subs.notices, backup.notices, categories.notices)
+            val newest = listOf(home.notices, budgets.notices, subs.notices, backup.notices, categories.notices, looks.notices)
                 .maxBy { it.stamp }
             val besidePlus = up && corner && add != null
             NoticeBar(

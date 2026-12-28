@@ -10,6 +10,7 @@ import com.qashyapp.qashy.data.Corners
 import com.qashyapp.qashy.data.HomeBlock
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
+import com.qashyapp.qashy.data.SavedLook
 import com.qashyapp.qashy.data.Spacing
 import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.Swipe
@@ -124,6 +125,42 @@ class BackupTest {
         assertSame(shaped, backupFromJson(shaped.toJson()))
         val restoring = Restoring(shaped.settings)
         assertEquals(restoring, restoringFromJson(restoring.toJson()))
+    }
+
+    @Test
+    fun `saved looks come back, as does having none of them`() {
+        val saved = listOf(
+            SavedLook("1", "Evening", ThemeMode.Light, Accent.Rose, BudgetLook.Tank, Look(Corners.Sharp, style = Style.Glass)),
+            SavedLook("2", "Work, \"calm\"", ThemeMode.System, Accent.Wallpaper, BudgetLook.Days, Look(names = false)),
+        )
+        for (looks in listOf(saved, emptyList())) {
+            val carried = backup.copy(settings = backup.settings.copy(savedLooks = looks))
+            assertSame(carried, backupFromJson(carried.toJson()))
+            val restoring = Restoring(carried.settings)
+            assertEquals(restoring, restoringFromJson(restoring.toJson()))
+        }
+    }
+
+    @Test
+    fun `a backup from before there were saved looks leaves the phone's own`() {
+        assertFalse(JSONObject(backup.toJson()).getJSONObject("settings").has("savedLooks"))
+        assertNull(backupFromJson(backup.toJson()).settings.savedLooks)
+        assertNull(backupFromJson(changed { getJSONObject("settings").put("savedLooks", "Evening") }).settings.savedLooks)
+    }
+
+    @Test
+    fun `a saved look it can't name is passed over, and an unknown choice is the plain one`() {
+        val looks = JSONArray()
+            .put(JSONObject().put("id", "1").put("name", "Evening").put("accent", "Neon").put("corners", "Sharp"))
+            .put(JSONObject().put("id", "2"))
+            .put(JSONObject().put("name", "No id"))
+            .put("not a look")
+            .put(JSONObject().put("id", "1").put("name", "The same one again"))
+            .put(JSONObject().put("id", "3").put("name", "  A name far longer than the field takes  "))
+        val read = backupFromJson(changed { getJSONObject("settings").put("savedLooks", looks) }).settings.savedLooks!!
+        assertEquals(SavedLook("1", "Evening", ThemeMode.Dark, Accent.Blue, BudgetLook.Ring, Look(Corners.Sharp)), read[0])
+        assertEquals(listOf("1", "3"), read.map { it.id })
+        assertEquals("A name far longer than t", read[1].name)
     }
 
     @Test

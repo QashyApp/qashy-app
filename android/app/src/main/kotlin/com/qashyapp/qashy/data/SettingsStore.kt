@@ -15,12 +15,15 @@ import com.qashyapp.qashy.backup.Restoring
 import com.qashyapp.qashy.lock.LockDelay
 import java.io.File
 import java.io.IOException
+import java.util.UUID
+import kotlin.random.Random
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
+import org.json.JSONArray
 
 /** [System] is light or dark as the phone is. */
 enum class ThemeMode { Light, Dark, System }
@@ -69,6 +72,8 @@ data class Settings(
     val look: Look = Look(),
     /** Whether this phone has been asked to choose its look, in setup or once after updating. */
     val lookOffered: Boolean = false,
+    /** The looks kept under Appearance, oldest first. */
+    val savedLooks: List<SavedLook> = emptyList(),
 ) {
     fun widgetLook(id: Int): WidgetLook = widgetLooks[id] ?: when (budgetLook) {
         BudgetLook.Ring -> WidgetLook.Ring
@@ -114,6 +119,7 @@ private val STYLE = stringPreferencesKey("style")
 private val CLARITY = stringPreferencesKey("clarity")
 private val BEND = stringPreferencesKey("bend")
 private val LOOK_OFFERED = booleanPreferencesKey("look_offered")
+private val SAVED_LOOKS = stringPreferencesKey("saved_looks")
 private const val WIDGET_LOOK = "widget_look_"
 
 private fun widgetLook(id: Int) = stringPreferencesKey("$WIDGET_LOOK$id")
@@ -223,6 +229,7 @@ class SettingsStore(context: Context) {
             if (backup.homeBudget == null) it.remove(HOME_BUDGET) else it[HOME_BUDGET] = backup.homeBudget
             it[PRESERVE_HISTORY] = backup.preserveHistory
             it.put(backup.look.over(it.look()))
+            backup.savedLooks?.let { looks -> it.put(looks) }
             from.lock?.let { lock ->
                 it[BIOMETRIC_LOCK] = lock.biometricLock
                 it[LOCKED_REMINDERS] = lock.lockedReminders
@@ -253,6 +260,7 @@ class SettingsStore(context: Context) {
         preserveHistory = from.settings.preserveHistory,
         biometricLock = from.lock?.biometricLock ?: biometricLock,
         look = from.settings.look.over(look),
+        savedLooks = from.settings.savedLooks ?: savedLooks,
     )
 
     suspend fun setTheme(theme: ThemeMode) {
@@ -280,6 +288,82 @@ class SettingsStore(context: Context) {
             it[BUDGET_LOOK] = from.budgetLook.name
             it.put(from.look)
         }
+    }
+
+    /** Keeps what is on now as [name]. Null when a saved look has it already. */
+    suspend fun saveLook(name: String): String? {
+        var id: String? = null
+        store.edit {
+            val now = it.toSettings()
+            if (now.savedLooks.any(now::wears)) return@edit
+            id = UUID.randomUUID().toString().also { new -> it.put(now.savedLooks + now.dress(new, name)) }
+        }
+        return id
+    }
+
+    /** Puts [saved] on, in one step. */
+    suspend fun wear(saved: SavedLook) {
+        store.edit { it.putOn(saved) }
+    }
+
+    /** Puts on a look picked by chance, and hands back what was on and what is. */
+    suspend fun mixLook(random: Random): Pair<SavedLook, SavedLook> {
+        lateinit var mix: Pair<SavedLook, SavedLook>
+        store.edit {
+            val now = it.toSettings()
+            mix = now.dress() to now.mixed(random).dress()
+            it.putOn(mix.second)
+        }
+        return mix
+    }
+
+    private fun MutablePreferences.putOn(saved: SavedLook) {
+        val dressed = toSettings().wearing(saved)
+        this[THEME] = dressed.theme.name
+        this[ACCENT] = dressed.accent.name
+        this[BUDGET_LOOK] = dressed.budgetLook.name
+        put(dressed.look)
+    }
+
+    suspend fun renameLook(id: String, name: String) {
+        store.edit {
+            it.put(it.toSettings().savedLooks.map { saved -> if (saved.id == id) saved.copy(name = name) else saved })
+        }
+    }
+
+    /** Takes the look out, and says where it was. Null when it was gone already. */
+    suspend fun deleteLook(id: String): Int? {
+        var was: Int? = null
+        store.edit {
+            val looks = it.toSettings().savedLooks
+            val index = looks.indexOfFirst { saved -> saved.id == id }
+            if (index < 0) return@edit
+            was = index
+            it.put(looks.filterNot { saved -> saved.id == id })
+        }
+        return was
+    }
+
+    /** A deleted look back where it was. */
+    suspend fun putBackLook(saved: SavedLook, index: Int) {
+        store.edit {
+            val looks = it.toSettings().savedLooks
+            if (looks.any { other -> other.id == saved.id }) return@edit
+            it.put(looks.toMutableList().apply { add(index.coerceAtMost(size), saved) })
+        }
+    }
+
+    /** The list as last read, as every change of any setting reads them all again. */
+    @Volatile private var looksRead: Pair<String, List<SavedLook>>? = null
+
+    /** A damaged list is an empty one, rather than a reason not to open. */
+    private fun keptLooks(kept: String): List<SavedLook> {
+        looksRead?.let { (of, looks) -> if (of == kept) return looks }
+        return runCatching { readSavedLooks(JSONArray(kept)) }.getOrDefault(emptyList()).also { looksRead = kept to it }
+    }
+
+    private fun MutablePreferences.put(looks: List<SavedLook>) {
+        this[SAVED_LOOKS] = looks.toJsonArray().toString()
     }
 
     suspend fun setLookOffered() {
@@ -397,6 +481,7 @@ class SettingsStore(context: Context) {
             pairAgain = this[PAIR_AGAIN] ?: defaults.pairAgain,
             look = look(),
             lookOffered = this[LOOK_OFFERED] ?: defaults.lookOffered,
+            savedLooks = this[SAVED_LOOKS]?.let(::keptLooks).orEmpty(),
             widgetLooks = asMap().entries.mapNotNull { (key, value) ->
                 val id = key.name.removePrefix(WIDGET_LOOK).takeIf { it != key.name }?.toIntOrNull()
                 val look = WidgetLook.entries.firstOrNull { it.name == value }
@@ -404,7 +489,4 @@ class SettingsStore(context: Context) {
             }.toMap(),
         )
     }
-
-    private inline fun <reified T : Enum<T>> enumOr(name: String?, fallback: T): T =
-        enumValues<T>().firstOrNull { it.name == name } ?: fallback
 }

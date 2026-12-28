@@ -87,6 +87,7 @@ import com.qashyapp.qashy.ui.fadedTop
 @Composable
 fun AppearanceScreen(
     settings: Settings,
+    looks: LooksViewModel,
     onTheme: (ThemeMode) -> Unit,
     onAccent: (Accent) -> Unit,
     onBudgetLook: (BudgetLook) -> Unit,
@@ -110,6 +111,7 @@ fun AppearanceScreen(
             SheetButton(stringResource(R.string.done), onDone)
         }
         Sample(settings.currency)
+        LookChoices(settings, looks, onLook)
         ColorChoices(settings, onTheme, onAccent, onLook)
         BarChoices(settings.look, onLook)
         ShapeChoices(settings, onBudgetLook, onLook)
