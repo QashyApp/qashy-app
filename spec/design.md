@@ -257,6 +257,7 @@ Settings, under Your data.
 
 - Out of the box, swipe left to delete, and swipe right on an expense to edit it, on a budget to show it on Home, or on a subscription to pause or resume it.
 - Under Appearance, each of the three lists sets its own left and right: Delete, Edit, Duplicate or Off, and on budgets Show on Home, on subscriptions Pause.
+- Resuming a paused subscription skips the charges from before today, paid or not: the next one is today's or later. Undo brings them back.
 - Duplicate adds an expense again at once, dated today and at today's rate, with Undo. On a budget or subscription it opens a new one filled in the same, to adjust before saving. A span or charge already past starts today. A copy of a paused subscription is not paused.
 - A delete happens at once, and Undo, which shows for seven seconds, adds it back.
 - The edit sheet of an expense, budget or subscription has a Delete button, so deleting never depends on a swipe.

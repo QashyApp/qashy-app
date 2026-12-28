@@ -191,6 +191,19 @@ class ScreenModelsTest {
     }
 
     @Test
+    fun resumingSkipsWhatWentUnpaid() = runBlocking {
+        val old = sub(categories().getValue("Food")).copy(unit = "week", anchorDay = today.minusWeeks(3).toEpochDay(), paused = true)
+        ledger.saveSubscription(old)
+        val model = subs(Rates({ locker.database().rates() }))
+
+        onMain { model.togglePause(old, "Music") }
+        val resumed = withTimeout(20_000) { ledger.subscriptions.first { !it.single().paused }.single() }
+
+        // Three weeks back to the day: the one due today stays.
+        assertEquals(today, resumed.due)
+    }
+
+    @Test
     fun aSaveThatFailsBehindAnotherSheetIsSaid() = runBlocking {
         val food = categories().getValue("Food")
         val hold = CompletableDeferred<Unit>()

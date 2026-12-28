@@ -262,7 +262,9 @@ class SubsViewModel(
 
     fun togglePause(sub: Subscription, title: String) {
         change(sub) {
-            val next = sub.copy(paused = !sub.paused, updatedAt = System.currentTimeMillis())
+            val flipped = sub.copy(paused = !sub.paused, updatedAt = System.currentTimeMillis())
+            // What went unpaid up to today is not asked for on resume. Undo brings it all back.
+            val next = if (flipped.paused) flipped else flipped.from(LocalDate.now())
             ledger.saveSubscription(next)
             notices.show(
                 Notice(if (next.paused) R.string.paused_notice else R.string.resumed_notice, title, about = setOf(sub.id), undo = {
