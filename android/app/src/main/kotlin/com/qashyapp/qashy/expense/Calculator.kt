@@ -13,7 +13,7 @@ object Calculator {
     const val CLEAR = 'C'
 
     private const val MAX_LENGTH = 24
-    private const val MAX_WHOLE_DIGITS = 7
+    private const val MAX_WHOLE_DIGITS = 9
 
     /** What an expression may come to. Percentages of percentages would otherwise run off. */
     private val MOST = BigDecimal(999_999_999)
@@ -52,6 +52,14 @@ object Calculator {
         val next = typed(expression, key, decimals)
         // Deleting always works, so that nothing typed before this limit can get stuck.
         return if (key != DELETE && total(next, decimals).abs() > MOST) expression else next
+    }
+
+    /** The expression in a currency with this many [decimals]: worked out where it has more than that. */
+    fun fit(expression: String, decimals: Int): String {
+        val fits = expression.split('+', '-').all {
+            '.' !in it || (decimals > 0 && it.removeSuffix("%").substringAfter('.').length <= decimals)
+        }
+        return if (fits) expression else typed(expression, EQUALS, decimals)
     }
 
     private fun typed(expression: String, key: Char, decimals: Int): String {

@@ -108,13 +108,15 @@ fun TypedAmount(expression: String, currency: String, totalMinor: Long) {
         .replace("+", " + ")
         .replace("-", " \u2212 ")
         .ifEmpty { "0" }
+    val written = currencySymbol(currency) + typed
     val size = when {
-        typed.length > 16 -> 30.sp
+        // A sum breaks between its terms. One number has to fit a narrow phone whole.
+        typed.length > 16 || written.split(' ').maxOf { it.length } > 13 -> 30.sp
         typed.length > 9 -> 40.sp
         else -> 56.sp
     }
     Text(
-        currencySymbol(currency) + typed,
+        written,
         Modifier.alpha(if (expression.isEmpty()) 0.4f else 1f),
         style = QashyText.number,
         fontSize = size,

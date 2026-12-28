@@ -198,7 +198,7 @@ fun ExpenseSheet(
 @Composable
 private fun AmountDetails(draft: ExpenseDraft, today: LocalDate, onDate: () -> Unit, onCorrect: () -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (draft.currency != draft.home) {
+        if (draft.currency != draft.home && draft.originalMinor > 0) {
             val conversion = draft.conversion()
             val figure = formatMoney(conversion.amount.coerceAtLeast(0), draft.home)
             val text = when {
@@ -274,8 +274,9 @@ private fun CorrectionDialog(draft: ExpenseDraft, onDismiss: () -> Unit) {
             )
         },
         dismissButton = {
-            DialogButton(stringResource(if (draft.corrected != null) R.string.use_rate else R.string.cancel), {
-                draft.corrected = null
+            val typed = draft.conversion().source == Source.Typed
+            DialogButton(stringResource(if (typed) R.string.use_rate else R.string.cancel), {
+                if (typed) draft.useRate()
                 onDismiss()
             })
         },
