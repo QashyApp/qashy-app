@@ -302,7 +302,9 @@ fun QashyTheme(theme: ThemeMode, accent: Accent, look: Look, content: @Composabl
         null
     } else {
         val glows = glowsFor(context, own.isDark, accent, own.accent)
-        remember(own.isDark, look.clarity, glows) { glassFor(own.isDark, look.clarity, glows) }
+        remember(own.isDark, look.clarity, look.bend, glows) {
+            glassFor(own.isDark, look.clarity, look.bend, glows)
+        }
     }
     Changing(Shown(if (glassNow != null) own.underGlass() else own, glassNow)) { (colors, glass) ->
         // Material's own sheets and menus stay solid.

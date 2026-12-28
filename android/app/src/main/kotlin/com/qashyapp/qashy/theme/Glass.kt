@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import com.qashyapp.qashy.data.Bend
 import com.qashyapp.qashy.data.Clarity
 
 /** What glass is made of, in the colors of the day. */
@@ -35,6 +36,12 @@ data class Glass(
     /** What a floating piece is tinted with, and how far it blurs what is behind it. */
     val tint: Color,
     val blur: Dp,
+    /** How wide the bent edge of a floating piece is, how far it bends there, and whether as a lens does. */
+    val edge: Dp,
+    val bend: Dp,
+    val deep: Boolean,
+    /** How solid the + is. */
+    val button: Float,
     /**
      * The brightest what is behind a floating piece with words on it may be on the dark theme, and the
      * darkest on the light one, so that the words can always be read.
@@ -49,8 +56,22 @@ data class Glass(
     val widget: Float,
 )
 
-internal fun glassFor(dark: Boolean, clarity: Clarity, glows: List<Color>): Glass {
+internal fun glassFor(dark: Boolean, clarity: Clarity, bend: Bend, glows: List<Color>): Glass {
     val tinted = clarity == Clarity.Tinted
+    // Only a little blur, or there is nothing left at the edge to see bending.
+    val blur = if (tinted) 4.dp else 2.5.dp
+    val button = if (tinted) 0.74f else 0.7f
+    val edge = when (bend) {
+        Bend.Low -> 16.dp
+        Bend.Medium -> 22.dp
+        Bend.High -> 26.dp
+    }
+    val reach = when (bend) {
+        Bend.Low -> 24.dp
+        Bend.Medium -> 40.dp
+        Bend.High -> 60.dp
+    }
+    val deep = bend != Bend.Low
     return if (dark) {
         Glass(
             glows = glows,
@@ -58,8 +79,12 @@ internal fun glassFor(dark: Boolean, clarity: Clarity, glows: List<Color>): Glas
             sheen = listOf(Color.White.copy(alpha = 0.05f), Color.Transparent, Color.White.copy(alpha = 0.02f)),
             rim = Color.White.copy(alpha = 0.42f),
             rimFaint = Color.White.copy(alpha = 0.06f),
-            tint = if (tinted) Color(0xFF143448).copy(alpha = 0.66f) else Color(0xFF2B5572).copy(alpha = 0.24f),
-            blur = if (tinted) 23.dp else 6.dp,
+            tint = if (tinted) Color(0xFF143448).copy(alpha = 0.55f) else Color(0xFF2B5572).copy(alpha = 0.24f),
+            blur = blur,
+            edge = edge,
+            bend = reach,
+            deep = deep,
+            button = button,
             limit = 0.34f,
             shade = Color(0xFF000810).copy(alpha = 0.45f),
             mark = Color(0xFFAAD2EB).copy(alpha = 0.14f),
@@ -73,8 +98,12 @@ internal fun glassFor(dark: Boolean, clarity: Clarity, glows: List<Color>): Glas
             sheen = listOf(Color.White.copy(alpha = 0.3f), Color.Transparent, Color.White.copy(alpha = 0.16f)),
             rim = Color.White,
             rimFaint = Color(0xFF0C2430).copy(alpha = 0.08f),
-            tint = Color.White.copy(alpha = if (tinted) 0.76f else 0.46f),
-            blur = if (tinted) 23.dp else 6.dp,
+            tint = Color.White.copy(alpha = if (tinted) 0.68f else 0.46f),
+            blur = blur,
+            edge = edge,
+            bend = reach,
+            deep = deep,
+            button = button,
             limit = 0.66f,
             shade = Color(0xFF143C55).copy(alpha = 0.18f),
             mark = Color(0xFF0C2430).copy(alpha = 0.08f),

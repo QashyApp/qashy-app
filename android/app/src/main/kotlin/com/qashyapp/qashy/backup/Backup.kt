@@ -3,6 +3,7 @@ package com.qashyapp.qashy.backup
 import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.BarStyle
+import com.qashyapp.qashy.data.Bend
 import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.Clarity
 import com.qashyapp.qashy.data.Corners
@@ -38,6 +39,7 @@ data class BackupLook(
     val homeHidden: Set<HomeBlock>? = null,
     val style: Style? = null,
     val clarity: Clarity? = null,
+    val bend: Bend? = null,
 ) {
     fun over(look: Look) = Look(
         corners ?: look.corners,
@@ -55,6 +57,7 @@ data class BackupLook(
         HomeLayout.read(homeOrder, homeHidden, look.home),
         style ?: look.style,
         clarity ?: look.clarity,
+        bend ?: look.bend,
     )
 }
 

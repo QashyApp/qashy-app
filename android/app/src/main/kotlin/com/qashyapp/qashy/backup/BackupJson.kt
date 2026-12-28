@@ -281,6 +281,7 @@ private fun look(json: JSONObject) = BackupLook(
     homeHidden = json.choices<HomeBlock>("homeHidden")?.toSet(),
     style = json.choice("style"),
     clarity = json.choice("clarity"),
+    bend = json.choice("bend"),
 )
 
 private inline fun <reified T : Enum<T>> JSONObject.choice(key: String): T? = enumValues<T>().firstOrNull { it.name == opt(key) }
@@ -306,6 +307,7 @@ private fun BackupLook.toJson() = JSONObject()
     .putOpt("homeHidden", homeHidden?.let { set -> JSONArray(set.map { it.name }) })
     .putOpt("style", style?.name)
     .putOpt("clarity", clarity?.name)
+    .putOpt("bend", bend?.name)
 
 internal fun category(json: JSONObject) = Category(
     id = json.text("id"),

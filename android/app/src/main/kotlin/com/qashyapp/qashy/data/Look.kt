@@ -12,6 +12,9 @@ enum class Style { Flat, Glass }
 /** How much glass lets through. */
 enum class Clarity { Clear, Tinted }
 
+/** How strongly the edges of floating glass bend what is under them. */
+enum class Bend { Low, Medium, High }
+
 /** The bar at the bottom: docked to the screen's edges, or a pill floating above them. */
 enum class BarStyle { Dock, Pill }
 
@@ -77,6 +80,7 @@ data class Look(
     val style: Style = Style.Flat,
     /** For glass alone. */
     val clarity: Clarity = Clarity.Clear,
+    val bend: Bend = Bend.Medium,
 ) {
     /** Where the + goes: beside needs the pill, so under a dock it waits in the corner. */
     val plusAt: PlusPlace
