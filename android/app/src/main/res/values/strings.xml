@@ -667,4 +667,9 @@
     <string name="pair_apart">%1$s is in another sync group. Remove it from that group first.</string>
     <string name="pair_empty">Neither phone has records to copy yet. Set one of them up first.</string>
     <string name="pair_again">Try again</string>
+    <string name="color_shade_state">%1$d%% strength, %2$d%% light</string>
+    <string name="color_lighter">Lighter</string>
+    <string name="color_darker">Darker</string>
+    <string name="color_stronger">Stronger</string>
+    <string name="color_weaker">Weaker</string>
 </resources>

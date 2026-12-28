@@ -46,13 +46,18 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -63,6 +68,7 @@ import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rgb
 import com.qashyapp.qashy.theme.rgbColor
 import com.qashyapp.qashy.theme.rounded
+import kotlin.math.roundToInt
 
 /** A color in the square and strip's own terms. */
 private data class Hsv(val hue: Float, val strength: Float, val light: Float) {
@@ -79,8 +85,11 @@ private const val OPAQUE = 0xFF000000.toInt()
 
 private val HUES = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
 
-/** A ready color in the picker, and what a screen reader calls it. */
-data class Ready(val color: Color, val name: Int)
+/**
+ * A ready color in the picker, and what a screen reader calls it. One that stands for no color of
+ * one's own says so itself, with [none], which is told in place of the color.
+ */
+data class Ready(val color: Color, val name: Int, val none: (() -> Unit)? = null)
 
 /**
  * Picking a color by hand: a square of how strong and how light, a strip of hues, ready ones and its
@@ -128,12 +137,33 @@ private fun ColumnScope.Picker(
     }
 
     val done = { picked(chosen.rgb) }
+    // Left in the code field, the cursor would hold on to the code of the color before.
+    val focus = LocalFocusManager.current
+    fun nudge(more: Float, lighter: Float): Boolean {
+        strength = (strength + more).coerceIn(0f, 1f)
+        light = (light + lighter).coerceIn(0f, 1f)
+        drawn()
+        done()
+        return true
+    }
     val squareName = stringResource(R.string.color_shade)
+    val squareState = stringResource(R.string.color_shade_state, (strength * 100).roundToInt(), (light * 100).roundToInt())
+    val moves = listOf(
+        stringResource(R.string.color_lighter) to { nudge(0f, 0.1f) },
+        stringResource(R.string.color_darker) to { nudge(0f, -0.1f) },
+        stringResource(R.string.color_stronger) to { nudge(0.1f, 0f) },
+        stringResource(R.string.color_weaker) to { nudge(-0.1f, 0f) },
+    )
     Knobbed(
-        Modifier.fillMaxWidth().height(170.dp).semantics { contentDescription = squareName },
+        Modifier.fillMaxWidth().height(170.dp).semantics {
+            contentDescription = squareName
+            stateDescription = squareState
+            customActions = moves.map { (name, move) -> CustomAccessibilityAction(name, move) }
+        },
         corner = 18,
         knob = { Offset(strength * size.width, (1f - light) * size.height) to chosen },
         onAt = { x, y ->
+            focus.clearFocus()
             strength = x
             light = 1f - y
             drawn()
@@ -161,6 +191,7 @@ private fun ColumnScope.Picker(
         corner = 14,
         knob = { Offset(hue / 360f * size.width, size.height / 2) to Hsv(hue, 1f, 1f).color },
         onAt = { x, _ ->
+            focus.clearFocus()
             hue = (x * 360f).coerceAtMost(359f)
             if (strength == 0f) strength = 0.6f
             if (light == 0f) light = 1f
@@ -181,10 +212,15 @@ private fun ColumnScope.Picker(
                     .clip(rounded(24.dp))
                     .pane(one.color, rounded(24.dp), filled = true)
                     .clickable(role = Role.Button) {
+                        focus.clearFocus()
                         set(one.color)
-                        picked(one.color.rgb)
+                        val none = one.none
+                        if (none != null) none() else picked(one.color.rgb)
                     }
-                    .semantics { contentDescription = name },
+                    .semantics {
+                        contentDescription = name
+                        selected = one.color.rgb == chosen.rgb
+                    },
             )
         }
     }

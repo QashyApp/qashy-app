@@ -96,7 +96,7 @@ internal class Painter(
             fill.alpha = 255
             return
         }
-        glassy(RectF(0f, 0f, width, height), radius, color, opacity ?: if (filled) DROP else glass.widget, filled)
+        glassy(RectF(0f, 0f, width, height), radius, color, opacity ?: glass.widget, filled)
     }
 
     /** A rounded piece of glass: its color as solid as [solid], the light on it and its thin lit edge. */

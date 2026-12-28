@@ -149,17 +149,20 @@ internal fun colorsFor(context: Context, theme: ThemeMode, paints: Paints): Qash
     paints.customBackground?.let {
         colors = ownColors(dark, paints.accent).tinted(rgbColor(it)).copy(accent = colors.accent, onAccent = colors.onAccent)
     }
-    paints.customAccent?.let {
-        val accent = seen(rgbColor(it), colors.card)
-        colors = colors.copy(accent = accent, onAccent = inkOn(accent))
-    }
+    paints.customAccent?.let { colors = colors.accented(rgbColor(it)) }
     return colors
 }
 
-/** These colors on a card of [card] instead of their own, with writing and an accent that show on it. */
+/** [color] as the accent, shifted if need be until it shows on the card. */
+internal fun QashyColors.accented(color: Color): QashyColors {
+    val accent = seen(color, card)
+    return copy(accent = accent, onAccent = inkOn(accent))
+}
+
+/** These colors on a card of [card] instead of their own, with writing, red and accent that show on it. */
 internal fun QashyColors.onCard(card: Color): QashyColors {
     val ink = inkOn(card)
-    val accent = seen(this.accent, card)
+    val over = seen(this.over, card)
     return copy(
         background = card,
         card = card,
@@ -167,9 +170,9 @@ internal fun QashyColors.onCard(card: Color): QashyColors {
         muted = lerp(ink, card, 0.28f),
         well = ink.copy(alpha = 0.12f),
         pill = ink.copy(alpha = 0.16f),
-        accent = accent,
-        onAccent = inkOn(accent),
-    )
+        over = over,
+        onOver = inkOn(over),
+    ).accented(accent)
 }
 
 /** Android's colors from the wallpaper. What is over budget stays Qashy's red. */
@@ -369,7 +372,14 @@ private fun Shaped(look: Look, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun QashyTheme(theme: ThemeMode, paints: Paints, look: Look, content: @Composable () -> Unit) {
+fun QashyTheme(
+    theme: ThemeMode,
+    paints: Paints,
+    look: Look,
+    /** Nothing blurs: a sheet is solid, and what is under it stays sharp. */
+    solidSheets: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     val context = LocalContext.current
     // Read so that a change to the phone's dark theme or wallpaper is drawn.
     LocalConfiguration.current
@@ -412,7 +422,7 @@ fun QashyTheme(theme: ThemeMode, paints: Paints, look: Look, content: @Composabl
                 LocalGlass provides glass,
                 LocalIndication provides if (glass != null) LiquidPress else PressScale,
                 LocalSheets provides sheets,
-                LocalBlurOn provides (glass != null && rememberBlurOn()),
+                LocalBlurOn provides (glass != null && !solidSheets && rememberBlurOn()),
             ) {
                 // Sheets are windows of their own: what blurs under them is everything here.
                 Box(Modifier.behindSheets(0), propagateMinConstraints = true) { Shaped(look, content) }

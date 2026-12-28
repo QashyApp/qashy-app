@@ -25,14 +25,26 @@ internal fun contrast(color: Color, under: Color): Double = ColorUtils.calculate
 
 /** [color], lighter or darker along its own hue if need be, until it can be seen on [under]. */
 internal fun seen(color: Color, under: Color): Color {
-    if (contrast(color, under) >= SEEN) return color
+    var best = color
+    var most = contrast(color, under)
+    if (most >= SEEN) return color
     val hsl = color.hsl()
-    val step = if (ColorUtils.calculateLuminance(under.toArgb()) < 0.35) 0.02f else -0.02f
-    while (true) {
-        hsl[2] = (hsl[2] + step).coerceIn(0f, 1f)
-        val next = Color(ColorUtils.HSLToColor(hsl))
-        if (contrast(next, under) >= SEEN || hsl[2] == 0f || hsl[2] == 1f) return next
+    val from = hsl[2]
+    val first = if (ColorUtils.calculateLuminance(under.toArgb()) < 0.35) 0.02f else -0.02f
+    // Both ways, a step at a time: on a middling color the nearer one keeps the hue best.
+    for (n in 1..50) {
+        for (step in floatArrayOf(first * n, -first * n)) {
+            hsl[2] = (from + step).coerceIn(0f, 1f)
+            val next = Color(ColorUtils.HSLToColor(hsl))
+            val stands = contrast(next, under)
+            if (stands >= SEEN) return next
+            if (stands > most) {
+                best = next
+                most = stands
+            }
+        }
     }
+    return best
 }
 
 private fun Color.hsl() = FloatArray(3).also { ColorUtils.colorToHSL(toArgb(), it) }

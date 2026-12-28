@@ -139,7 +139,8 @@ class LookActivity : ComponentActivity() {
             val settings by container.settings.settings.collectAsStateWithLifecycle(null)
             val current = settings ?: return@setContent
             SystemBars(current.theme, current.paints)
-            QashyTheme(current.theme, current.paints, current.look) {
+            // Solid, as the picker's sheet must not blur the preview it is changing.
+            QashyTheme(current.theme, current.paints, current.look, solidSheets = true) {
                 CompositionLocalProvider(LocalContentColor provides Qashy.colors.ink) {
                     Dress(current, current.widgetLook(id), budget) { look ->
                         container.inBackground {
@@ -291,12 +292,15 @@ private fun Dress(settings: Settings, kept: WidgetLook, budget: Boolean, onDone:
                 }
                 Labeled(stringResource(R.string.widget_colors)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ColorChip(
-                            stringResource(R.string.accent),
-                            shown.accent?.let(::rgbColor) ?: app.accent,
-                            !synced,
-                            Modifier.weight(1f),
-                        ) { picking = Picking.Accent }
+                        // Nothing on the subscriptions widget is drawn in the accent.
+                        if (budget) {
+                            ColorChip(
+                                stringResource(R.string.accent),
+                                shown.accent?.let(::rgbColor) ?: app.accent,
+                                !synced,
+                                Modifier.weight(1f),
+                            ) { picking = Picking.Accent }
+                        }
                         ColorChip(
                             stringResource(R.string.background),
                             shown.background?.let(::rgbColor) ?: app.card,
@@ -327,14 +331,14 @@ private fun Dress(settings: Settings, kept: WidgetLook, budget: Boolean, onDone:
             )
         }
         Picking.Card -> {
-            // The first is the app's own card, which is no color of the widget's.
-            val pick: (Int) -> Unit = { rgb -> own { it.copy(background = rgb.takeIf { picked -> picked != app.card.rgb }) } }
+            val pick: (Int) -> Unit = { rgb -> own { it.copy(background = rgb) } }
             ColorPickerSheet(
                 title = stringResource(R.string.widget_background),
                 color = shown.background?.let(::rgbColor) ?: app.card,
                 ready = remember(app) {
                     listOf(
-                        Ready(app.card, R.string.background_apps),
+                        // The app's own card, which is no color of the widget's.
+                        Ready(app.card, R.string.background_apps) { own { it.copy(background = null) } },
                         Ready(Color.Black, R.string.color_black),
                         Ready(Color.White, R.string.color_white),
                         Ready(Color(0xFF23272B), R.string.background_graphite),
@@ -393,7 +397,9 @@ private fun Preview(look: WidgetLook, settings: Settings, budget: Boolean, modif
         val phone = LocalConfiguration.current
         val picture = remember(look, budget, wide, settings, phone) {
             val day = LocalDate.of(2026, 1, 18)
-            val painter = painter(context, settings, settings.theme, wide.value, SHOWN_HEIGHT.value, density, look.own)
+            val painter = painter(
+                context, settings, settings.theme, wide.value, SHOWN_HEIGHT.value, density, look.own, budget && look.filled,
+            )
             if (budget) {
                 val standing = sample(settings.currency).standing(day, DayOfWeek.SUNDAY)
                 val words = BudgetWords(context.resources, standing, settings.currency, day)

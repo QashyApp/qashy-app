@@ -34,6 +34,7 @@ import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.subs.due
 import com.qashyapp.qashy.theme.Glass
 import com.qashyapp.qashy.theme.QashyColors
+import com.qashyapp.qashy.theme.accented
 import com.qashyapp.qashy.theme.colorsFor
 import com.qashyapp.qashy.theme.glassFor
 import com.qashyapp.qashy.theme.onCard
@@ -212,8 +213,10 @@ class Widgets(
                 screen.density,
                 sqrt(most / sizes.size / themes.size / (size.width * size.height)),
             )
-            val own = current.widgetLook(id).own
-            val painters = themes.map { painter(context, current, it, size.width, size.height, density, own) }
+            val look = current.widgetLook(id)
+            val painters = themes.map {
+                painter(context, current, it, size.width, size.height, density, look.own, look.filled)
+            }
             views(painters.first(), face, night = painters.getOrNull(1))
         }
         manager.updateAppWidget(id, views.values.singleOrNull() ?: RemoteViews(views))
@@ -273,7 +276,10 @@ class Widgets(
     }
 }
 
-/** A painter for a widget in [theme], dressed as [current] has it, or as the widget's [own] look does. */
+/**
+ * A painter for a widget in [theme], dressed as [current] has it, or as the widget's [own] look does.
+ * A [filled] card is the accent, so an own card color has nothing to do there.
+ */
 internal fun painter(
     context: Context,
     current: Settings,
@@ -282,17 +288,19 @@ internal fun painter(
     height: Float,
     density: Float,
     own: OwnLook? = null,
+    filled: Boolean = false,
 ): Painter {
-    val paints = current.paints.copy(customAccent = own?.accent ?: current.customAccent)
-    val card = own?.background?.let(::rgbColor)
+    val card = own?.background?.takeUnless { filled }?.let(::rgbColor)
     // A card color of its own decides whether the dark or the light palette reads on it.
     val mode = when {
         card == null -> theme
         card.luminance() < 0.35f -> ThemeMode.Dark
         else -> ThemeMode.Light
     }
-    var colors = colorsFor(context, mode, paints)
+    // An own accent goes on last, or it would take the wallpaper's surfaces away with it.
+    var colors = colorsFor(context, mode, current.paints)
     if (card != null) colors = colors.onCard(card)
+    own?.accent?.let { colors = colors.accented(rgbColor(it)) }
     val glass = if ((own?.style ?: current.look.style) != Style.Glass) null else widgetGlass(colors, current)
     // Over a wallpaper the quieter words are drawn a little stronger.
     if (glass != null) colors = colors.copy(muted = lerp(colors.muted, colors.ink, 0.35f))

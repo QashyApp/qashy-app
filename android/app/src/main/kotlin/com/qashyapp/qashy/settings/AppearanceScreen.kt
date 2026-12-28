@@ -264,14 +264,18 @@ internal fun ColorChoices(
                 if (contrast(it, card) < SEEN) stringResource(R.string.color_adjusted) else null
             },
         )
-        Picking.Background -> ColorPickerSheet(
-            title = stringResource(R.string.background),
-            color = rgbColor(settings.customBackground ?: GROUNDS.first().color),
-            ready = remember { GROUNDS.map { Ready(rgbColor(it.color), it.name) } },
-            // The first is Qashy's own, which is no tint at all.
-            onPick = { onBackground(it.takeIf { rgb -> rgb != GROUNDS.first().color }) },
-            onDismiss = { picking = null },
-        )
+        Picking.Background -> {
+            val (plain, plainName) = untinted(settings)
+            ColorPickerSheet(
+                title = stringResource(R.string.background),
+                color = settings.customBackground?.let(::rgbColor) ?: plain,
+                // The first is no tint at all, as it is among the swatches.
+                ready = listOf(Ready(plain, plainName) { onBackground(null) }) +
+                    GROUNDS.drop(1).map { Ready(rgbColor(it.color), it.name) },
+                onPick = onBackground,
+                onDismiss = { picking = null },
+            )
+        }
         null -> Unit
     }
 }
@@ -521,8 +525,7 @@ private fun AccentPicker(selected: Accent, custom: Int?, onSelect: (Accent) -> U
 @Composable
 private fun BackgroundPicker(settings: Settings, onSelect: (Int?) -> Unit, onCustom: () -> Unit) {
     val chosen = settings.customBackground
-    // With Material You, what is there untinted comes from the wallpaper.
-    val wallpaper = settings.accent == Accent.Wallpaper && settings.customAccent == null
+    val (plain, plainName) = untinted(settings)
     SwatchGrid(GROUNDS.size + 1) { index, size ->
         val ground = GROUNDS.getOrNull(index)
         if (ground == null) {
@@ -531,13 +534,22 @@ private fun BackgroundPicker(settings: Settings, onSelect: (Int?) -> Unit, onCus
             return@SwatchGrid
         }
         val first = index == 0
-        val fill = if (first && wallpaper) solidColors(Paints(Accent.Wallpaper)).tones.clear else rgbColor(ground.color)
-        val name = stringResource(if (first && wallpaper) R.string.background_wallpaper else ground.name)
+        val fill = if (first) plain else rgbColor(ground.color)
+        val name = stringResource(if (first) plainName else ground.name)
         Swatch(fill, name, if (first) chosen == null else chosen == ground.color, size, {
             onSelect(ground.color.takeUnless { first })
         })
     }
 }
+
+/** The swatch and name of no tint at all: Qashy's own, or with Material You the wallpaper's. */
+@Composable
+private fun untinted(settings: Settings): Pair<Color, Int> =
+    if (settings.accent == Accent.Wallpaper && settings.customAccent == null) {
+        solidColors(Paints(Accent.Wallpaper)).tones.clear to R.string.background_wallpaper
+    } else {
+        rgbColor(GROUNDS.first().color) to GROUNDS.first().name
+    }
 
 /** The colors [paints] gives before any glass, in the theme that is up. */
 @Composable
