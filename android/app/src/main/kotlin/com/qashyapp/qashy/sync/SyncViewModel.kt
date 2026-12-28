@@ -13,7 +13,6 @@ import com.qashyapp.qashy.data.SettingsStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -29,17 +28,12 @@ private const val SHOWN_MILLIS = 4_000L
 @RequiresApi(SYNC_ANDROID)
 class SyncViewModel(
     private val hub: SyncHub,
-    private val ledger: Ledger,
+    ledger: Ledger,
     private val settings: SettingsStore,
     opened: Flow<Boolean>,
 ) : ViewModel() {
     /** The group without this phone. Empty without a group. */
-    val devices: Flow<List<Device>> = combine(ledger.members, ledger.peers) { members, peers ->
-        val self = ledger.syncId()
-        members.filter { it.id != self }.map { member ->
-            Device(member.id, member.name, peers.firstOrNull { it.id == member.id }?.syncedAt)
-        }
-    }
+    val devices: Flow<List<Device>> = ledger.devices
 
     var now by mutableStateOf(SyncNow.Idle)
         private set

@@ -175,7 +175,12 @@ fun MainShell(
         container.ledger.open(starters)
         // Finishes any delete that the app was closed in the middle of.
         container.ledger.clean()
-        home.refreshRates()
+        // What was waiting for its rate already, and then each that arrives from another phone.
+        var waiting = 0
+        container.ledger.pendingCount.collect {
+            if (it > waiting) home.refreshRates()
+            waiting = it
+        }
     }
 
     fun select(tab: Tab) {
