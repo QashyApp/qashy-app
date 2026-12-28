@@ -38,6 +38,7 @@ Three soft lights lie behind the screens, and cards, keys and buttons are see-th
 - The drop that marks a tab can be held and drawn along the bar; it lifts into a lens and lands on the tab it is let go on. The drop behind a pick-one row can be drawn across it the same way.
 - Whatever is pressed swells a little, lights up under the finger and bends what is there, then wobbles back. A switch's thumb lifts into a lens while it is held or moving.
 - Clear shows more of what is behind the floating pieces; Tinted is nearer solid. Words on them stay readable over anything.
+- The sheet the + opens, for a new expense, budget or subscription, grows out of the +, and goes back into it when it is closed with a tap outside, back or its button. Dragged down, it leaves downwards like any sheet, and editing slides up as before.
 - Where Android has blur turned off, the floating pieces and sheets are solid instead. With animations reduced, the drops jump rather than glide.
 - The lock screen and first setup are glass too. Widgets let the wallpaper through and have a lit edge, but cannot blur it: they are more solid than cards in the app, more so under Tinted, and light words on them have a soft shadow.
 

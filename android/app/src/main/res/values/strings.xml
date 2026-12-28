@@ -184,6 +184,7 @@
     <string name="add_expense">Add expense</string>
     <string name="save">Save</string>
     <string name="done">Done</string>
+    <string name="close_sheet">Close</string>
     <string name="ok">OK</string>
     <string name="delete">Delete</string>
     <string name="edit">Edit</string>

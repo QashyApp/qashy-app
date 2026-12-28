@@ -58,6 +58,7 @@ import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.AddButton
+import com.qashyapp.qashy.ui.Plus
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -68,6 +69,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.node.Ref
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.layout
@@ -179,6 +184,8 @@ internal fun Floats(
     onSelect: (Tab) -> Unit,
     /** What the screens have drawn, for glass to look through. Null under Flat. */
     behind: LayerBackdrop?,
+    /** Told where the + is as it is tapped, for the sheet to grow out of it. */
+    grow: ((Plus) -> Unit)?,
 ) {
     val glass = Qashy.glass
     // With blur off the bar is solid and leaves no picture of itself for a lens to look through.
@@ -284,7 +291,21 @@ internal fun Floats(
                 } else {
                     null
                 }
-                AddButton(stringResource(it.label), it.run, corner, plusSize * 0.44f, Modifier.size(plusSize), surface)
+                val bounds = remember { Ref<Rect>() }
+                val rounded = with(LocalDensity.current) { corner.toPx() }
+                val icon = with(LocalDensity.current) { (plusSize * 0.44f).toPx() }
+                val tap = {
+                    bounds.value?.let { at -> grow?.invoke(Plus(at, rounded, icon)) }
+                    it.run()
+                }
+                AddButton(
+                    stringResource(it.label),
+                    tap,
+                    corner,
+                    plusSize * 0.44f,
+                    Modifier.size(plusSize).onGloballyPositioned { at -> bounds.value = at.boundsInRoot() },
+                    surface,
+                )
             }
         }
     }

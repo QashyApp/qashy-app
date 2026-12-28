@@ -53,6 +53,7 @@ import com.qashyapp.qashy.AppContainer
 import com.qashyapp.qashy.AppRequest
 import com.qashyapp.qashy.backup.BackupViewModel
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.budget.BudgetEditor
 import com.qashyapp.qashy.budget.BudgetScreen
 import com.qashyapp.qashy.budget.BudgetViewModel
 import com.qashyapp.qashy.category.CategoriesScreen
@@ -72,6 +73,9 @@ import com.qashyapp.qashy.settings.SettingsScreen
 import com.qashyapp.qashy.subs.SubEditor
 import com.qashyapp.qashy.subs.SubsScreen
 import com.qashyapp.qashy.subs.SubsViewModel
+import com.qashyapp.qashy.ui.CoveredBySheet
+import com.qashyapp.qashy.ui.LocalSheetHost
+import com.qashyapp.qashy.ui.SheetHost
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.ambient
 import com.qashyapp.qashy.sync.SYNC_ANDROID
@@ -236,108 +240,119 @@ fun MainShell(
         else -> Add(R.string.add_expense, home::add)
     }
 
+    // The sheets the + opens live in this window, over the screens and the bar.
+    val sheets = remember { SheetHost() }
     Box(Modifier.fillMaxSize()) {
-        // Glass looks through this, so none of it may be in here.
-        val screens = if (glass == null) {
-            Modifier.fillMaxSize()
-        } else {
-            Modifier.fillMaxSize().layerBackdrop(drawn).ambient(Qashy.colors.background, glass)
-        }
-        Box(screens) {
-            CompositionLocalProvider(LocalFloating provides Floating(bar = if (pill || glass != null) barTop else 0.dp, plus = corner)) {
-                NavDisplay(
-                    backStack = backStack,
-                    modifier = Modifier.centered().layout { measurable, constraints ->
-                        val dock = if (glass != null) 0f else (height.value + inset).toPx() * (1f - floating.value) * shown.value
-                        val cut = dock.roundToInt().coerceAtLeast(0)
-                        val screen = measurable.measure(constraints.offset(vertical = -cut))
-                        layout(screen.width, constraints.maxHeight) { screen.place(0, 0) }
-                    },
-                    onBack = { backStack.removeLastOrNull() },
-                    transitionSpec = rise,
-                    popTransitionSpec = rise,
-                    predictivePopTransitionSpec = { rise() },
-                    entryProvider = entryProvider {
-                        entry<Route.Of> { route ->
-                            when (route.tab) {
-                                Tab.Home -> HomeScreen(
-                                    home,
-                                    categories,
-                                    budgets,
-                                    subs,
-                                    settings.budgetLook,
-                                    settings.look.expenses,
-                                    settings.look.home,
-                                    onLayout = { layout -> onLook { it.copy(home = layout) } },
-                                    onSeeAll = { month -> open(Route.Expenses(month.toString())) },
-                                ) {
-                                    container.addFirstExpense.also { container.addFirstExpense = false }
+        CoveredBySheet(sheets) {
+            // Glass looks through this, so none of it may be in here.
+            val screens = if (glass == null) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier.fillMaxSize().layerBackdrop(drawn).ambient(Qashy.colors.background, glass)
+            }
+            Box(screens) {
+                CompositionLocalProvider(LocalFloating provides Floating(bar = if (pill || glass != null) barTop else 0.dp, plus = corner)) {
+                    NavDisplay(
+                        backStack = backStack,
+                        modifier = Modifier.centered().layout { measurable, constraints ->
+                            val dock = if (glass != null) 0f else (height.value + inset).toPx() * (1f - floating.value) * shown.value
+                            val cut = dock.roundToInt().coerceAtLeast(0)
+                            val screen = measurable.measure(constraints.offset(vertical = -cut))
+                            layout(screen.width, constraints.maxHeight) { screen.place(0, 0) }
+                        },
+                        onBack = { backStack.removeLastOrNull() },
+                        transitionSpec = rise,
+                        popTransitionSpec = rise,
+                        predictivePopTransitionSpec = { rise() },
+                        entryProvider = entryProvider {
+                            entry<Route.Of> { route ->
+                                when (route.tab) {
+                                    Tab.Home -> HomeScreen(
+                                        home,
+                                        categories,
+                                        budgets,
+                                        subs,
+                                        settings.budgetLook,
+                                        settings.look.expenses,
+                                        settings.look.home,
+                                        onLayout = { layout -> onLook { it.copy(home = layout) } },
+                                        onSeeAll = { month -> open(Route.Expenses(month.toString())) },
+                                    ) {
+                                        container.addFirstExpense.also { container.addFirstExpense = false }
+                                    }
+                                    Tab.Budget -> BudgetScreen(budgets, categories, settings.budgetLook, settings.look.budgets)
+                                    Tab.Subs -> SubsScreen(subs, settings.look.subs)
+                                    Tab.Settings -> SettingsScreen(
+                                        settings,
+                                        security,
+                                        biometrics,
+                                        categories,
+                                        budgets,
+                                        backup,
+                                        sync,
+                                        passwordOn,
+                                        onCategories = { open(Route.Categories) },
+                                        onAppearance = { open(Route.Appearance) },
+                                    )
                                 }
-                                Tab.Budget -> BudgetScreen(budgets, categories, settings.budgetLook, settings.look.budgets)
-                                Tab.Subs -> SubsScreen(subs, settings.look.subs)
-                                Tab.Settings -> SettingsScreen(
-                                    settings,
-                                    security,
-                                    biometrics,
-                                    categories,
-                                    budgets,
-                                    backup,
-                                    sync,
-                                    passwordOn,
-                                    onCategories = { open(Route.Categories) },
-                                    onAppearance = { open(Route.Appearance) },
-                                )
                             }
-                        }
-                        entry<Route.Categories> { CategoriesScreen(categories) { backStack.remove(Route.Categories) } }
-                        entry<Route.Appearance> {
-                            AppearanceScreen(
-                                settings,
-                                onTheme,
-                                onAccent,
-                                budgets::setLook,
-                                onLook,
-                                onArrange = {
-                                    select(Tab.Home)
-                                    home.arranging = true
-                                },
-                            ) { backStack.remove(Route.Appearance) }
-                        }
-                        entry<Route.Expenses> { route ->
-                            AllExpensesScreen(home, YearMonth.parse(route.month), settings.look.expenses) { backStack.remove(route) }
-                        }
-                    },
-                )
+                            entry<Route.Categories> { CategoriesScreen(categories) { backStack.remove(Route.Categories) } }
+                            entry<Route.Appearance> {
+                                AppearanceScreen(
+                                    settings,
+                                    onTheme,
+                                    onAccent,
+                                    budgets::setLook,
+                                    onLook,
+                                    onArrange = {
+                                        select(Tab.Home)
+                                        home.arranging = true
+                                    },
+                                ) { backStack.remove(Route.Appearance) }
+                            }
+                            entry<Route.Expenses> { route ->
+                                AllExpensesScreen(home, YearMonth.parse(route.month), settings.look.expenses) { backStack.remove(route) }
+                            }
+                        },
+                    )
+                }
+            }
+
+            // Whatever just happened is said here. Only the newest: an older one runs out unseen rather
+            // than coming back under a finger.
+            val newest = listOf(home.notices, budgets.notices, subs.notices, backup.notices, categories.notices)
+                .maxBy { it.stamp }
+            val besidePlus = up && corner && add != null
+            NoticeBar(
+                newest,
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .centered()
+                    .padding(
+                        start = 16.dp,
+                        end = glide(if (besidePlus) 100.dp else 16.dp),
+                        bottom = glide((if (up) barTop else inset) + if (besidePlus) 24.dp else 16.dp),
+                    ),
+                behind,
+            )
+
+            val there by remember { derivedStateOf { shown.value > 0f } }
+            if (there) {
+                val grow = if (glass != null) sheets::growFrom else null
+                Floats(look, tab, fit, height.value, floating.value, inset, add, { shown.value }, ::select, behind, grow)
             }
         }
 
-        // Whatever just happened is said here. Only the newest: an older one runs out unseen rather
-        // than coming back under a finger.
-        val newest = listOf(home.notices, budgets.notices, subs.notices, backup.notices, categories.notices)
-            .maxBy { it.stamp }
-        val besidePlus = up && corner && add != null
-        NoticeBar(
-            newest,
-            Modifier
-                .align(Alignment.BottomCenter)
-                .centered()
-                .padding(
-                    start = 16.dp,
-                    end = glide(if (besidePlus) 100.dp else 16.dp),
-                    bottom = glide((if (up) barTop else inset) + if (besidePlus) 24.dp else 16.dp),
-                ),
-            behind,
-        )
-
-        val there by remember { derivedStateOf { shown.value > 0f } }
-        if (there) Floats(look, tab, fit, height.value, floating.value, inset, add, { shown.value }, ::select, behind)
+        // What is half typed waits on its own tab while another is opened from outside.
+        CompositionLocalProvider(LocalSheetHost provides sheets) {
+            val draftedOn = remember(home.draft) { tab }
+            if (home.draft == null || draftedOn == tab) ExpenseEditor(home, categories, container.rates)
+            val budgetOn = remember(budgets.draft) { tab }
+            if (budgets.draft == null || budgetOn == tab) BudgetEditor(budgets, categories)
+            // Read ahead of the subscription sheet, so that it opens with its category in sight.
+            val all by categories.categories.collectAsStateWithLifecycle(emptyList())
+            val subOn = remember(subs.draft) { tab }
+            if (subs.draft == null || subOn == tab) SubEditor(subs, categories, all, container.rates, settings.lockedReminders)
+        }
     }
-
-    // What is half typed waits on its own tab while another is opened from outside.
-    val draftedOn = remember(home.draft) { tab }
-    if (home.draft == null || draftedOn == tab) ExpenseEditor(home, categories, container.rates)
-    // Read ahead of the subscription sheet, so that it opens with its category in sight.
-    val all by categories.categories.collectAsStateWithLifecycle(emptyList())
-    val subOn = remember(subs.draft) { tab }
-    if (subs.draft == null || subOn == tab) SubEditor(subs, categories, all, container.rates, settings.lockedReminders)
 }

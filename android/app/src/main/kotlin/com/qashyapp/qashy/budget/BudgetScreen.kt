@@ -125,7 +125,6 @@ fun BudgetScreen(model: BudgetViewModel, categories: CategoriesViewModel, look: 
             }
         }
     }
-    BudgetEditor(model, categories)
 }
 
 /** The budget sheet, while there is a budget being added or changed. */

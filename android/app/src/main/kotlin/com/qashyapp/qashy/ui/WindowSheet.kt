@@ -2,11 +2,11 @@ package com.qashyapp.qashy.ui
 
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -173,13 +173,19 @@ fun WindowSheet(
     }
     val dim by animateFloatAsState(if (here) 1f else 0f, tween(220), label = "dim")
     if (from != null) {
-        PredictiveBackHandler(enabled = !leaving) { steps ->
+        // Stays on while the sheet leaves, so that a second back doesn't go on to close the app.
+        PredictiveBackHandler { steps ->
             try {
                 // It gives a little toward the + while back is being swiped.
-                steps.collect { grown.snapTo(1f - 0.12f * it.progress) }
+                steps.collect { if (!leaving) grown.snapTo(1f - 0.12f * it.progress) }
                 leave(dismissed)
-            } catch (_: CancellationException) {
-                grown.animateTo(1f)
+            } catch (error: CancellationException) {
+                // The gesture's own coroutine is over with it, so the way back runs in the sheet's.
+                if (!leaving) {
+                    scope.launch { words.animateTo(1f) }
+                    scope.launch { grown.animateTo(1f) }
+                }
+                throw error
             }
         }
     }
@@ -187,12 +193,13 @@ fun WindowSheet(
     val glass = Qashy.glass
     val frosted = glass != null && rememberBlurOn()
     val scrim = BottomSheetDefaults.ScrimColor
-    val close = stringResource(R.string.close)
+    val close = stringResource(R.string.close_sheet)
     Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
         Box(
             Modifier
                 .fillMaxSize()
-                .drawBehind { drawRect(scrim, alpha = scrim.alpha * dim * grown.value.coerceIn(0f, 1f)) }
+                // The color brings its own strength.
+                .drawBehind { drawRect(scrim, alpha = dim * grown.value.coerceIn(0f, 1f)) }
                 .pointerInput(Unit) { detectTapGestures { leave(dismissed) } }
                 .semantics {
                     contentDescription = close
