@@ -269,7 +269,7 @@ private fun MonthPage(
         }
         item(key = "figure") {
             val title = shown.plan?.let { budgetTitle(it, shown.categories) }.orEmpty()
-            Figure(shown.summary, title, model.home, name, today, past)
+            Figure(shown.summary, title, model.home, name, today, past, shown.unpriced)
         }
 
         if (model.arranging) {
@@ -449,6 +449,7 @@ private fun Figure(
     month: String,
     today: LocalDate,
     past: Boolean,
+    unpriced: Int,
 ) {
     val standing = summary.standing
     val left = standing?.takeIf { !past }?.left
@@ -475,6 +476,7 @@ private fun Figure(
             )
         }
         Text(explain(standing, title, home, month, today, past), Modifier.padding(top = 4.dp), color = Qashy.colors.muted)
+        if (unpriced > 0) Text(pluralStringResource(R.plurals.not_counted, unpriced, unpriced), color = Qashy.colors.muted)
     }
 }
 
@@ -524,7 +526,7 @@ private fun BudgetBlock(
 @Composable
 private fun explain(standing: Standing?, title: String, home: String, month: String, today: LocalDate, past: Boolean): String {
     if (standing == null) return stringResource(R.string.spent_in, month)
-    val limit = formatRounded(standing.limit, home)
+    val limit = formatRounded(standing.limit.coerceAtLeast(0), home)
     if (past) {
         val margin = formatRounded(abs(standing.left), home)
         val ended = if (standing.left >= 0) R.string.ended_under else R.string.ended_over
@@ -568,7 +570,7 @@ private fun verdict(standing: Standing, home: String, today: LocalDate, past: Bo
     val spent = stringResource(
         R.string.spent_of,
         formatRounded(standing.spent, home),
-        formatRounded(standing.limit, home),
+        formatRounded(standing.limit.coerceAtLeast(0), home),
     )
     if (past) {
         val margin = formatRounded(abs(standing.left), home)

@@ -14,6 +14,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -101,7 +102,10 @@ fun BudgetSheet(
                 }
             },
             keys = { keyHeight -> Keypad(fractionDigits(draft.currency), onKey = draft::press, keyHeight = keyHeight) },
-        ) {
+        ) { short ->
+            val counted = @Composable { Counted(draft, categories, onNewCategory) }
+            // Where little fits, the categories come first, as for an expense.
+            if (short) counted()
             val derived = budgetTitle("", draft.counted, draft.kind, categories)
             SheetField(draft.name, stringResource(R.string.name_hint, derived))
             Segmented(
@@ -138,21 +142,7 @@ fun BudgetSheet(
                     enabled = !draft.wasOnHome,
                 )
             }
-            // Switched on by hand, the categories are brought to where they can be seen.
-            var asked by remember { mutableStateOf(false) }
-            SwitchRow(stringResource(R.string.only_some), "", draft.limited, {
-                draft.limited = it
-                asked = true
-            })
-            // As wide as the sheet, so that the chips aren't cut at its padding while they grow.
-            AnimatedVisibility(draft.limited, Modifier.bleed(20.dp)) {
-                val place = remember { BringIntoViewRequester() }
-                val grown = transition.currentState == EnterExitState.Visible
-                LaunchedEffect(grown) { if (grown && asked) place.bringIntoView() }
-                Box(Modifier.bringIntoViewRequester(place).padding(horizontal = 20.dp)) {
-                    CategoryChips(categories, draft.categories, onPick = draft::toggle, onNew = onNewCategory, multiple = true)
-                }
-            }
+            if (!short) counted()
             AnimatedVisibility(draft.canCarry) {
                 SwitchRow(
                     stringResource(R.string.carry_over),
@@ -169,12 +159,32 @@ fun BudgetSheet(
         DayPicker(
             if (first) draft.first else draft.last,
             onPick = {
-                if (first) draft.chooseFirst(it) else draft.last = it
+                if (first) draft.chooseFirst(it) else draft.chooseLast(it)
                 picking = null
             },
             onDismiss = { picking = null },
             first = draft.first.takeIf { !first },
         )
+    }
+}
+
+/** Which categories it counts, once it is not all of them. */
+@Composable
+private fun ColumnScope.Counted(draft: BudgetDraft, categories: List<Category>, onNewCategory: () -> Unit) {
+    // Switched on by hand, the categories are brought to where they can be seen.
+    var asked by remember { mutableStateOf(false) }
+    SwitchRow(stringResource(R.string.only_some), "", draft.limited, {
+        draft.limited = it
+        asked = true
+    })
+    // As wide as the sheet, so that the chips aren't cut at its padding while they grow.
+    AnimatedVisibility(draft.limited, Modifier.bleed(20.dp)) {
+        val place = remember { BringIntoViewRequester() }
+        val grown = transition.currentState == EnterExitState.Visible
+        LaunchedEffect(grown) { if (grown && asked) place.bringIntoView() }
+        Box(Modifier.bringIntoViewRequester(place).padding(horizontal = 20.dp)) {
+            CategoryChips(categories, draft.categories, onPick = draft::toggle, onNew = onNewCategory, multiple = true)
+        }
     }
 }
 

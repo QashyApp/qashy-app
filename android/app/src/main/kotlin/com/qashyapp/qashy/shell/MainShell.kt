@@ -41,7 +41,10 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -84,8 +87,11 @@ import com.qashyapp.qashy.ui.Floating
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.LocalFloating
 import com.qashyapp.qashy.ui.NoticeBar
+import com.qashyapp.qashy.ui.millisUntilTomorrow
 import java.time.YearMonth
+import java.time.ZonedDateTime
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 
@@ -180,6 +186,19 @@ fun MainShell(
         container.ledger.pendingCount.collect {
             if (it > waiting) home.refreshRates()
             waiting = it
+        }
+    }
+
+    // Open past midnight, every screen moves on to the new day together.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, home, budgets, subs) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(millisUntilTomorrow(ZonedDateTime.now()))
+                home.resume()
+                budgets.resume()
+                subs.resume()
+            }
         }
     }
 

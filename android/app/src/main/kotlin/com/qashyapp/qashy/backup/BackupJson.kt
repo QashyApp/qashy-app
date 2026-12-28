@@ -37,7 +37,7 @@ private const val VERSION = 1
 private const val MOST_EVERY = 1200
 private const val MOST_SETTLED = 100_000
 private const val MOST_REMIND_DAYS = 365
-private const val MOST_PERIOD_DAYS = 36_600
+internal const val MOST_PERIOD_DAYS = 36_600
 private const val MOST_IMAGE_BYTES = 2 * 1024 * 1024
 private val DAYS = LocalDate.of(1900, 1, 1).toEpochDay()..LocalDate.of(2200, 12, 31).toEpochDay()
 

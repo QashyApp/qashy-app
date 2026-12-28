@@ -266,6 +266,10 @@
     <string name="no_budget">No budget yet. Set one to see what is left.</string>
     <string name="empty_now">Nothing logged yet. Tap + to add an expense.</string>
     <string name="empty_past">Nothing logged in %1$s.</string>
+    <plurals name="not_counted">
+        <item quantity="one">%1$d not counted yet: no exchange rate</item>
+        <item quantity="other">%1$d not counted yet: no exchange rate</item>
+    </plurals>
     <string name="waiting_rate">waiting for the day\'s rate</string>
     <string name="added_to">Added %1$s to %2$s</string>
     <string name="deleted">Deleted %1$s</string>
@@ -416,8 +420,14 @@
     <string name="sub_name">Name</string>
     <string name="next_charge">Next charge</string>
     <string name="every">Every</string>
-    <string name="unit_weeks">Weeks</string>
-    <string name="unit_months">Months</string>
+    <plurals name="unit_weeks">
+        <item quantity="one">Week</item>
+        <item quantity="other">Weeks</item>
+    </plurals>
+    <plurals name="unit_months">
+        <item quantity="one">Month</item>
+        <item quantity="other">Months</item>
+    </plurals>
     <string name="fewer">Fewer</string>
     <string name="remind_me">Remind me</string>
     <string name="remind_blocked">Allow Qashy\'s notifications in your phone\'s settings to get reminders.</string>

@@ -99,6 +99,54 @@ class ExpenseDraftTest {
     }
 
     @Test
+    fun aCorrectionTakesThousandsMarkedEitherWay() {
+        assertEquals(125_000L, typedMinor("1,250", "ILS"))
+        assertEquals(1_250L, typedMinor("1,250", "JPY"))
+        assertEquals(125_050L, typedMinor("1,250.50", "ILS"))
+        assertEquals(125_050L, typedMinor("1.250,50", "ILS"))
+        assertEquals(125_000_000L, typedMinor("1,250,000", "ILS"))
+        assertEquals(125_000_050L, typedMinor("1,250,000.50", "ILS"))
+        assertEquals(125_000L, typedMinor("1,250.", "ILS"))
+        // A comma that can't be between thousands is a decimal one, and so is any point by itself.
+        assertEquals(250L, typedMinor("0,250", "KWD"))
+        assertEquals(125_000L, typedMinor("1250,00", "ILS"))
+        assertEquals(125L, typedMinor("1.250", "ILS"))
+        // Marks that make no sense are no amount, rather than a guess.
+        for (odd in listOf("1,2.50", "1,25,0", "1.250,000.5", "1,250.5,0", ",", ".")) assertNull(odd, typedMinor(odd, "ILS"))
+    }
+
+    @Test
+    fun theRateCanTakeOverFromAFigureThatWasSaved() {
+        val typed = dollars.copy(rate = null)
+        val draft = draft(typed)
+        assertEquals(Conversion(3_300, null, pending = false, Source.Typed), draft.conversion(rate))
+        draft.useRate()
+        assertEquals(Conversion(3_200, "3.2", pending = false, Source.Rate), draft.conversion(rate))
+        assertEquals(Conversion(0, null, pending = true, Source.Waiting), draft.conversion(null))
+        // A new correction still wins.
+        draft.corrected = BigDecimal("35")
+        assertEquals(Conversion(3_500, null, pending = false, Source.Typed), draft.conversion(rate))
+    }
+
+    @Test
+    fun lettingGoOfACorrectionGoesBackToTheRateItWasSavedAt() {
+        val draft = draft(dollars)
+        draft.corrected = BigDecimal("35")
+        draft.useRate()
+        assertEquals(Conversion(3_300, "3.3", pending = false, Source.Kept), draft.conversion(rate))
+    }
+
+    @Test
+    fun aCurrencyWithFewerDecimalsShowsWhatIsSaved() {
+        val draft = draft()
+        draft.chooseCurrency("KWD")
+        draft.type("1.235")
+        draft.chooseCurrency("USD")
+        assertEquals("1.24", draft.expression)
+        assertEquals(124L, draft.originalMinor)
+    }
+
+    @Test
     fun whatComesToMoreThanCanBeHeldIsNotSaved() = runBlocking {
         val draft = draft()
         draft.category = "c"

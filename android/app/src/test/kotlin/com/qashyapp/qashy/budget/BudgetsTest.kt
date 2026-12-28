@@ -1,5 +1,8 @@
 package com.qashyapp.qashy.budget
 
+import com.qashyapp.qashy.backup.MOST_PERIOD_DAYS
+import com.qashyapp.qashy.backup.plan
+import com.qashyapp.qashy.backup.toJson
 import com.qashyapp.qashy.db.Budget
 import com.qashyapp.qashy.db.BudgetLimit
 import com.qashyapp.qashy.db.DayTotal
@@ -175,5 +178,50 @@ class BudgetsTest {
         val bars = dayBars(Plan(year).on(today), today, headroom = 2.2f)
         assertEquals(92, bars.size)
         assertEquals(1, bars.count { it.state == DayState.Today })
+    }
+
+    @Test
+    fun aBarOfSeveralDaysIsReadAgainstAsManyDays() {
+        // 183 days, 100 each, two to a bar with one left over at the end.
+        val half = Plan(budget(18_300, period = "custom", first = date(1, 1), last = date(7, 2)))
+        val everyDay = Days(date(1, 1), date(7, 2)).all.map { spent(100, it) }.toList()
+        val ended = dayBars(half.on(today, *everyDay.toTypedArray()), today, headroom = 4f)
+        assertEquals(92, ended.size)
+        ended.forEach { assertEquals(0.25f, it.height, 0.001f) }
+
+        // Seen on the first day of a bar, which leaves out what its second day can take.
+        val first = date(3, 2)
+        val running = dayBars(half.standing(first, first, Spending(listOf(spent(100, first))), sunday), first, headroom = 4f)
+        val now = running.single { it.state == DayState.Today }
+        assertEquals(0.125f, now.height, 0.001f)
+    }
+
+    @Test
+    fun aLimitUsedUpBeforehandStillTellsTheDaysApart() {
+        val standing = Standing(BudgetKind.Week, Days(date(12, 13), date(12, 19)), 700, -1_000, listOf(0, 100, 0, 0, 0, 50, 0), 6)
+        val bars = dayBars(standing, today, headroom = 2.2f)
+        assertEquals(100f / 220f, bars[1].height, 0.001f)
+        assertEquals(50f / 220f, bars[5].height, 0.001f)
+        // All of it is over the pace, of which there is none.
+        assertEquals(-450, standing.ahead)
+    }
+
+    @Test
+    fun aSpanStopsAtWhatABackupTakes() {
+        val draft = BudgetDraft(null, "ILS", today, wasOnHome = false)
+        "100".forEach(draft::press)
+        draft.kind = BudgetKind.Custom
+        draft.chooseFirst(LocalDate.of(1950, 1, 1))
+        draft.chooseLast(LocalDate.of(2090, 1, 1))
+        val most = LocalDate.of(1950, 1, 1).plusDays(MOST_PERIOD_DAYS - 1L)
+        assertEquals(most, draft.last)
+        val made = draft.build(today, preserveHistory = true)
+        assertEquals(made, plan(made.toJson()))
+        // Moving the start back brings the end along.
+        draft.chooseFirst(LocalDate.of(1940, 1, 1))
+        assertEquals(LocalDate.of(1940, 1, 1).plusDays(MOST_PERIOD_DAYS - 1L), draft.last)
+        // One made too long before this is put right by saving it again.
+        val long = made.copy(budget = made.budget.copy(lastDay = most.toEpochDay() + 5_000))
+        assertEquals(most, BudgetDraft(long, "ILS", today, wasOnHome = false).last)
     }
 }

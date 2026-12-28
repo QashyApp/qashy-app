@@ -57,17 +57,13 @@ class Reminders(
     /** Books the next reminder, or takes the alarm down when there is none to come. */
     suspend fun schedule() = inTurn {
         val subscriptions = reminding()
-        // One paid, moved or switched off elsewhere, as on another phone, has nothing left to say.
-        val due = subscriptions.associate { it.id to it.due.toEpochDay() }
-        notifications.activeNotifications
-            .filter { it.notification.extras.containsKey(DUE) && it.notification.extras.getLong(DUE) != due[it.tag] }
-            .forEach { dismiss(it.tag) }
-        book(subscriptions)
+        takeDownSettled(subscriptions)
+        book(subscriptions.upcoming())
     }
 
     /** Shows what is to be said today and hasn't been, then books the next. */
     suspend fun fire() = inTurn {
-        val subscriptions = reminding()
+        val subscriptions = reminding().upcoming()
         val day = today()
         val said = said(subscriptions, day)
         val shown = subscriptions.filter { day in it.reminderDays() && key(it, day) !in said && show(it, day) }
@@ -104,6 +100,24 @@ class Reminders(
             subscriptions.filter { day in it.reminderDays() }.forEach { said += key(it, day) }
         }
         return said
+    }
+
+    /**
+     * Each at its next charge: one before it that is still unpaid has had its reminders. The copy
+     * keeps the unpaid one, as days go by without the database.
+     */
+    private fun List<Subscription>.upcoming(): List<Subscription> = today().let { day -> map { it.from(day) } }
+
+    /** One paid, moved or switched off elsewhere, as on another phone, has nothing left to say. */
+    private fun takeDownSettled(subscriptions: List<Subscription>) {
+        val byId = subscriptions.associateBy { it.id }
+        notifications.activeNotifications
+            .filter { it.notification.extras.containsKey(DUE) }
+            .forEach { shown ->
+                // Kept only while it is about a charge that is still to be settled.
+                val day = LocalDate.ofEpochDay(shown.notification.extras.getLong(DUE))
+                if (byId[shown.tag]?.from(day)?.due != day) dismiss(shown.tag)
+            }
     }
 
     /**

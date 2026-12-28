@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.subs
 
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,6 +20,7 @@ import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.rates.fillPending
 import com.qashyapp.qashy.ui.Notice
 import com.qashyapp.qashy.ui.Notices
+import com.qashyapp.qashy.ui.dropNotice
 import com.qashyapp.qashy.ui.write
 import java.time.Instant
 import java.time.LocalDate
@@ -39,6 +41,9 @@ import kotlinx.coroutines.launch
 
 /** How long before a rate that was not today's own is asked for again. */
 private const val ASK_AGAIN_MILLIS = 15 * 60_000L
+
+/** A second tap this soon after a payment is part of the first, not the next charge paid as well. */
+private const val TWO_TAPS_MILLIS = 800L
 
 /** How many months the comparison shows at most, this one included. */
 internal const val MONTHS = 6
@@ -62,6 +67,9 @@ class SubsState(
     /** What subscriptions took in each of the last months, this one last. */
     val months: List<Pair<YearMonth, Long>>,
 ) {
+    /** How many the totals leave out, for want of any rate. */
+    val unpriced: Int = items.count { !it.sub.paused && it.home == null }
+
     fun due(today: LocalDate): List<SubItem> = items.filter { it.sub.isDue(today) }.sortedBy { it.sub.due }
 
     /** The next charges to come, soonest first. */
@@ -104,6 +112,9 @@ class SubsViewModel(
     /** Those with a payment or a skip on its way, so that a second tap can't count twice. */
     private val busy = mutableSetOf<String>()
 
+    /** The one paid last, and when. */
+    private var lastPaid: Pair<String, Long>? = null
+
     init {
         // Locking closes the database, and nothing read from it may linger.
         viewModelScope.launch {
@@ -144,13 +155,16 @@ class SubsViewModel(
             // What is on the phone shows at once. Rates that are missing or not today's own follow.
             val kept = currencies.associateWith { rate(it, today, ask = false) }
             emit(summary(kept))
-            val now = System.currentTimeMillis()
             val stale = currencies.filter {
-                kept[it]?.settled != true && now - (asked[it to today] ?: 0) >= ASK_AGAIN_MILLIS
+                kept[it]?.settled != true && System.currentTimeMillis() - (asked[it to today] ?: 0) >= ASK_AGAIN_MILLIS
             }
             if (stale.isEmpty()) return@transformLatest
-            emit(summary(kept + stale.associateWith { rate(it, today, ask = true).also { _ -> asked[it to today] = now } }))
+            emit(summary(kept + stale.associateWith { ask(it, today) }))
         }
+
+    /** Notes when it was asked for, unless nothing came back: that is tried again as soon as there may be a connection. */
+    private suspend fun ask(currency: String, day: LocalDate): Found? =
+        rate(currency, day, ask = true)?.also { asked[currency to day] = System.currentTimeMillis() }
 
     private suspend fun rate(currency: String, day: LocalDate, ask: Boolean): Found? = try {
         if (ask) rates.rate(currency, home, day) else rates.kept(currency, home, day)
@@ -215,14 +229,20 @@ class SubsViewModel(
                 val sub = draft.build() ?: return@launch
                 ledger.saveSubscription(sub, draft.picture?.takeIf { it.id == sub.logo })
                 reminders.dismiss(sub.id)
+                dropNotice(sub.id)
                 // What an edit replaced is gone for good.
                 ledger.clean()
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
                 // The sheet comes back with everything in it. A lock that closed the records clears it.
-                if (ledger.isOpen && this@SubsViewModel.draft == null) {
-                    this@SubsViewModel.draft = draft.apply { failures++ }
+                if (ledger.isOpen) {
+                    if (this@SubsViewModel.draft == null) {
+                        this@SubsViewModel.draft = draft.apply { failures++ }
+                    } else {
+                        // Another is being typed by now, and stays.
+                        notices.show(Notice(R.string.failed))
+                    }
                 }
             }
         }
@@ -245,7 +265,7 @@ class SubsViewModel(
             val next = sub.copy(paused = !sub.paused, updatedAt = System.currentTimeMillis())
             ledger.saveSubscription(next)
             notices.show(
-                Notice(if (next.paused) R.string.paused_notice else R.string.resumed_notice, title, undo = {
+                Notice(if (next.paused) R.string.paused_notice else R.string.resumed_notice, title, about = setOf(sub.id), undo = {
                     ledger.saveSubscription(sub)
                 }),
             )
@@ -254,15 +274,21 @@ class SubsViewModel(
 
     /** The charge becomes an expense, and the next one comes up. [into] says where Undo shows. */
     fun pay(sub: Subscription, title: String, into: Notices = notices) {
+        if (lastPaid?.let { (id, at) -> id == sub.id && SystemClock.elapsedRealtime() - at < TWO_TAPS_MILLIS } == true) return
         change(sub) {
             val expense = sub.payment(LocalDate.now(), rates, home)
-            if (!ledger.pay(expense, sub.advanced())) {
+            val fresh = ledger.pay(expense, sub.advanced())
+            lastPaid = sub.id to SystemClock.elapsedRealtime()
+            if (!fresh) {
                 // Paid before, as after moving the dates back: Undo must leave that expense be.
-                into.show(Notice(R.string.paid_before_notice, title, undo = { ledger.saveSubscription(sub) }))
+                into.show(
+                    Notice(R.string.paid_before_notice, title, about = setOf(sub.id), undo = { ledger.saveSubscription(sub) }),
+                )
                 return@change
             }
             into.show(
-                Notice(R.string.paid_notice, title, undo = {
+                Notice(R.string.paid_notice, title, about = setOf(sub.id, expense.id), undo = {
+                    lastPaid = null
                     ledger.unpay(expense.id, sub)
                 }),
             )
@@ -275,7 +301,7 @@ class SubsViewModel(
         change(sub) {
             ledger.saveSubscription(sub.advanced())
             into.show(
-                Notice(R.string.skipped_notice, title, undo = {
+                Notice(R.string.skipped_notice, title, about = setOf(sub.id), undo = {
                     ledger.saveSubscription(sub)
                 }),
             )

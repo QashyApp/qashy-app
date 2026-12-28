@@ -32,7 +32,7 @@ private const val SPILLED = 28f
 internal class BudgetWords(resources: Resources, standing: Standing, currency: String, today: LocalDate) {
     val figure = formatRounded(abs(standing.left), currency)
     val word = resources.getString(if (standing.left < 0) R.string.hero_over else R.string.hero_left)
-    private val limit = formatRounded(standing.limit, currency)
+    private val limit = formatRounded(standing.limit.coerceAtLeast(0), currency)
 
     /** "left of ₪3,000" */
     val of: String = resources.getString(if (standing.left < 0) R.string.widget_over_of else R.string.widget_left_of, limit)
