@@ -216,7 +216,7 @@ class QashyApp : Application() {
         phone = phoneLook(resources.configuration)
     }
 
-    /** Widgets that follow the phone's dark theme or wallpaper are redrawn when those change. */
+    /** Widgets follow the phone's dark theme, wallpaper, text size and language, and are redrawn when those change. */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         val now = phoneLook(newConfig)
@@ -227,6 +227,9 @@ class QashyApp : Application() {
 
     private fun phoneLook(configuration: Configuration): List<Any> = listOf(
         configuration.isNightModeActive,
+        configuration.fontScale,
+        configuration.densityDpi,
+        configuration.locales,
         getColor(android.R.color.system_accent1_500),
         getColor(android.R.color.system_neutral1_500),
     )
