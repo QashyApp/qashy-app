@@ -3,12 +3,14 @@ package com.qashyapp.qashy.backup
 import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.BarStyle
+import com.qashyapp.qashy.data.Clarity
 import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.Corners
 import com.qashyapp.qashy.data.HomeBlock
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.data.Spacing
+import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.Swipe
 import com.qashyapp.qashy.data.Swipes
 import com.qashyapp.qashy.data.ThemeMode
@@ -115,6 +117,7 @@ class BackupTest {
                 HomeBlock.Due, HomeBlock.Budgets, HomeBlock.Upcoming,
             ),
             setOf(HomeBlock.Due),
+            Style.Glass, Clarity.Tinted,
         )
         val shaped = backup.copy(settings = backup.settings.copy(look = look))
         assertSame(shaped, backupFromJson(shaped.toJson()))

@@ -1,7 +1,6 @@
 package com.qashyapp.qashy.settings
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,6 +30,7 @@ import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.lock.LockDelay
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Icons
@@ -61,7 +61,7 @@ fun SecuritySection(settings: Settings, security: SecurityViewModel, biometrics:
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Qashy.colors.card, rounded(28.dp))
+            .pane(Qashy.colors.card, rounded(28.dp))
             .animateContentSize()
             .padding(start = Qashy.room.inside, end = Qashy.room.inside, top = Qashy.room.inside, bottom = 6.dp),
     ) {

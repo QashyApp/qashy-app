@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.rounded
@@ -196,7 +197,7 @@ fun TabScreen(title: String, content: @Composable ColumnScope.() -> Unit) {
             .fillMaxSize()
             // Below the status bar, with a fade where content leaves the top.
             .statusBarsPadding()
-            .fadedEdges(scroll, Qashy.colors.background, bottom = false)
+            .fadedTop(scroll)
             .verticalScroll(scroll)
             .padding(start = Qashy.room.side, end = Qashy.room.side, top = Qashy.room.top, bottom = 32.dp + LocalFloating.current.bar),
     ) {
@@ -214,7 +215,7 @@ fun ComingSoon(text: String) {
     Box(
         Modifier
             .fillMaxWidth()
-            .background(Qashy.colors.well, rounded(32.dp))
+            .pane(Qashy.colors.well, rounded(32.dp))
             .padding(22.dp),
     ) {
         Text(text, fontWeight = FontWeight.SemiBold)
@@ -236,14 +237,21 @@ val LocalFloating = compositionLocalOf { Floating() }
 
 /** The big button that adds something. Its size comes from [modifier]. */
 @Composable
-fun AddButton(label: String, onClick: () -> Unit, corner: Dp, icon: Dp, modifier: Modifier = Modifier) {
+fun AddButton(
+    label: String,
+    onClick: () -> Unit,
+    corner: Dp,
+    icon: Dp,
+    modifier: Modifier = Modifier,
+    /** A piece of glass to be drawn on, in place of the solid accent. */
+    surface: Modifier? = null,
+) {
     val shape = RoundedCornerShape(corner.coerceAtLeast(0.dp))
     Box(
         // The shadow comes after the tap, so that it dips with the button.
         modifier
             .clickable(role = Role.Button, onClick = onClick)
-            .shadow(10.dp, shape)
-            .background(Qashy.colors.accent),
+            .then(surface ?: Modifier.shadow(10.dp, shape).background(Qashy.colors.accent)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.plus, contentDescription = label, Modifier.size(icon), tint = Qashy.colors.onAccent)

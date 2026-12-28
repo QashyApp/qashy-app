@@ -46,6 +46,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.layout
@@ -293,6 +296,25 @@ fun openingFocus(instead: suspend () -> Boolean = { false }): FocusRequester {
 }
 
 /** Softens an edge that content scrolls past, on a side where there is more, into [color]. */
+/**
+ * The top of a screen, where what scrolls up fades out. Glass has lights behind it that a band of
+ * the background would cover, so there it is the content itself that fades.
+ */
+@Composable
+fun Modifier.fadedTop(state: ScrollableState): Modifier {
+    if (Qashy.glass == null) return fadedEdges(state, Qashy.colors.background, bottom = false)
+    return graphicsLayer {
+        compositingStrategy = if (state.canScrollBackward) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }.drawWithContent {
+        drawContent()
+        if (state.canScrollBackward) {
+            val edge = 16.dp.toPx()
+            val fade = Brush.verticalGradient(listOf(Color.Transparent, Color.Black), 0f, edge)
+            drawRect(fade, size = Size(size.width, edge), blendMode = BlendMode.DstIn)
+        }
+    }
+}
+
 fun Modifier.fadedEdges(state: ScrollableState, color: Color, bottom: Boolean = true) = drawWithContent {
     drawContent()
     val edge = 16.dp.toPx()

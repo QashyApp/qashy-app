@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.luminance
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.Spacing
+import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.ui.PressScale
 import kotlin.coroutines.cancellation.CancellationException
@@ -78,8 +80,9 @@ data class QashyColors(
     /** The accent for words and small marks. Where a pale one can't be read on a card, ink stands in. */
     val accentInk: Color
         get() {
-            val contrast = (maxOf(accent.luminance(), card.luminance()) + 0.05f) /
-                (minOf(accent.luminance(), card.luminance()) + 0.05f)
+            // A see-through card is read as it looks on the background.
+            val under = card.compositeOver(background).luminance()
+            val contrast = (maxOf(accent.luminance(), under) + 0.05f) / (minOf(accent.luminance(), under) + 0.05f)
             return if (contrast >= 3f) accent else ink
         }
 }
@@ -240,6 +243,8 @@ internal val LocalCorners = compositionLocalOf { 0f }
 
 private val LocalRoom = compositionLocalOf { Room(0f) }
 
+private val LocalGlass = compositionLocalOf<Glass?> { null }
+
 object Qashy {
     val colors: QashyColors
         @Composable @ReadOnlyComposable get() = LocalColors.current
@@ -247,10 +252,21 @@ object Qashy {
     val room: Room
         @Composable @ReadOnlyComposable get() = LocalRoom.current
 
+    /** What glass is made of, under the Glass style. Null under Flat. */
+    val glass: Glass?
+        @Composable @ReadOnlyComposable get() = LocalGlass.current
+
     /** A corner that is [round] under round corners, as the chosen look has it. */
     @Composable
     @ReadOnlyComposable
     fun corner(round: Dp): Dp = corner(round, LocalCorners.current)
+}
+
+/** The lights behind glass. With the wallpaper's colors they are the phone's too. */
+private fun glowsFor(context: Context, dark: Boolean, accent: Accent, main: Color): List<Color> {
+    if (accent != Accent.Wallpaper) return listOf(main, Color(0xFF3FD3E8), Color(0xFFD896F7))
+    val phone = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    return listOf(main, phone.tertiary, phone.secondary)
 }
 
 /**
@@ -274,7 +290,18 @@ fun QashyTheme(theme: ThemeMode, accent: Accent, look: Look, content: @Composabl
     val context = LocalContext.current
     // Read so that a change to the phone's dark theme or wallpaper is drawn.
     LocalConfiguration.current
-    Changing(colorsFor(context, theme, accent)) { colors ->
+    val glassy = look.style == Style.Glass
+    val own = colorsFor(context, theme, accent)
+    Changing(if (glassy) own.underGlass() else own) { colors ->
+        val glass = if (!glassy) {
+            null
+        } else {
+            val glows = glowsFor(context, colors.isDark, accent, colors.accent)
+            remember(colors.isDark, look.clarity, glows) { glassFor(colors.isDark, look.clarity, glows) }
+        }
+        // Material's own sheets and menus stay solid.
+        val card = colors.card.compositeOver(colors.background)
+        val well = colors.well.compositeOver(colors.background)
         val base = if (colors.isDark) darkColorScheme() else lightColorScheme()
         val scheme = base.copy(
             primary = colors.accent,
@@ -285,18 +312,19 @@ fun QashyTheme(theme: ThemeMode, accent: Accent, look: Look, content: @Composabl
             onSurface = colors.ink,
             onSurfaceVariant = colors.muted,
             surfaceContainerLow = colors.sheet,
-            surfaceContainer = colors.card,
+            surfaceContainer = card,
             surfaceContainerHigh = colors.sheet,
-            surfaceContainerHighest = colors.well,
-            secondaryContainer = colors.pill,
+            surfaceContainerHighest = well,
+            secondaryContainer = colors.pill.compositeOver(colors.background),
             onSecondaryContainer = colors.ink,
-            outline = colors.line,
-            outlineVariant = colors.line,
+            outline = colors.line.compositeOver(colors.background),
+            outlineVariant = colors.line.compositeOver(colors.background),
             error = colors.over,
         )
         MaterialTheme(colorScheme = scheme, shapes = materialShapes(look.corners), typography = QashyTypography) {
             CompositionLocalProvider(
                 LocalColors provides colors,
+                LocalGlass provides glass,
                 LocalIndication provides PressScale,
             ) {
                 Shaped(look, content)

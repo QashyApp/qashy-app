@@ -108,6 +108,8 @@ private val BUDGET_SWIPES = swipeKeys("budget")
 private val SUB_SWIPES = swipeKeys("sub")
 private val HOME_ORDER = stringPreferencesKey("home_order")
 private val HOME_HIDDEN = stringSetPreferencesKey("home_hidden")
+private val STYLE = stringPreferencesKey("style")
+private val CLARITY = stringPreferencesKey("clarity")
 private const val WIDGET_LOOK = "widget_look_"
 
 private fun widgetLook(id: Int) = stringPreferencesKey("$WIDGET_LOOK$id")
@@ -272,6 +274,8 @@ class SettingsStore(context: Context) {
         put(SUB_SWIPES, look.subs)
         this[HOME_ORDER] = look.home.order.joinToString(",") { it.name }
         this[HOME_HIDDEN] = look.home.hidden.mapTo(mutableSetOf()) { it.name }
+        this[STYLE] = look.style.name
+        this[CLARITY] = look.clarity.name
     }
 
     private fun MutablePreferences.put(keys: SwipeKeys, swipes: Swipes) {
@@ -302,6 +306,8 @@ class SettingsStore(context: Context) {
             swipes(BUDGET_SWIPES, plain.budgets),
             swipes(SUB_SWIPES, plain.subs),
             homeLayout(),
+            enumOr(this[STYLE], plain.style),
+            enumOr(this[CLARITY], plain.clarity),
         )
     }
 

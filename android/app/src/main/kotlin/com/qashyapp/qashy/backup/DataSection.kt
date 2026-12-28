@@ -43,6 +43,7 @@ import com.qashyapp.qashy.R
 import com.qashyapp.qashy.db.Counts
 import com.qashyapp.qashy.expense.Calculator
 import com.qashyapp.qashy.sync.listed
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.rounded
@@ -89,7 +90,7 @@ fun DataSection(backup: BackupViewModel) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Qashy.colors.card, rounded(28.dp))
+            .pane(Qashy.colors.card, rounded(28.dp))
             .padding(horizontal = Qashy.room.inside, vertical = 4.dp),
     ) {
         DataRow(stringResource(R.string.export), stringResource(R.string.export_detail), backup::openExport)

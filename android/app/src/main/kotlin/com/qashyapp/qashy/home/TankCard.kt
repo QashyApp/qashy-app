@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.budget.Standing
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.lit
 import com.qashyapp.qashy.theme.rounded
 
 /** How far below the top a full tank stays, clear of the words. */
@@ -82,12 +84,14 @@ fun TankCard(standing: Standing, past: Boolean, line: String, spoken: String) {
     val measurer = rememberTextMeasurer()
     val style = LocalTextStyle.current.merge(TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
     val pace = stringResource(R.string.even_pace)
+    val glass = Qashy.glass
+    val shape = rounded(32.dp)
 
     Box(
         Modifier
             .fillMaxWidth()
             .height(tall)
-            .clip(rounded(32.dp))
+            .clip(shape)
             .background(card)
             .clearAndSetSemantics { contentDescription = spoken }
             .drawWithCache {
@@ -114,8 +118,15 @@ fun TankCard(standing: Standing, past: Boolean, line: String, spoken: String) {
                     val surface = size.height - height
                     val wavy = height > 0.5f
                     if (wavy) {
-                        drawRect(liquid, Offset(0f, surface), Size(size.width, height))
-                        translate(-phase * period, surface - 13.dp.toPx()) { drawPath(wave, liquid) }
+                        if (glass == null) {
+                            drawRect(liquid, Offset(0f, surface), Size(size.width, height))
+                            translate(-phase * period, surface - 13.dp.toPx()) { drawPath(wave, liquid) }
+                        } else {
+                            // Under glass the water is clearer the deeper it goes, though not so clear that words in it fade.
+                            val deep = Brush.verticalGradient(listOf(liquid.copy(alpha = 0.94f), liquid.copy(alpha = 0.76f)), surface, size.height)
+                            drawRect(deep, Offset(0f, surface), Size(size.width, height))
+                            translate(-phase * period, surface - 13.dp.toPx()) { drawPath(wave, liquid.copy(alpha = 0.94f)) }
+                        }
                     }
                     if (elapsed != null) {
                         val y = size.height - (1 - elapsed) * full.toPx()
@@ -134,7 +145,8 @@ fun TankCard(standing: Standing, past: Boolean, line: String, spoken: String) {
                         }
                     }
                 }
-            },
+            }
+            .then(if (glass != null) Modifier.lit(shape, glass) else Modifier),
     ) {
         Text(
             line,

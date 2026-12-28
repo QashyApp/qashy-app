@@ -37,6 +37,7 @@ import com.qashyapp.qashy.R
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.money.formatMoney
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.rounded
@@ -80,7 +81,7 @@ fun DueCard(
         FlowRow(
             Modifier
                 .fillMaxWidth()
-                .background(Qashy.colors.card, CARD)
+                .pane(Qashy.colors.card, CARD)
                 .border(1.5.dp, Qashy.colors.accent, CARD)
                 .heightIn(min = room.row + 4.dp)
                 .padding(start = room.rowSide - 2.dp, end = 10.dp, top = room.rowPad, bottom = room.rowPad),

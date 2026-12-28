@@ -56,6 +56,7 @@ import androidx.compose.ui.zIndex
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.HomeBlock
 import com.qashyapp.qashy.data.HomeLayout
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Icons
@@ -283,7 +284,7 @@ private fun Tile(
             .padding(bottom = 8.dp)
             .fillMaxWidth()
             .shadow(if (held) 12.dp else 0.dp, shape)
-            .background(Qashy.colors.card, shape)
+            .pane(Qashy.colors.card, shape)
             .heightIn(min = 64.dp)
             .padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

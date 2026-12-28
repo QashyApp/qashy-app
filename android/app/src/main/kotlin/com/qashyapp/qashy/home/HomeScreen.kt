@@ -71,6 +71,7 @@ import com.qashyapp.qashy.subs.DueCard
 import com.qashyapp.qashy.subs.SubItem
 import com.qashyapp.qashy.subs.SubsViewModel
 import com.qashyapp.qashy.subs.title
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.rounded
@@ -78,7 +79,7 @@ import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.LocalFloating
 import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.SwipeRow
-import com.qashyapp.qashy.ui.fadedEdges
+import com.qashyapp.qashy.ui.fadedTop
 import com.qashyapp.qashy.ui.regionWeekStart
 import com.qashyapp.qashy.ui.rolling
 import com.qashyapp.qashy.ui.shortDate
@@ -226,7 +227,7 @@ private fun MonthPage(
     // The tiles are read from the top.
     LaunchedEffect(model.arranging) { if (model.arranging) list.requestScrollToItem(0) }
     LazyColumn(
-        Modifier.fillMaxSize().fadedEdges(list, Qashy.colors.background, bottom = false),
+        Modifier.fillMaxSize().fadedTop(list),
         list,
         contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = 8.dp, bottom = LocalFloating.current.listEnd),
     ) {
@@ -509,7 +510,7 @@ private fun BudgetBlock(
         Column(
             modifier
                 .fillMaxWidth()
-                .background(Qashy.colors.well, rounded(32.dp))
+                .pane(Qashy.colors.well, rounded(32.dp))
                 .padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -626,7 +627,7 @@ internal fun ExpenseCard(logo: String?, title: String, detail: String, amount: S
     Row(
         modifier
             .fillMaxWidth()
-            .background(Qashy.colors.card, rounded(22.dp))
+            .pane(Qashy.colors.card, rounded(22.dp))
             .heightIn(min = room.row)
             .padding(horizontal = room.rowSide, vertical = room.rowPad),
         verticalAlignment = Alignment.CenterVertically,

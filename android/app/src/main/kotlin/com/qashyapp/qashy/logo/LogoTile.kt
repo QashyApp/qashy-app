@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -57,7 +58,9 @@ fun LogoTile(
     val drawing = ready ?: late?.second
     // Looked up and still nothing means the logo is gone, and the letter stands in.
     val loaded = id == null || ready != null || late != null
-    val (tile, mark) = tileColors(drawing, plain, ink, darkPage = Qashy.colors.background.luminance() < 0.3f)
+    // Colors are mixed with the tile as it looks, where it is see-through.
+    val under = plain.compositeOver(Qashy.colors.background)
+    val (tile, mark) = tileColors(drawing, under, ink, darkPage = Qashy.colors.background.luminance() < 0.3f)
 
     Box(modifier.size(size).clip(rounded(radius)).background(tile), contentAlignment = Alignment.Center) {
         when (val shown = drawing) {

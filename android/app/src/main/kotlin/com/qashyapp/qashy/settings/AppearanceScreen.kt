@@ -1,6 +1,7 @@
 package com.qashyapp.qashy.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -55,16 +56,19 @@ import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.BarStyle
 import com.qashyapp.qashy.data.BudgetLook
+import com.qashyapp.qashy.data.Clarity
 import com.qashyapp.qashy.data.Corners
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.Spacing
+import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.Swipe
 import com.qashyapp.qashy.data.Swipes
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.home.ExpenseCard
 import com.qashyapp.qashy.money.formatMoney
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.color
@@ -75,7 +79,7 @@ import com.qashyapp.qashy.ui.LocalFloating
 import com.qashyapp.qashy.ui.Segmented
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SwitchRow
-import com.qashyapp.qashy.ui.fadedEdges
+import com.qashyapp.qashy.ui.fadedTop
 
 /** How the app looks and how much fits on it. A choice takes hold at once. */
 @Composable
@@ -93,7 +97,7 @@ fun AppearanceScreen(
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .fadedEdges(scroll, Qashy.colors.background, bottom = false)
+            .fadedTop(scroll)
             .verticalScroll(scroll)
             // The bar stays up here, so that its choices show on it.
             .padding(start = Qashy.room.side, end = Qashy.room.side, bottom = 32.dp + LocalFloating.current.bar),
@@ -105,6 +109,38 @@ fun AppearanceScreen(
         }
         Sample(settings.currency)
         Choices {
+            Choice(stringResource(R.string.style)) {
+                Segmented(
+                    options = Style.entries,
+                    selected = settings.look.style,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                Style.Flat -> R.string.style_flat
+                                Style.Glass -> R.string.style_glass
+                            },
+                        )
+                    },
+                    onSelect = { style -> onLook { it.copy(style = style) } },
+                )
+            }
+            AnimatedVisibility(settings.look.style == Style.Glass) {
+                Choice(stringResource(R.string.clarity)) {
+                    Segmented(
+                        options = Clarity.entries,
+                        selected = settings.look.clarity,
+                        label = {
+                            stringResource(
+                                when (it) {
+                                    Clarity.Clear -> R.string.clarity_clear
+                                    Clarity.Tinted -> R.string.clarity_tinted
+                                },
+                            )
+                        },
+                        onSelect = { clarity -> onLook { it.copy(clarity = clarity) } },
+                    )
+                }
+            }
             Choice(stringResource(R.string.theme)) {
                 Segmented(
                     options = ThemeMode.entries,
@@ -194,7 +230,7 @@ private fun ArrangeRow(shown: Int, onClick: () -> Unit) {
             .fillMaxWidth()
             .clip(shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .background(Qashy.colors.card, shape)
+            .pane(Qashy.colors.card, shape)
             .heightIn(min = 56.dp)
             .padding(horizontal = Qashy.room.inside, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -339,7 +375,7 @@ private fun Choices(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Qashy.colors.card, rounded(28.dp))
+            .pane(Qashy.colors.card, rounded(28.dp))
             .padding(Qashy.room.inside),
         verticalArrangement = Arrangement.spacedBy(Qashy.room.inside),
         content = content,

@@ -47,6 +47,8 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.ui.NavDisplay
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.qashyapp.qashy.AppContainer
 import com.qashyapp.qashy.AppRequest
 import com.qashyapp.qashy.backup.BackupViewModel
@@ -70,6 +72,8 @@ import com.qashyapp.qashy.settings.SettingsScreen
 import com.qashyapp.qashy.subs.SubEditor
 import com.qashyapp.qashy.subs.SubsScreen
 import com.qashyapp.qashy.subs.SubsViewModel
+import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.ambient
 import com.qashyapp.qashy.sync.SYNC_ANDROID
 import com.qashyapp.qashy.sync.SyncViewModel
 import com.qashyapp.qashy.ui.Floating
@@ -205,6 +209,10 @@ fun MainShell(
 
     val look = settings.look
     val pill = look.bar == BarStyle.Pill
+    // Under glass the screens run on under the bar, dock or pill, so that there is something behind it.
+    val glass = Qashy.glass
+    val drawn = rememberLayerBackdrop()
+    val behind = drawn.takeIf { glass != null }
     val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val window = LocalWindowInfo.current.containerSize.width
     val fit = fitBar(look, with(LocalDensity.current) { window.toDp() })
@@ -229,70 +237,78 @@ fun MainShell(
     }
 
     Box(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalFloating provides Floating(bar = if (pill) barTop else 0.dp, plus = corner)) {
-            NavDisplay(
-                backStack = backStack,
-                modifier = Modifier.centered().layout { measurable, constraints ->
-                    val dock = (height.value + inset).toPx() * (1f - floating.value) * shown.value
-                    val cut = dock.roundToInt().coerceAtLeast(0)
-                    val screen = measurable.measure(constraints.offset(vertical = -cut))
-                    layout(screen.width, constraints.maxHeight) { screen.place(0, 0) }
-                },
-                onBack = { backStack.removeLastOrNull() },
-                transitionSpec = rise,
-                popTransitionSpec = rise,
-                predictivePopTransitionSpec = { rise() },
-                entryProvider = entryProvider {
-                    entry<Route.Of> { route ->
-                        when (route.tab) {
-                            Tab.Home -> HomeScreen(
-                                home,
-                                categories,
-                                budgets,
-                                subs,
-                                settings.budgetLook,
-                                settings.look.expenses,
-                                settings.look.home,
-                                onLayout = { layout -> onLook { it.copy(home = layout) } },
-                                onSeeAll = { month -> open(Route.Expenses(month.toString())) },
-                            ) {
-                                container.addFirstExpense.also { container.addFirstExpense = false }
+        // Glass looks through this, so none of it may be in here.
+        val screens = if (glass == null) {
+            Modifier.fillMaxSize()
+        } else {
+            Modifier.fillMaxSize().layerBackdrop(drawn).ambient(Qashy.colors.background, glass)
+        }
+        Box(screens) {
+            CompositionLocalProvider(LocalFloating provides Floating(bar = if (pill || glass != null) barTop else 0.dp, plus = corner)) {
+                NavDisplay(
+                    backStack = backStack,
+                    modifier = Modifier.centered().layout { measurable, constraints ->
+                        val dock = if (glass != null) 0f else (height.value + inset).toPx() * (1f - floating.value) * shown.value
+                        val cut = dock.roundToInt().coerceAtLeast(0)
+                        val screen = measurable.measure(constraints.offset(vertical = -cut))
+                        layout(screen.width, constraints.maxHeight) { screen.place(0, 0) }
+                    },
+                    onBack = { backStack.removeLastOrNull() },
+                    transitionSpec = rise,
+                    popTransitionSpec = rise,
+                    predictivePopTransitionSpec = { rise() },
+                    entryProvider = entryProvider {
+                        entry<Route.Of> { route ->
+                            when (route.tab) {
+                                Tab.Home -> HomeScreen(
+                                    home,
+                                    categories,
+                                    budgets,
+                                    subs,
+                                    settings.budgetLook,
+                                    settings.look.expenses,
+                                    settings.look.home,
+                                    onLayout = { layout -> onLook { it.copy(home = layout) } },
+                                    onSeeAll = { month -> open(Route.Expenses(month.toString())) },
+                                ) {
+                                    container.addFirstExpense.also { container.addFirstExpense = false }
+                                }
+                                Tab.Budget -> BudgetScreen(budgets, categories, settings.budgetLook, settings.look.budgets)
+                                Tab.Subs -> SubsScreen(subs, settings.look.subs)
+                                Tab.Settings -> SettingsScreen(
+                                    settings,
+                                    security,
+                                    biometrics,
+                                    categories,
+                                    budgets,
+                                    backup,
+                                    sync,
+                                    passwordOn,
+                                    onCategories = { open(Route.Categories) },
+                                    onAppearance = { open(Route.Appearance) },
+                                )
                             }
-                            Tab.Budget -> BudgetScreen(budgets, categories, settings.budgetLook, settings.look.budgets)
-                            Tab.Subs -> SubsScreen(subs, settings.look.subs)
-                            Tab.Settings -> SettingsScreen(
-                                settings,
-                                security,
-                                biometrics,
-                                categories,
-                                budgets,
-                                backup,
-                                sync,
-                                passwordOn,
-                                onCategories = { open(Route.Categories) },
-                                onAppearance = { open(Route.Appearance) },
-                            )
                         }
-                    }
-                    entry<Route.Categories> { CategoriesScreen(categories) { backStack.remove(Route.Categories) } }
-                    entry<Route.Appearance> {
-                        AppearanceScreen(
-                            settings,
-                            onTheme,
-                            onAccent,
-                            budgets::setLook,
-                            onLook,
-                            onArrange = {
-                                select(Tab.Home)
-                                home.arranging = true
-                            },
-                        ) { backStack.remove(Route.Appearance) }
-                    }
-                    entry<Route.Expenses> { route ->
-                        AllExpensesScreen(home, YearMonth.parse(route.month), settings.look.expenses) { backStack.remove(route) }
-                    }
-                },
-            )
+                        entry<Route.Categories> { CategoriesScreen(categories) { backStack.remove(Route.Categories) } }
+                        entry<Route.Appearance> {
+                            AppearanceScreen(
+                                settings,
+                                onTheme,
+                                onAccent,
+                                budgets::setLook,
+                                onLook,
+                                onArrange = {
+                                    select(Tab.Home)
+                                    home.arranging = true
+                                },
+                            ) { backStack.remove(Route.Appearance) }
+                        }
+                        entry<Route.Expenses> { route ->
+                            AllExpensesScreen(home, YearMonth.parse(route.month), settings.look.expenses) { backStack.remove(route) }
+                        }
+                    },
+                )
+            }
         }
 
         // Whatever just happened is said here. Only the newest: an older one runs out unseen rather
@@ -310,10 +326,11 @@ fun MainShell(
                     end = glide(if (besidePlus) 100.dp else 16.dp),
                     bottom = glide((if (up) barTop else inset) + if (besidePlus) 24.dp else 16.dp),
                 ),
+            behind,
         )
 
         val there by remember { derivedStateOf { shown.value > 0f } }
-        if (there) Floats(look, tab, fit, height.value, floating.value, inset, add, { shown.value }, ::select)
+        if (there) Floats(look, tab, fit, height.value, floating.value, inset, add, { shown.value }, ::select, behind)
     }
 
     // What is half typed waits on its own tab while another is opened from outside.

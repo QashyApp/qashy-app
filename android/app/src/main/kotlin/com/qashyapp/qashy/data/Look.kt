@@ -6,6 +6,12 @@ enum class Corners { Round, Soft, Sharp }
 /** How much room things take. */
 enum class Spacing { Roomy, Compact }
 
+/** What the app is made of: solid cards, or glass that lets what is behind it through. */
+enum class Style { Flat, Glass }
+
+/** How much glass lets through. */
+enum class Clarity { Clear, Tinted }
+
 /** The bar at the bottom: docked to the screen's edges, or a pill floating above them. */
 enum class BarStyle { Dock, Pill }
 
@@ -68,6 +74,9 @@ data class Look(
     val budgets: Swipes = Swipes(Swipe.Delete, Swipe.Own),
     val subs: Swipes = Swipes(Swipe.Delete, Swipe.Own),
     val home: HomeLayout = HomeLayout(),
+    val style: Style = Style.Flat,
+    /** For glass alone. */
+    val clarity: Clarity = Clarity.Clear,
 ) {
     /** Where the + goes: beside needs the pill, so under a dock it waits in the corner. */
     val plusAt: PlusPlace

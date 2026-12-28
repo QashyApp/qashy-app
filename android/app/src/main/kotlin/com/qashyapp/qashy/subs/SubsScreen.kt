@@ -75,6 +75,7 @@ import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.money.formatRounded
 import com.qashyapp.qashy.rates.Rates
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.rounded
@@ -82,7 +83,7 @@ import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.LocalFloating
 import com.qashyapp.qashy.ui.SwipeAction
 import com.qashyapp.qashy.ui.SwipeRow
-import com.qashyapp.qashy.ui.fadedEdges
+import com.qashyapp.qashy.ui.fadedTop
 import com.qashyapp.qashy.ui.rememberConfirm
 import com.qashyapp.qashy.ui.rolling
 import com.qashyapp.qashy.ui.swipeAction
@@ -116,7 +117,7 @@ fun SubsScreen(model: SubsViewModel, swipes: Swipes) {
         state?.let { shown ->
             val list = rememberLazyListState()
             LazyColumn(
-                Modifier.fillMaxSize().statusBarsPadding().fadedEdges(list, Qashy.colors.background, bottom = false),
+                Modifier.fillMaxSize().statusBarsPadding().fadedTop(list),
                 list,
                 contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = Qashy.room.top, bottom = LocalFloating.current.listEnd),
             ) {
@@ -221,7 +222,7 @@ private fun Header(yearly: Boolean, onChoose: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.tab_subs), Modifier.weight(1f).semantics { heading() }, style = QashyText.title)
         Row(
-            Modifier.background(Qashy.colors.well, rounded(18.dp)).padding(3.dp).selectableGroup(),
+            Modifier.pane(Qashy.colors.well, rounded(18.dp)).padding(3.dp).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             listOf(false, true).forEach { year ->
@@ -293,7 +294,7 @@ private fun Months(months: List<Pair<YearMonth, Long>>, back: Int, home: String,
         Modifier
             .padding(top = Qashy.room.between + 2.dp)
             .fillMaxWidth()
-            .background(Qashy.colors.card, CARD)
+            .pane(Qashy.colors.card, CARD)
             .padding(horizontal = 14.dp, vertical = Qashy.room.between),
     ) {
         Row(
@@ -441,7 +442,7 @@ private fun DueEntry(model: SubsViewModel, item: SubItem, category: Category?, m
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(Qashy.colors.card, CARD)
+                    .pane(Qashy.colors.card, CARD)
                     .border(1.5.dp, Qashy.colors.accent, CARD)
                     .padding(Qashy.room.rowSide - 4.dp),
             ) {
@@ -515,7 +516,7 @@ private fun SubRow(
                     .fillMaxWidth()
                     .clip(CARD)
                     .clickable(role = Role.Button, onClickLabel = stringResource(R.string.edit)) { model.edit(sub) }
-                    .background(Qashy.colors.card, CARD)
+                    .pane(Qashy.colors.card, CARD)
                     .heightIn(min = Qashy.room.row)
                     .padding(horizontal = Qashy.room.rowSide - 4.dp, vertical = Qashy.room.rowPad),
                 verticalAlignment = Alignment.CenterVertically,
