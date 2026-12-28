@@ -153,7 +153,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - By category: the four categories that took the most.
 - All budgets: each running budget and what is left of it. A tap edits it.
 - With the expenses hidden, "See all expenses" opens the month's on their own screen.
-- The magnifier at the top searches every expense, by its name or its category.
+- The magnifier at the top of the current month searches every expense, by its name or its category.
 - A tap on a row under By category lists that month's expenses in it.
 - Over budget, the day bars turn red.
 - Tapping the budget card opens that budget.
