@@ -31,20 +31,21 @@ data class Conversion(val amount: Long, val rate: String?, val pending: Boolean,
  * one too small for the currency, and null where it is no amount at all.
  */
 fun typedMinor(text: String, home: String): Long? =
-    pointed(text.trim()).toBigDecimalOrNull()?.takeIf { it.signum() > 0 }?.let { toMinor(it, home) }
+    pointed(text.trim(), fractionDigits(home)).toBigDecimalOrNull()?.takeIf { it.signum() > 0 }?.let { toMinor(it, home) }
 
 /** Thousands marked the same way throughout, as in 1,250 or 1.250.000. */
 private val THOUSANDS = Regex("[1-9]\\d{0,2}([.,])\\d{3}(\\1\\d{3})*")
 
 /** [typed] with a point before its decimals and nothing between its thousands, whichever way it writes them. */
-private fun pointed(typed: String): String {
+private fun pointed(typed: String, decimals: Int): String {
     val last = typed.lastIndexOfAny(charArrayOf('.', ','))
     val whole = typed.take(maxOf(last, 0))
     return when {
         // 1,250.50 or 1.250,50: the mark that comes last is the decimal one.
         THOUSANDS.matches(whole) && typed[last] !in whole -> whole.filter(Char::isDigit) + "." + typed.drop(last + 1)
-        // 1,250 alone is thousands, as Qashy writes them. A point alone never is.
-        '.' !in typed && THOUSANDS.matches(typed) -> typed.replace(",", "")
+        // 1,250 alone is thousands, as Qashy writes them. A point alone never is, nor is a comma
+        // where a currency has three decimals.
+        '.' !in typed && THOUSANDS.matches(typed) && (decimals < 3 || typed.count { it == ',' } > 1) -> typed.replace(",", "")
         else -> typed.replace(',', '.')
     }
 }

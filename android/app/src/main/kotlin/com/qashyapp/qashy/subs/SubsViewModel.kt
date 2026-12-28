@@ -251,8 +251,7 @@ class SubsViewModel(
     fun delete(sub: Subscription, title: String) {
         viewModelScope.write(ledger, notices) {
             // Its picture too: a clean-up before Undo would take that from under it.
-            val picture = sub.logo?.takeIf { it.startsWith("image:") }?.substringAfter(':')
-            val kept = picture?.let { id -> ledger.image(id)?.let { PickedImage("image:$id", it) } }
+            val kept = picture(sub)
             // Gone from the database at once; only this screen keeps it, for as long as Undo shows.
             val payments = ledger.deleteSubscription(sub.id)
             reminders.dismiss(sub.id)
@@ -274,13 +273,21 @@ class SubsViewModel(
             val flipped = edited.copy(paused = !sub.paused, updatedAt = System.currentTimeMillis())
             // What went unpaid up to today is not asked for on resume. Undo brings it all back.
             val next = if (flipped.paused) flipped else flipped.from(LocalDate.now())
+            // One replaced from the sheet is kept for Undo, as for a delete.
+            val before = if (edited.logo != sub.logo) picture(sub) else null
             ledger.saveSubscription(next, picture)
             notices.show(
                 Notice(if (next.paused) R.string.paused_notice else R.string.resumed_notice, title, about = setOf(sub.id), undo = {
-                    ledger.saveSubscription(sub)
+                    ledger.saveSubscription(sub, before)
                 }),
             )
         }
+    }
+
+    /** The bytes of [sub]'s own picture, to put back once it is gone. */
+    private suspend fun picture(sub: Subscription): PickedImage? {
+        val id = sub.logo?.takeIf { it.startsWith("image:") }?.substringAfter(':') ?: return null
+        return ledger.image(id)?.let { PickedImage("image:$id", it) }
     }
 
     /** The charge becomes an expense, and the next one comes up. [into] says where Undo shows. */

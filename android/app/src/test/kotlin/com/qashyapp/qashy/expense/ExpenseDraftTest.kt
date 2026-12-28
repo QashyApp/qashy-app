@@ -124,6 +124,8 @@ class ExpenseDraftTest {
         assertEquals(125_000L, typedMinor("1,250.", "ILS"))
         // A comma that can't be between thousands is a decimal one, and so is any point by itself.
         assertEquals(250L, typedMinor("0,250", "KWD"))
+        assertEquals(1_250L, typedMinor("1,250", "KWD"))
+        assertEquals(1_250_000_000L, typedMinor("1,250,000", "KWD"))
         assertEquals(125_000L, typedMinor("1250,00", "ILS"))
         assertEquals(125L, typedMinor("1.250", "ILS"))
         // Marks that make no sense are no amount, rather than a guess.

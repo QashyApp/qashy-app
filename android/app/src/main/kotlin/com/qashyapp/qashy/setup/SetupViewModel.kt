@@ -194,7 +194,13 @@ class SetupViewModel(
             if (!locker.passwordOn.value) locker.setPassword(password.text)
             // Dismissing the prompt just leaves the shortcut off.
             if (biometricUnlock && !locker.shortcutOn.value && biometrics.hasBiometrics) {
-                biometrics.unlock(promptTitle, dismiss, locker.newShortcutCipher())?.let { locker.saveShortcut(it) }
+                try {
+                    biometrics.unlock(promptTitle, dismiss, locker.newShortcutCipher())?.let { locker.saveShortcut(it) }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // A shortcut the phone can't make is left off, and can be tried again in Settings.
+                }
             }
         }
         val backup = restored

@@ -1,6 +1,5 @@
 package com.qashyapp.qashy.home
 
-import com.qashyapp.qashy.theme.held
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -39,13 +39,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,9 +79,10 @@ import com.qashyapp.qashy.subs.DueCard
 import com.qashyapp.qashy.subs.SubItem
 import com.qashyapp.qashy.subs.SubsViewModel
 import com.qashyapp.qashy.subs.title
-import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.held
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.LocalFloating
@@ -246,44 +250,55 @@ private fun MonthPage(
         contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = 8.dp, bottom = LocalFloating.current.listEnd),
     ) {
         item(key = "header") {
-            Row(
+            // Short beside the way back to this month, where a long name would break in the middle.
+            val title = if (past) month.format(if (month.year == today.year) monthShort else monthShortAndYear) else name
+            val measurer = rememberTextMeasurer()
+            val style = LocalTextStyle.current.merge(TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp))
+            // The name shrinks to this and no further: with less room, the buttons go under it.
+            val least = with(LocalDensity.current) { measurer.measure(title, style, maxLines = 1).size.width.toDp() }
+            FlowRow(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    // Short beside the way back to this month, where a long name would break in the middle.
-                    if (past) month.format(if (month.year == today.year) monthShort else monthShortAndYear) else name,
-                    Modifier.weight(1f).semantics {
+                    title,
+                    Modifier.weight(1f).widthIn(min = least).semantics {
                         heading()
                         contentDescription = name
                     },
                     color = Qashy.colors.muted,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = LocalTextStyle.current.fontSize),
+                    autoSize = TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = LocalTextStyle.current.fontSize),
                 )
-                if (thisMonth != null && !model.arranging) {
-                    Box(
-                        Modifier
-                            .height(44.dp)
-                            .held(rounded(22.dp))
-                            .clickable(role = Role.Button, onClick = thisMonth)
-                            .pane(Qashy.colors.well, rounded(22.dp))
-                            .padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(stringResource(R.string.this_month), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (thisMonth != null && !model.arranging) {
+                        Box(
+                            Modifier
+                                .height(44.dp)
+                                .held(rounded(22.dp))
+                                .clickable(role = Role.Button, onClick = thisMonth)
+                                .pane(Qashy.colors.well, rounded(22.dp))
+                                .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(stringResource(R.string.this_month), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
                     }
+                    RoundButton(
+                        Icons.pencil,
+                        stringResource(R.string.arrange_home),
+                        onClick = { model.arranging = !model.arranging },
+                        on = model.arranging,
+                    )
+                    RoundButton(Icons.back, stringResource(R.string.previous_month), older.takeUnless { model.arranging })
+                    RoundButton(Icons.forward, stringResource(R.string.next_month), newer.takeUnless { model.arranging })
                 }
-                RoundButton(
-                    Icons.pencil,
-                    stringResource(R.string.arrange_home),
-                    onClick = { model.arranging = !model.arranging },
-                    on = model.arranging,
-                )
-                RoundButton(Icons.back, stringResource(R.string.previous_month), older.takeUnless { model.arranging })
-                RoundButton(Icons.forward, stringResource(R.string.next_month), newer.takeUnless { model.arranging })
             }
         }
         item(key = "figure") {

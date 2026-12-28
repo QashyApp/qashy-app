@@ -108,7 +108,8 @@ fun RingCard(standing: Standing, title: String, note: String, spoken: String) {
                 Modifier.padding(horizontal = 16.dp),
                 style = QashyText.number,
                 maxLines = 1,
-                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 21.sp),
+                // Far over budget with large text, a long figure shrinks rather than lose its sign.
+                autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = 21.sp),
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
