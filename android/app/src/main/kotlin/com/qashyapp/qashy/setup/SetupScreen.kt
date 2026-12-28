@@ -51,6 +51,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.qashyapp.qashy.AppViewModel
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.backup.OpenBackupSheet
 import com.qashyapp.qashy.lock.Biometrics
@@ -106,14 +107,17 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics, settings: Setting
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { setup.opener.picked(it) }
     // A backup that has just been opened takes setup straight to the lock: it brings the rest.
     LaunchedEffect(setup.restored) {
-        if (setup.restored != null && backStack.last() == Step.Welcome) go(Step.Lock)
+        if (setup.restored == null) return@LaunchedEffect
+        // The backup brings its own look, so one tried on the way here is over.
+        app.dropTried()
+        if (backStack.last() == Step.Welcome) go(Step.Lock)
     }
 
     Box(Modifier.fillMaxSize()) {
         NavDisplay(
             backStack = backStack,
             onBack = {
-                if (backStack.last() == Step.Custom) app.revertLook()
+                if (backStack.last() == Step.Custom) app.leaveOwn()
                 backStack.removeLastOrNull()
             },
             transitionSpec = { slide(1) },
@@ -159,24 +163,33 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics, settings: Setting
                         Step.Budget -> BudgetStep(setup, onNext = { go(Step.Look) })
                         Step.Look -> LookStep(
                             settings,
-                            start = app.startingLook(settings.look),
-                            onPick = app::setLook,
+                            start = Look(),
+                            onPick = { change -> app.tryOn { copy(look = change(look)) } },
                             onCustom = {
-                                app.holdLook()
+                                app.openOwn()
                                 go(Step.Custom)
                             },
-                            onNext = { go(Step.Done) },
+                            onNext = {
+                                app.keepLook()
+                                go(Step.Done)
+                            },
                         )
+                        // The page stays up while it slides away, so a second tap must do nothing.
                         Step.Custom -> ChooseLook(
                             settings,
                             app,
                             onBack = {
-                                app.revertLook()
-                                backStack.removeLastOrNull()
+                                if (backStack.last() == Step.Custom) {
+                                    app.leaveOwn()
+                                    backStack.removeLastOrNull()
+                                }
                             },
                             onSave = {
-                                backStack.removeLastOrNull()
-                                go(Step.Done)
+                                if (backStack.last() == Step.Custom) {
+                                    app.keepLook()
+                                    backStack.removeLastOrNull()
+                                    go(Step.Done)
+                                }
                             },
                         )
                         Step.Done -> DoneStep(setup, biometrics)

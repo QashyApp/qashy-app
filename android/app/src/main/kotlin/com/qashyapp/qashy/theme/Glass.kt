@@ -64,7 +64,7 @@ internal fun glassFor(dark: Boolean, clarity: Clarity, glows: List<Color>): Glas
             shade = Color(0xFF000810).copy(alpha = 0.45f),
             mark = Color(0xFFAAD2EB).copy(alpha = 0.14f),
             sheet = if (tinted) 0.86f else 0.72f,
-            widget = if (tinted) 0.84f else 0.68f,
+            widget = if (tinted) 0.9f else 0.78f,
         )
     } else {
         Glass(

@@ -28,9 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,15 +43,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.AppViewModel
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.data.Accent
+import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.Style
+import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.settings.BarChoices
 import com.qashyapp.qashy.settings.ColorChoices
 import com.qashyapp.qashy.settings.Sample
@@ -71,7 +72,7 @@ import com.qashyapp.qashy.ui.fadedEdges
 
 /**
  * Choosing how the app looks: two ready-made looks, or every part by hand. A choice shows at once,
- * on this very page. [start] is what the look was on the way in, which Flat goes back to.
+ * on this very page. [start] is the look Flat stands for.
  */
 @Composable
 internal fun LookStep(
@@ -145,7 +146,8 @@ private fun LookCard(
             .held(shape)
             .then(
                 if (opens) {
-                    Modifier.clickable(role = Role.Button, onClick = onClick)
+                    // Ringed when the look is one's own, which a screen reader must hear too.
+                    Modifier.clickable(role = Role.Button, onClick = onClick).semantics { this.selected = selected }
                 } else {
                     Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick)
                 },
@@ -230,6 +232,14 @@ private val Orchid = Color(0xFFD896F7)
  */
 @Composable
 internal fun ChooseLook(settings: Settings, app: AppViewModel, onBack: () -> Unit, onSave: () -> Unit) {
+    // A page sliding away still takes touches, which must no longer change anything.
+    fun tryOn(change: Settings.() -> Settings) {
+        if (app.beforeOwn != null) app.tryOn(change)
+    }
+    val setTheme: (ThemeMode) -> Unit = { theme -> tryOn { copy(theme = theme) } }
+    val setAccent: (Accent) -> Unit = { accent -> tryOn { copy(accent = accent) } }
+    val setBudgetLook: (BudgetLook) -> Unit = { drawn -> tryOn { copy(budgetLook = drawn) } }
+    val setLook: ((Look) -> Look) -> Unit = { change -> tryOn { copy(look = change(look)) } }
     val scroll = rememberScrollState()
     Column(
         Modifier
@@ -262,9 +272,9 @@ internal fun ChooseLook(settings: Settings, app: AppViewModel, onBack: () -> Uni
             verticalArrangement = Arrangement.spacedBy(Qashy.room.between),
         ) {
             Sample(settings.currency)
-            ColorChoices(settings, app::setTheme, app::setAccent, app::setLook)
-            BarChoices(settings.look, app::setLook)
-            ShapeChoices(settings, app::setBudgetLook, app::setLook)
+            ColorChoices(settings, setTheme, setAccent, setLook)
+            BarChoices(settings.look, setLook)
+            ShapeChoices(settings, setBudgetLook, setLook)
         }
         PrimaryButton(stringResource(R.string.save), onSave)
     }
@@ -273,25 +283,19 @@ internal fun ChooseLook(settings: Settings, app: AppViewModel, onBack: () -> Uni
 /** The same choice, put once to someone who set Qashy up before there was one. */
 @Composable
 internal fun OfferScreen(settings: Settings, app: AppViewModel) {
-    var custom by rememberSaveable { mutableStateOf(false) }
-    val back = {
-        app.revertLook()
-        custom = false
-    }
-    BackHandler(custom, back)
-    AnimatedContent(custom, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(120)) }, label = "offer") {
+    // Which page is up is kept with what is being tried, so that a lock finds both as they were.
+    val own = app.beforeOwn != null
+    BackHandler(own, app::leaveOwn)
+    AnimatedContent(own, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(120)) }, label = "offer") {
         if (it) {
-            ChooseLook(settings, app, onBack = back, onSave = app::lookOffered)
+            ChooseLook(settings, app, onBack = app::leaveOwn, onSave = { app.keepLook(offer = true) })
         } else {
             LookStep(
                 settings,
-                start = app.startingLook(settings.look),
-                onPick = app::setLook,
-                onCustom = {
-                    app.holdLook()
-                    custom = true
-                },
-                onNext = app::lookOffered,
+                start = app.keptLook,
+                onPick = { change -> app.tryOn { copy(look = change(look)) } },
+                onCustom = app::openOwn,
+                onNext = { app.keepLook(offer = true) },
                 offer = true,
             )
         }

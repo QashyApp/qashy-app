@@ -76,6 +76,8 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                 !settings.lookOffered -> Screen.Offer
                 else -> Screen.Main
             }
+            // A look tried in setup and not kept, say before restoring a backup, ends here.
+            LaunchedEffect(screen == Screen.Main) { if (screen == Screen.Main) app.dropTried() }
             // The screens keep their state apart from the activity's, so that erasing can drop it.
             CompositionLocalProvider(LocalViewModelStoreOwner provides app.screens.owner) {
                 AnimatedContent(
