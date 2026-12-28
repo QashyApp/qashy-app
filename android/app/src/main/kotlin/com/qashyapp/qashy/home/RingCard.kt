@@ -13,10 +13,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -47,8 +52,13 @@ import kotlin.math.sin
 @Composable
 fun RingCard(standing: Standing, title: String, note: String, spoken: String) {
     val share = standing.share.coerceIn(0f, 1f)
-    val sweep = remember { Animatable(0f) }
-    LaunchedEffect(share) { sweep.animateTo(share, spring(dampingRatio = 0.75f, stiffness = 120f)) }
+    // It fills the first time it is seen, and is simply there when it is scrolled back to.
+    var filled by rememberSaveable { mutableStateOf(false) }
+    val sweep = remember { Animatable(if (filled) share else 0f) }
+    LaunchedEffect(share) {
+        filled = true
+        sweep.animateTo(share, spring(dampingRatio = 0.75f, stiffness = 120f))
+    }
 
     Row(
         Modifier
@@ -94,9 +104,11 @@ fun RingCard(standing: Standing, title: String, note: String, spoken: String) {
             }
             Text(
                 "${(standing.share * 100).roundToInt()}%",
+                // Clear of the ring, however large the phone's text.
+                Modifier.padding(horizontal = 16.dp),
                 style = QashyText.number,
-                fontSize = 21.sp,
                 maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 21.sp),
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
