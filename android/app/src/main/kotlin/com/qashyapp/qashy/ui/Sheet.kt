@@ -1,8 +1,7 @@
 package com.qashyapp.qashy.ui
 
-import android.view.WindowManager
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,35 +21,32 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogWindowProvider
 import com.qashyapp.qashy.theme.Glass
 import com.qashyapp.qashy.theme.OnSheet
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
-import kotlin.math.roundToInt
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
 
 /**
  * A titled sheet from the bottom, fully open, that stays above the keyboard. While [held] it can't
@@ -94,7 +90,7 @@ fun Sheet(
 
 /**
  * The sheet from the bottom that every sheet is. Under glass it is a frosted pane with a lit top
- * edge: the screen behind it blurs, and it lets that through.
+ * edge: what lies under it blurs, and it lets that through.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,8 +102,17 @@ fun BottomSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val glass = Qashy.glass
-    // Where Android won't blur, the screen behind would show sharp through it, so the sheet stays solid.
+    // Where Android won't blur, the screen would show sharp through, so the sheet stays solid.
     val frosted = glass != null && rememberBlurOn()
+    val sheets = LocalSheets.current
+    val under = remember { sheets.intValue }
+    // Counted while it is up or on its way, so that the blur below leaves as it does.
+    if (state.targetValue != SheetValue.Hidden) {
+        DisposableEffect(sheets) {
+            sheets.intValue++
+            onDispose { sheets.intValue-- }
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
@@ -116,29 +121,28 @@ fun BottomSheet(
         dragHandle = { if (glass == null) BottomSheetDefaults.DragHandle() else LitHandle(glass) },
         properties = properties,
     ) {
-        if (frosted) BlurBehind(state)
-        OnSheet { content() }
+        // Under a sheet that opens over this one, this one's own words blur too.
+        Column(Modifier.behindSheets(under + 1)) { OnSheet { content() } }
     }
 }
 
-/** Blurs the screen behind a sheet, coming and going with it. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** How many sheets are up. */
+internal val LocalSheets = staticCompositionLocalOf { mutableIntStateOf(0) }
+
+/**
+ * Blurs this while more than [under] sheets are up, under glass. It is the app's own drawing that
+ * blurs, so it comes out the same on every phone.
+ */
 @Composable
-private fun BlurBehind(state: SheetState) {
-    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
-    val full = with(LocalDensity.current) { 24.dp.roundToPx() }
-    val here = remember { Animatable(0f) }
-    LaunchedEffect(window) {
-        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-        launch { snapshotFlow { state.targetValue == SheetValue.Hidden }.collectLatest { here.animateTo(if (it) 0f else 1f, tween(220)) } }
-        // A few steps, as each one lays the window out again.
-        snapshotFlow { (here.value * BLUR_STEPS).roundToInt() }.distinctUntilChanged().collect { step ->
-            window.attributes = window.attributes.also { it.blurBehindRadius = full * step / BLUR_STEPS }
-        }
+internal fun Modifier.behindSheets(under: Int): Modifier {
+    if (Qashy.glass == null) return this
+    val blurred = rememberBlurOn() && LocalSheets.current.intValue > under
+    val here by animateFloatAsState(if (blurred) 1f else 0f, tween(260), label = "behind")
+    return graphicsLayer {
+        val radius = 20.dp.toPx() * here
+        renderEffect = if (radius > 0.5f) BlurEffect(radius, radius, TileMode.Clamp) else null
     }
 }
-
-private const val BLUR_STEPS = 6
 
 /** The handle, with the light along the sheet's top edge. */
 @OptIn(ExperimentalMaterial3Api::class)

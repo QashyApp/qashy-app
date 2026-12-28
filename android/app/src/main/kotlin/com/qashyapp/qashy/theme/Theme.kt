@@ -23,6 +23,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -51,6 +52,8 @@ import com.qashyapp.qashy.data.Spacing
 import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.ui.LiquidPress
+import com.qashyapp.qashy.ui.LocalSheets
+import com.qashyapp.qashy.ui.behindSheets
 import com.qashyapp.qashy.ui.PressScale
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.hypot
@@ -325,12 +328,15 @@ fun QashyTheme(theme: ThemeMode, accent: Accent, look: Look, content: @Composabl
             error = colors.over,
         )
         MaterialTheme(colorScheme = scheme, shapes = materialShapes(look.corners), typography = QashyTypography) {
+            val sheets = remember { mutableIntStateOf(0) }
             CompositionLocalProvider(
                 LocalColors provides colors,
                 LocalGlass provides glass,
                 LocalIndication provides if (glass != null) LiquidPress else PressScale,
+                LocalSheets provides sheets,
             ) {
-                Shaped(look, content)
+                // Sheets are windows of their own: what blurs under them is everything here.
+                Box(Modifier.behindSheets(0), propagateMinConstraints = true) { Shaped(look, content) }
             }
         }
     }
