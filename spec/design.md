@@ -173,6 +173,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - An expense in another currency keeps the home amount of its own day.
 - Offline, the last rate the app got is used, and the day's own replaces it once there is a connection.
 - The home amount can be corrected, for example to match a bank statement.
+- What has never had a rate is left out of the totals on Home and Subs, and a line under them says how many.
 
 ## Budgets
 
@@ -198,6 +199,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 
 - A notification, chosen per subscription and off to start with. It goes out a set number of days before the charge (1 to 30), and again on the due day if still unpaid. It shows the name and amount.
 - "Repeat Alert" sends it again in between: daily, every 2 or 3 days, or weekly, offering only what is shorter than the number of days. Repeats stop on the due day.
+- A charge left unpaid doesn't hold back the next one's reminders.
 - Sent at about 9:00.
 - Each reminder goes out once. One held back because notifications were off goes out if they are allowed again that day.
 - With Password lock, "Reminders while locked" (on to start with) keeps a copy of what reminders need outside the password: the name, price and dates of each subscription that has one. The copy is encrypted with a key that stays in the phone's security hardware and is left out of backups. Switched off, the copy is deleted and there are no reminders while Password lock is on. Each subscription keeps its reminder setting.

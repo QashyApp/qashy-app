@@ -47,11 +47,11 @@ class Reminders(
     private val turn = Mutex()
 
     /** Books the next reminder, or takes the alarm down when there is none to come. */
-    suspend fun schedule() = turn.withLock { book(reminding()) }
+    suspend fun schedule() = turn.withLock { book(upcoming()) }
 
     /** Shows what is to be said today and hasn't been, then books the next. */
     suspend fun fire() = turn.withLock {
-        val subscriptions = reminding()
+        val subscriptions = upcoming()
         val day = today()
         val said = said(subscriptions, day)
         val shown = subscriptions.filter { day in it.reminderDays() && key(it, day) !in said && show(it, day) }
@@ -76,6 +76,12 @@ class Reminders(
         }
         return said
     }
+
+    /**
+     * What there is to remind of, each at its next charge: one before it that is still unpaid has had
+     * its reminders. The copy keeps the unpaid one, as days go by without the database.
+     */
+    private suspend fun upcoming(): List<Subscription> = today().let { day -> reminding().map { it.from(day) } }
 
     /**
      * The subscriptions there is something to remind of, each under the name to show. Reading them

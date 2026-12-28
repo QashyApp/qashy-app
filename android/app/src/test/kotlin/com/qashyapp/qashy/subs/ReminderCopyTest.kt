@@ -21,4 +21,13 @@ class ReminderCopyTest {
         assertEquals(null, copied[1].remindDays)
         assertEquals(null, copied[1].repeatDays)
     }
+
+    @Test
+    fun aCopyReadMonthsLaterStillKnowsTheNextCharge() {
+        val copied = decode(encode(listOf(subscription(LocalDate.of(2026, 10, 31), remindDays = 3).forReminding("Food"))))
+
+        // The unpaid one is what is kept.
+        assertEquals(LocalDate.of(2026, 10, 31), copied[0].due)
+        assertEquals(LocalDate.of(2027, 2, 25), copied.nextReminder(LocalDate.of(2027, 2, 1)))
+    }
 }
