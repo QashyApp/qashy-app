@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomSheet
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.Composable
@@ -244,6 +245,8 @@ fun WindowSheet(
                 }
             }
         }
+        // What is saved is read once the sheet has gone: no key may still change it on the way.
+        if (leaving) TouchShield(Modifier.fillMaxSize())
     }
 }
 
@@ -263,7 +266,7 @@ private fun Modifier.grownFrom(from: Plus, state: SheetState, grown: () -> Float
     val ink = ColorFilter.tint(Qashy.colors.onAccent)
     val sign = rememberVectorPainter(Icons.plus)
     val widest = with(density) { BottomSheetDefaults.SheetMaxWidth.toPx() }
-    val round = with(density) { 28.dp.toPx() }
+    val round = MaterialTheme.shapes.extraLarge.topStart.toPx(Size.Unspecified, density)
 
     fun piece(size: Size, way: Float): Rect {
         val wide = minOf(size.width, widest)
