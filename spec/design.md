@@ -25,6 +25,11 @@ The app's shape is the owner's to choose, under Settings, Appearance, with the t
 
 - Corners: Round (default), Soft or Sharp.
 - Spacing: Roomy (default) or Compact, for the screens. Sheets stay as they are.
+- Bar: Dock (default), fixed to the bottom edge, or Pill, floating above it while the screen scrolls underneath.
+- + button: Corner (default), on Home and Subs; Beside the pill; or Middle, in the bar. Beside and Middle are on every tab: + adds a budget on Budget, a subscription on Subs and an expense elsewhere. Beside needs the pill, so a dock shows it in the corner.
+- Names under the bar's icons: shown (default) or hidden. With large text they shrink a little to fit, and are left out only where they cannot.
+
+The bar stays on screen under Appearance, so that its choices show there. The line that says what just happened, with Undo, sits above the bar on whichever screen is up.
 
 When a change alters Home's figure, a budget's remainder or the Subs total, it counts to the new value. A small vibration confirms a save, a delete and Mark paid; it follows the phone's touch feedback setting.
 
@@ -62,7 +67,7 @@ The last choice is Material You: the whole app and the widgets take their surfac
 
 ## Navigation
 
-Four tabs: Home, Budget, Subs, Settings. Home has an add button for an expense, and Subs has one for a subscription. Content that scrolls fades out under the status bar.
+Four tabs: Home, Budget, Subs, Settings. Home has an add button for an expense, and Subs has one for a subscription, unless the button is part of the bar (see Look). Content that scrolls fades out under the status bar.
 
 ## First setup
 
@@ -228,5 +233,5 @@ Settings, under Your data.
 
 ## Not decided
 
-- Settings beyond theme, accent, budget look, corners, spacing, limit history, categories, the lock, backups and sync. A month starts on the 1st and vibration has no switch.
+- Settings beyond theme, accent, budget look, corners, spacing, the bar, its + button and names, limit history, categories, the lock, backups and sync. A month starts on the 1st and vibration has no switch.
 - Multiply and divide on the keypad are not part of this design.

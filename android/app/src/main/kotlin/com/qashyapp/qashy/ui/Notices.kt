@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,6 +46,8 @@ import kotlinx.coroutines.launch
 
 private const val NOTICE_MILLIS = 7_000L
 
+private var said = 0L
+
 /** The line at the bottom after something happened, sometimes with a way back. */
 class Notice(@StringRes val text: Int, vararg val args: String, val undo: (suspend () -> Unit)? = null)
 
@@ -54,9 +57,14 @@ class Notices(private val scope: CoroutineScope, private val onClosed: suspend (
         private set
     private var job: Job? = null
 
+    /** Grows with each notice, whoever shows it, so that the newest can be told. */
+    var stamp by mutableLongStateOf(0L)
+        private set
+
     fun show(notice: Notice) {
         job?.cancel()
         current = notice
+        stamp = ++said
         job = scope.launch {
             delay(NOTICE_MILLIS)
             current = null

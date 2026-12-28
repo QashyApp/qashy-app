@@ -67,7 +67,7 @@ Throughout:
 | `budgetLook` | `"Ring"`, `"Tank"` or `"Days"` |
 | `homeBudget` | Optional: the id of the budget Home shows |
 | `preserveHistory` | Whether past periods keep the amount a budget had then |
-| `look` | Optional: an object holding `corners` (`"Round"`, `"Soft"` or `"Sharp"`) and `spacing` (`"Roomy"` or `"Compact"`). A value that is missing or unknown, or a file without `look`, leaves the device's choice as it is. |
+| `look` | Optional: an object holding `corners` (`"Round"`, `"Soft"` or `"Sharp"`), `spacing` (`"Roomy"` or `"Compact"`), `bar` (`"Dock"` or `"Pill"`), `plus` (`"Corner"`, `"Beside"` or `"Middle"`) and `names` (`true` or `false`). A value that is missing or unknown, or a file without `look`, leaves the device's choice as it is. |
 
 Settings about the lock, and those that only mean something on one device, are not in a backup.
 

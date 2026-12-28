@@ -3,8 +3,6 @@ package com.qashyapp.qashy.backup
 import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.BudgetLook
-import com.qashyapp.qashy.data.Corners
-import com.qashyapp.qashy.data.Spacing
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.db.Budget
 import com.qashyapp.qashy.db.BudgetLimit
@@ -77,7 +75,7 @@ private fun BackupSettings.toJson() = JSONObject()
     .put("budgetLook", budgetLook.name)
     .putOpt("homeBudget", homeBudget)
     .put("preserveHistory", preserveHistory)
-    .putOpt("look", look.takeIf { it != BackupLook() }?.let { JSONObject().putOpt("corners", it.corners?.name).putOpt("spacing", it.spacing?.name) })
+    .putOpt("look", look.takeIf { it != BackupLook() }?.toJson())
 
 internal fun Category.toJson() = JSONObject()
     .put("id", id)
@@ -267,9 +265,21 @@ private fun settings(json: JSONObject) = BackupSettings(
  * refusing a backup over.
  */
 private fun look(json: JSONObject) = BackupLook(
-    corners = Corners.entries.firstOrNull { it.name == json.optString("corners") },
-    spacing = Spacing.entries.firstOrNull { it.name == json.optString("spacing") },
+    corners = json.choice("corners"),
+    spacing = json.choice("spacing"),
+    bar = json.choice("bar"),
+    plus = json.choice("plus"),
+    names = json.opt("names") as? Boolean,
 )
+
+private inline fun <reified T : Enum<T>> JSONObject.choice(key: String): T? = enumValues<T>().firstOrNull { it.name == opt(key) }
+
+private fun BackupLook.toJson() = JSONObject()
+    .putOpt("corners", corners?.name)
+    .putOpt("spacing", spacing?.name)
+    .putOpt("bar", bar?.name)
+    .putOpt("plus", plus?.name)
+    .putOpt("names", names)
 
 internal fun category(json: JSONObject) = Category(
     id = json.text("id"),

@@ -77,9 +77,8 @@ import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.rounded
-import com.qashyapp.qashy.ui.AddButton
 import com.qashyapp.qashy.ui.Icons
-import com.qashyapp.qashy.ui.NoticeBar
+import com.qashyapp.qashy.ui.LocalFloating
 import com.qashyapp.qashy.ui.SwipeAction
 import com.qashyapp.qashy.ui.SwipeRow
 import com.qashyapp.qashy.ui.fadedEdges
@@ -119,7 +118,7 @@ fun SubsScreen(model: SubsViewModel, categories: CategoriesViewModel, rates: Rat
             LazyColumn(
                 Modifier.fillMaxSize().statusBarsPadding().fadedEdges(list, Qashy.colors.background, bottom = false),
                 list,
-                contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = Qashy.room.top, bottom = 104.dp),
+                contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = Qashy.room.top, bottom = LocalFloating.current.listEnd),
             ) {
                 item(key = "header") { Header(yearly) { yearly = it } }
                 if (shown.items.isNotEmpty() || shown.months.any { it.second != 0L }) {
@@ -156,11 +155,6 @@ fun SubsScreen(model: SubsViewModel, categories: CategoriesViewModel, rates: Rat
                 }
             }
         }
-        NoticeBar(
-            model.notices,
-            Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 100.dp, bottom = 24.dp),
-        )
-        AddButton(stringResource(R.string.add_sub), model::add, Modifier.align(Alignment.BottomEnd))
     }
 
     model.draft?.let { draft ->

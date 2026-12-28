@@ -39,7 +39,6 @@ import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.rounded
-import com.qashyapp.qashy.ui.NoticeBar
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.fadedEdges
 
@@ -118,7 +117,6 @@ fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
                 }
             }
         }
-        NoticeBar(model.notices, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
     }
 
     editing?.let { id ->

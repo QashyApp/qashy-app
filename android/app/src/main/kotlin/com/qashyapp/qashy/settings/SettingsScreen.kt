@@ -6,9 +6,7 @@ import com.qashyapp.qashy.ui.DialogButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -40,7 +38,6 @@ import com.qashyapp.qashy.sync.SyncSection
 import com.qashyapp.qashy.sync.SyncViewModel
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.Icons
-import com.qashyapp.qashy.ui.NoticeBar
 import com.qashyapp.qashy.ui.SwitchRow
 import com.qashyapp.qashy.ui.TabScreen
 import com.qashyapp.qashy.ui.rememberConfirm
@@ -60,17 +57,14 @@ fun SettingsScreen(
 ) {
     val all by categories.categories.collectAsStateWithLifecycle(null)
     var credits by rememberSaveable { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize()) {
-        TabScreen(stringResource(R.string.tab_settings)) {
-            LinkRow(stringResource(R.string.appearance), "", onAppearance, above = 0.dp)
-            HistoryCard(settings.preserveHistory, budgets)
-            LinkRow(stringResource(R.string.categories), all?.size?.toString().orEmpty(), onCategories)
-            SecuritySection(settings, security, biometrics)
-            SyncSection(sync, backup, settings.backgroundSync, settings.instantSync, passwordOn, settings.pairAgain)
-            DataSection(backup)
-            LinkRow(stringResource(R.string.credits), "", { credits = true })
-        }
-        NoticeBar(backup.notices, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+    TabScreen(stringResource(R.string.tab_settings)) {
+        LinkRow(stringResource(R.string.appearance), "", onAppearance, above = 0.dp)
+        HistoryCard(settings.preserveHistory, budgets)
+        LinkRow(stringResource(R.string.categories), all?.size?.toString().orEmpty(), onCategories)
+        SecuritySection(settings, security, biometrics)
+        SyncSection(sync, backup, settings.backgroundSync, settings.instantSync, passwordOn, settings.pairAgain)
+        DataSection(backup)
+        LinkRow(stringResource(R.string.credits), "", { credits = true })
     }
     if (credits) CreditsSheet(onDismiss = { credits = false })
 }

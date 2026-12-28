@@ -2,52 +2,44 @@ package com.qashyapp.qashy.shell
 
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.settings.AppearanceScreen
-import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.centered
 import android.os.Build
 import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavBackStack
@@ -64,8 +56,11 @@ import com.qashyapp.qashy.budget.BudgetViewModel
 import com.qashyapp.qashy.category.CategoriesScreen
 import com.qashyapp.qashy.category.CategoriesViewModel
 import com.qashyapp.qashy.data.Accent
+import com.qashyapp.qashy.data.BarStyle
+import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.ThemeMode
+import com.qashyapp.qashy.home.ExpenseEditor
 import com.qashyapp.qashy.home.HomeScreen
 import com.qashyapp.qashy.home.HomeViewModel
 import com.qashyapp.qashy.lock.Biometrics
@@ -75,13 +70,16 @@ import com.qashyapp.qashy.subs.SubsScreen
 import com.qashyapp.qashy.subs.SubsViewModel
 import com.qashyapp.qashy.sync.SYNC_ANDROID
 import com.qashyapp.qashy.sync.SyncViewModel
-import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.ui.Floating
 import com.qashyapp.qashy.ui.Icons
+import com.qashyapp.qashy.ui.LocalFloating
+import com.qashyapp.qashy.ui.NoticeBar
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 
 @Serializable
-private enum class Tab(val label: Int, val icon: ImageVector) {
+internal enum class Tab(val label: Int, val icon: ImageVector) {
     Home(R.string.tab_home, Icons.home),
     Budget(R.string.tab_budget, Icons.budget),
     Subs(R.string.tab_subs, Icons.subs),
@@ -196,99 +194,95 @@ fun MainShell(
         (fadeIn(tween(220)) + slideInVertically(tween(300)) { it / 50 }) togetherWith fadeOut(tween(90))
     }
 
-    Column(Modifier.fillMaxSize()) {
-        NavDisplay(
-            backStack = backStack,
-            modifier = Modifier.weight(1f).centered(),
-            onBack = { backStack.removeLastOrNull() },
-            transitionSpec = rise,
-            popTransitionSpec = rise,
-            predictivePopTransitionSpec = { rise() },
-            entryProvider = entryProvider {
-                entry<Route.Of> { route ->
-                    when (route.tab) {
-                        Tab.Home -> HomeScreen(home, categories, container.rates, budgets, subs, settings.budgetLook) {
-                            container.addFirstExpense.also { container.addFirstExpense = false }
-                        }
-                        Tab.Budget -> BudgetScreen(budgets, categories, settings.budgetLook)
-                        Tab.Subs -> SubsScreen(subs, categories, container.rates, settings.lockedReminders)
-                        Tab.Settings -> SettingsScreen(
-                            settings,
-                            security,
-                            biometrics,
-                            categories,
-                            budgets,
-                            backup,
-                            sync,
-                            passwordOn,
-                            onCategories = { open(Route.Categories) },
-                            onAppearance = { open(Route.Appearance) },
-                        )
-                    }
-                }
-                entry<Route.Categories> { CategoriesScreen(categories) { backStack.remove(Route.Categories) } }
-                entry<Route.Appearance> {
-                    AppearanceScreen(settings, onTheme, onAccent, budgets::setLook, onLook) { backStack.remove(Route.Appearance) }
-                }
-            },
-        )
-        // The last tab stays lit while the bar slides away from a screen above it.
-        val top = backStack.lastOrNull()
-        AnimatedVisibility(
-            visible = top is Route.Of,
-            // The bar slides away below the screen, whole. Held by its bottom it would be sliced.
-            enter = expandVertically(expandFrom = Alignment.Top),
-            exit = shrinkVertically(shrinkTowards = Alignment.Top),
-        ) {
-            NavBar(backStack.filterIsInstance<Route.Of>().last().tab, ::select)
-        }
+    val look = settings.look
+    val pill = look.bar == BarStyle.Pill
+    val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val window = LocalWindowInfo.current.containerSize.width
+    val fit = fitBar(look, with(LocalDensity.current) { window.toDp() })
+    val top = backStack.lastOrNull()
+    // The last tab stays lit while the bar slides away from a screen above it.
+    val tab = backStack.filterIsInstance<Route.Of>().last().tab
+    // The bar is up on a tab, and under Appearance, where its choices show on it.
+    val up = top is Route.Of || top == Route.Appearance
+    val shown = animateFloatAsState(if (up) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "bar")
+    val floating = animateFloatAsState(if (pill) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "float")
+    val height = animateDpAsState(fit.height, spring(stiffness = Spring.StiffnessMediumLow), label = "height")
+    // A docked bar takes its room from the screens. A pill floats over them.
+    val barTop = if (pill) pillBottom(inset) + fit.height else fit.height + inset
+    val corner = look.plusAt == PlusPlace.Corner
+    val add = when {
+        corner && tab != Tab.Home && tab != Tab.Subs -> null
+        tab == Tab.Budget -> Add(R.string.new_budget, budgets::add)
+        tab == Tab.Subs -> Add(R.string.add_sub, subs::add)
+        else -> Add(R.string.add_expense, home::add)
     }
-}
 
-/** The bottom bar, with a pill that springs to the selected tab. */
-@Composable
-private fun NavBar(selected: Tab, onSelect: (Tab) -> Unit) {
-    BoxWithConstraints(
-        Modifier
-            .fillMaxWidth()
-            .background(Qashy.colors.nav)
-            .navigationBarsPadding()
-            .height(84.dp)
-            .centered(),
-    ) {
-        val slot = maxWidth / Tab.entries.size
-        val pill by animateDpAsState(
-            slot * selected.ordinal + (slot - 64.dp) / 2,
-            // Bouncier than this and a jump across the bar carries the pill past the screen's edge.
-            spring(dampingRatio = 0.75f, stiffness = 500f),
-            label = "pill",
-        )
-        Box(
-            Modifier
-                .offset { IntOffset(pill.roundToPx(), 12.dp.roundToPx()) }
-                .size(width = 64.dp, height = 34.dp)
-                .background(Qashy.colors.pill, rounded(17.dp)),
-        )
-        Row(Modifier.selectableGroup()) {
-            Tab.entries.forEach { tab ->
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .selectable(tab == selected, role = Role.Tab) { onSelect(tab) }
-                        .padding(top = 17.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(tab.icon, contentDescription = null, tint = Qashy.colors.ink)
-                    Text(
-                        stringResource(tab.label),
-                        color = Qashy.colors.ink,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (tab == selected) FontWeight.Bold else FontWeight.Normal,
-                    )
-                }
-            }
+    Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalFloating provides Floating(bar = if (pill) barTop else 0.dp, plus = corner)) {
+            NavDisplay(
+                backStack = backStack,
+                modifier = Modifier.centered().layout { measurable, constraints ->
+                    val dock = (height.value + inset).toPx() * (1f - floating.value) * shown.value
+                    val cut = dock.roundToInt().coerceAtLeast(0)
+                    val screen = measurable.measure(constraints.offset(vertical = -cut))
+                    layout(screen.width, constraints.maxHeight) { screen.place(0, 0) }
+                },
+                onBack = { backStack.removeLastOrNull() },
+                transitionSpec = rise,
+                popTransitionSpec = rise,
+                predictivePopTransitionSpec = { rise() },
+                entryProvider = entryProvider {
+                    entry<Route.Of> { route ->
+                        when (route.tab) {
+                            Tab.Home -> HomeScreen(home, categories, budgets, subs, settings.budgetLook) {
+                                container.addFirstExpense.also { container.addFirstExpense = false }
+                            }
+                            Tab.Budget -> BudgetScreen(budgets, categories, settings.budgetLook)
+                            Tab.Subs -> SubsScreen(subs, categories, container.rates, settings.lockedReminders)
+                            Tab.Settings -> SettingsScreen(
+                                settings,
+                                security,
+                                biometrics,
+                                categories,
+                                budgets,
+                                backup,
+                                sync,
+                                passwordOn,
+                                onCategories = { open(Route.Categories) },
+                                onAppearance = { open(Route.Appearance) },
+                            )
+                        }
+                    }
+                    entry<Route.Categories> { CategoriesScreen(categories) { backStack.remove(Route.Categories) } }
+                    entry<Route.Appearance> {
+                        AppearanceScreen(settings, onTheme, onAccent, budgets::setLook, onLook) { backStack.remove(Route.Appearance) }
+                    }
+                },
+            )
         }
+
+        // Whatever just happened is said here. Only the newest: an older one runs out unseen rather
+        // than coming back under a finger.
+        val newest = listOf(home.notices, budgets.notices, subs.notices, backup.notices, categories.notices)
+            .maxBy { it.stamp }
+        val besidePlus = up && corner && add != null
+        NoticeBar(
+            newest,
+            Modifier
+                .align(Alignment.BottomCenter)
+                .centered()
+                .padding(
+                    start = 16.dp,
+                    end = glide(if (besidePlus) 100.dp else 16.dp),
+                    bottom = glide((if (up) barTop else inset) + if (besidePlus) 24.dp else 16.dp),
+                ),
+        )
+
+        val there by remember { derivedStateOf { shown.value > 0f } }
+        if (there) Floats(look, tab, fit, height.value, floating.value, inset, add, { shown.value }, ::select)
     }
+
+    // An expense half typed waits on its own tab while another is opened from outside.
+    val draftedOn = remember(home.draft) { tab }
+    if (home.draft == null || draftedOn == tab) ExpenseEditor(home, categories, container.rates)
 }
