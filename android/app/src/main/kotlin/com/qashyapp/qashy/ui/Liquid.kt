@@ -178,8 +178,10 @@ uniform float light;
 half4 main(float2 coord) {
     float2 away = coord - finger;
     float near = max(1.0 - dot(away, away) / (reach * reach), 0.0);
-    half4 c = content.eval(finger + away * (1.0 - bulge * near * near));
-    float inside = step(from.x, coord.x) * step(coord.x, to.x) * step(from.y, coord.y) * step(coord.y, to.y);
+    float2 source = finger + away * (1.0 - bulge * near * near);
+    half4 c = content.eval(source);
+    // Judged where the pixel came from, so the light follows a bulged edge and keeps off a shadow.
+    float inside = step(from.x, source.x) * step(source.x, to.x) * step(from.y, source.y) * step(source.y, to.y);
     half k = half(light * near * near * inside) * smoothstep(0.0, 0.06, c.a);
     return c + k * (half4(1.0) - c);
 }
