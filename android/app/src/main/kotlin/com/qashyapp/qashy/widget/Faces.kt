@@ -277,6 +277,9 @@ private fun Resources.dueWords(due: LocalDate, today: LocalDate, withYear: Boole
     }
 }
 
+/** For a picture drawn at another size than its own. */
+private val SMOOTH = Paint(Paint.FILTER_BITMAP_FLAG)
+
 /** Draws the upcoming charges, as many as there is room for, and says what was drawn. */
 internal fun Painter.subscriptions(subs: List<SubFigure>, today: LocalDate): String {
     background(colors.card.toArgb())
@@ -291,7 +294,7 @@ internal fun Painter.subscriptions(subs: List<SubFigure>, today: LocalDate): Str
     val spoken = rows.mapIndexed { i, sub ->
         val y = start + i * step
         val mark = if (night) sub.night ?: sub.tile else sub.tile
-        mark?.let { canvas.drawBitmap(it, null, RectF(pad, y, pad + tile, y + tile), null) }
+        mark?.let { canvas.drawBitmap(it, null, RectF(pad, y, pad + tile, y + tile), SMOOTH) }
         val x = pad + tile + 10
         val narrow = width < 230f
         val due = resources.dueWords(sub.due, today, withYear = !narrow)

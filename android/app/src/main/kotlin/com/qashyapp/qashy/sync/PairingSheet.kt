@@ -205,7 +205,8 @@ private fun Radar() {
 @Composable
 private fun Comparing(state: PairState.Comparing, onMatch: () -> Unit, onCancel: () -> Unit) {
     Note(stringResource(R.string.pair_with, state.name))
-    val spoken = stringResource(R.string.pair_code, state.code.chunked(3).joinToString(" "))
+    // A digit at a time, as they are compared.
+    val spoken = stringResource(R.string.pair_code, state.code.toList().joinToString(" "))
     Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
         Row(
             Modifier.widthIn(max = 320.dp).fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },

@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -109,8 +110,10 @@ fun CoveredBySheet(host: SheetHost, content: @Composable BoxScope.() -> Unit) {
             .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)
             .focusProperties { onEnter = { if (covered) cancelFocusChange() } }
             .focusGroup(),
-        content = content,
-    )
+    ) {
+        // Told to what moves for good, which rests while it is covered.
+        CompositionLocalProvider(LocalSheetHost provides host) { content() }
+    }
 }
 
 /**
@@ -202,7 +205,7 @@ fun WindowSheet(
     }
 
     val glass = Qashy.glass
-    val frosted = glass != null && rememberBlurOn()
+    val frosted = glass != null && LocalBlurOn.current
     val scrim = BottomSheetDefaults.ScrimColor
     val close = stringResource(R.string.close_sheet)
     Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {

@@ -50,9 +50,6 @@ const val ACTION_NEW_DAY = "com.qashyapp.qashy.NEW_DAY"
 private const val MOST_SUBS = 8
 private const val TILE_DP = 34
 
-/** How many pixels the pictures of one widget may come to, well within what Android takes. */
-private const val MOST_PIXELS = 1_800_000f
-
 /** What the widgets have to show. */
 internal sealed interface Shown {
     data object NotSetUp : Shown
@@ -203,10 +200,13 @@ class Widgets(
         val sizes = sizes(id)
         // One that follows the phone carries a light and a dark picture, and the home screen picks.
         val themes = if (current.theme == ThemeMode.System) listOf(ThemeMode.Light, ThemeMode.Dark) else listOf(current.theme)
+        // The pictures of one widget come to a screenful at most. Android takes one and a half.
+        val screen = context.resources.displayMetrics
+        val most = screen.widthPixels.toFloat() * screen.heightPixels
         val views = sizes.associateWith { size ->
             val density = min(
-                context.resources.displayMetrics.density,
-                sqrt(MOST_PIXELS / sizes.size / themes.size / (size.width * size.height)),
+                screen.density,
+                sqrt(most / sizes.size / themes.size / (size.width * size.height)),
             )
             val painters = themes.map {
                 val night = themes.size > 1 && it == ThemeMode.Dark
@@ -285,7 +285,7 @@ internal fun painter(
         null
     } else {
         // Widgets have no lights of their own: the wallpaper is behind them.
-        glassFor(own.isDark, current.look.clarity, current.look.bend, emptyList())
+        glassFor(own, current.look.clarity, current.look.bend, emptyList())
     }
     // Over a wallpaper the quieter words are drawn a little stronger.
     val colors = if (glass == null) own else own.copy(muted = lerp(own.muted, own.ink, 0.35f))

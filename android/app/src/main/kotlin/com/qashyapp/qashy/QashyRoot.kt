@@ -187,7 +187,8 @@ internal fun SystemBars(theme: ThemeMode, accent: Accent) {
     LocalConfiguration.current
     val dark = theme.isDark(activity)
     LaunchedEffect(theme, accent, dark) {
-        val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+        // Not the automatic one, which has Android lay a strip behind three-button navigation.
+        val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         activity.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
         val wallpaper = accent == Accent.Wallpaper
         activity.splashScreen.setSplashScreenTheme(

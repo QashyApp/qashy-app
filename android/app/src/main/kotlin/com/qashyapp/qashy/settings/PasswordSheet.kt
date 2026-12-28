@@ -17,7 +17,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.qashyapp.qashy.R
@@ -27,6 +26,7 @@ import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.NoResetWarning
 import com.qashyapp.qashy.ui.PasswordField
 import com.qashyapp.qashy.ui.PrimaryButton
+import com.qashyapp.qashy.ui.Problem
 import com.qashyapp.qashy.ui.QuietButton
 import com.qashyapp.qashy.ui.Sheet
 import com.qashyapp.qashy.ui.StrengthMeter
@@ -90,7 +90,7 @@ fun PasswordSheet(change: PasswordChange, security: SecurityViewModel, onDismiss
                     stringResource(R.string.password_mismatch)
                 else -> ""
             }
-            Text(message, Modifier.weight(1f), color = Qashy.colors.over, fontWeight = FontWeight.SemiBold)
+            Problem(message, Modifier.weight(1f))
             QuietButton(
                 stringResource(if (show) R.string.password_hide else R.string.password_show),
                 onClick = { show = !show },

@@ -34,6 +34,7 @@ import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Icons
+import com.qashyapp.qashy.ui.Problem
 import com.qashyapp.qashy.ui.Segmented
 import com.qashyapp.qashy.ui.SwitchRow
 import com.qashyapp.qashy.ui.Warning
@@ -128,7 +129,7 @@ fun SecuritySection(settings: Settings, security: SecurityViewModel, biometrics:
             else -> null
         }
         if (problem != null) {
-            Text(stringResource(problem), color = Qashy.colors.over, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 10.dp))
+            Problem(stringResource(problem), Modifier.padding(bottom = 10.dp))
         }
         if (passwordOn) {
             HorizontalDivider()

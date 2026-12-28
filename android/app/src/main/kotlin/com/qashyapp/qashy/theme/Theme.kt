@@ -52,12 +52,22 @@ import com.qashyapp.qashy.data.Spacing
 import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.ui.LiquidPress
+import com.qashyapp.qashy.ui.LocalBlurOn
 import com.qashyapp.qashy.ui.LocalSheets
 import com.qashyapp.qashy.ui.behindSheets
 import com.qashyapp.qashy.ui.PressScale
+import com.qashyapp.qashy.ui.rememberBlurOn
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.hypot
 import kotlin.math.max
+
+/** What dark glass is tinted with, clear and tinted, and the pale tone of what lies on it. */
+@Immutable
+data class Tones(
+    val clear: Color = Color(0xFF2B5572),
+    val tinted: Color = Color(0xFF143448),
+    val pale: Color = Color(0xFFAAD2EB),
+)
 
 @Immutable
 data class QashyColors(
@@ -78,6 +88,7 @@ data class QashyColors(
     val onOverWash: Color,
     val accent: Color,
     val onAccent: Color,
+    val tones: Tones = Tones(),
 ) {
     val isDark: Boolean get() = background.luminance() < 0.5f
 
@@ -142,6 +153,7 @@ internal fun colorsFor(context: Context, theme: ThemeMode, accent: Accent): Qash
         pill = phone.secondaryContainer,
         accent = phone.primary,
         onAccent = phone.onPrimary,
+        tones = Tones(phone.secondaryContainer, phone.surfaceContainerHigh, phone.onSecondaryContainer),
     )
 }
 
@@ -302,8 +314,8 @@ fun QashyTheme(theme: ThemeMode, accent: Accent, look: Look, content: @Composabl
         null
     } else {
         val glows = glowsFor(context, own.isDark, accent, own.accent)
-        remember(own.isDark, look.clarity, look.bend, glows) {
-            glassFor(own.isDark, look.clarity, look.bend, glows)
+        remember(own, look.clarity, look.bend, glows) {
+            glassFor(own, look.clarity, look.bend, glows)
         }
     }
     Changing(Shown(if (glassNow != null) own.underGlass() else own, glassNow)) { (colors, glass) ->
@@ -336,6 +348,7 @@ fun QashyTheme(theme: ThemeMode, accent: Accent, look: Look, content: @Composabl
                 LocalGlass provides glass,
                 LocalIndication provides if (glass != null) LiquidPress else PressScale,
                 LocalSheets provides sheets,
+                LocalBlurOn provides (glass != null && rememberBlurOn()),
             ) {
                 // Sheets are windows of their own: what blurs under them is everything here.
                 Box(Modifier.behindSheets(0), propagateMinConstraints = true) { Shaped(look, content) }

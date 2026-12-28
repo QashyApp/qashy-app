@@ -39,7 +39,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.qashyapp.qashy.R
@@ -53,6 +52,7 @@ import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.NoResetWarning
 import com.qashyapp.qashy.ui.PasswordField
 import com.qashyapp.qashy.ui.PrimaryButton
+import com.qashyapp.qashy.ui.Problem
 import com.qashyapp.qashy.ui.QuietButton
 import com.qashyapp.qashy.ui.StrengthMeter
 import com.qashyapp.qashy.ui.SwitchRow
@@ -94,7 +94,7 @@ internal fun LockStep(setup: SetupViewModel, biometrics: Biometrics, onNext: () 
                                 setup.biometricLock = it && !noScreenLock
                             },
                         )
-                        if (noScreenLock) Problem(R.string.no_screen_lock)
+                        if (noScreenLock) Problem(stringResource(R.string.no_screen_lock), Modifier.padding(bottom = 14.dp))
                     }
                 }
             }
@@ -147,15 +147,6 @@ internal fun LockStep(setup: SetupViewModel, biometrics: Biometrics, onNext: () 
         }
     }
 }
-
-/** Why a switch stayed off. */
-@Composable
-private fun Problem(text: Int) = Text(
-    stringResource(text),
-    Modifier.padding(bottom = 14.dp),
-    color = Qashy.colors.over,
-    fontWeight = FontWeight.SemiBold,
-)
 
 @Composable
 private fun LockCard(
@@ -223,12 +214,7 @@ internal fun PasswordStep(setup: SetupViewModel, biometrics: Biometrics, onNext:
         )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val mismatch = repeated.isNotEmpty() && !password.startsWith(repeated)
-            Text(
-                if (mismatch) stringResource(R.string.password_mismatch) else "",
-                Modifier.weight(1f),
-                color = Qashy.colors.over,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Problem(if (mismatch) stringResource(R.string.password_mismatch) else "", Modifier.weight(1f))
             QuietButton(
                 stringResource(if (show) R.string.password_hide else R.string.password_show),
                 onClick = { show = !show },
@@ -245,7 +231,7 @@ internal fun PasswordStep(setup: SetupViewModel, biometrics: Biometrics, onNext:
                     setup.biometricUnlock = it && !noBiometrics
                 },
             )
-            if (noBiometrics) Problem(R.string.no_biometrics)
+            if (noBiometrics) Problem(stringResource(R.string.no_biometrics), Modifier.padding(bottom = 14.dp))
         }
         NoResetWarning()
     }
