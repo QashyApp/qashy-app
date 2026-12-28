@@ -31,6 +31,10 @@
     <string name="clarity">Glass</string>
     <string name="clarity_clear">Clear</string>
     <string name="clarity_tinted">Tinted</string>
+    <string name="bending">Bending</string>
+    <string name="bend_low">Low</string>
+    <string name="bend_medium">Medium</string>
+    <string name="bend_high">High</string>
     <string name="corners">Corners</string>
     <string name="corners_round">Round</string>
     <string name="corners_soft">Soft</string>

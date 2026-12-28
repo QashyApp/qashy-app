@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.BarStyle
+import com.qashyapp.qashy.data.Bend
 import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.Clarity
 import com.qashyapp.qashy.data.Corners
@@ -155,6 +156,24 @@ internal fun ColorChoices(
                         )
                     },
                     onSelect = { clarity -> onLook { it.copy(clarity = clarity) } },
+                )
+            }
+        }
+        AnimatedVisibility(settings.look.style == Style.Glass) {
+            Choice(stringResource(R.string.bending)) {
+                Segmented(
+                    options = Bend.entries,
+                    selected = settings.look.bend,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                Bend.Low -> R.string.bend_low
+                                Bend.Medium -> R.string.bend_medium
+                                Bend.High -> R.string.bend_high
+                            },
+                        )
+                    },
+                    onSelect = { bend -> onLook { it.copy(bend = bend) } },
                 )
             }
         }

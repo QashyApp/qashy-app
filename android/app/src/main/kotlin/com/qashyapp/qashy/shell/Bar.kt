@@ -269,17 +269,17 @@ internal fun Floats(
             exit = scaleOut(targetScale = 0.3f) + fadeOut(),
         ) {
             last?.let {
-                val tint = Qashy.colors.accent.copy(alpha = 0.74f)
                 val surface = if (floor != null && glass != null) {
                     Modifier.frosted(
                         floor,
                         glass,
                         { RoundedCornerShape(corner) },
-                        tint = tint,
+                        tint = Qashy.colors.accent.copy(alpha = glass.button),
                         words = false,
-                        edge = 16.dp,
-                        bend = 20.dp,
-                        blur = 4.dp,
+                        // A smaller piece than the bar, so it bends a little less.
+                        edge = glass.edge - 2.dp,
+                        bend = glass.bend * 0.75f,
+                        blur = glass.blur * 0.8f,
                     )
                 } else {
                     null
@@ -438,7 +438,7 @@ private fun Tabs(
                     shape = { markShape },
                     effects = {
                         colorControls(brightness = 0.03f, saturation = 1.5f)
-                        lens(12.dp.toPx(), 10.dp.toPx(), depthEffect = true)
+                        lens(12.dp.toPx(), glass.bend.toPx() / 4, depthEffect = true)
                     },
                     highlight = { Highlight.Default },
                     shadow = { Shadow(radius = 16.dp, offset = DpOffset(0.dp, 6.dp), color = glass.shade) },

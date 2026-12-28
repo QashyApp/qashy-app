@@ -294,7 +294,7 @@ internal fun painter(
         null
     } else {
         // Widgets have no lights of their own: the wallpaper is behind them.
-        glassFor(own.isDark, current.look.clarity, emptyList())
+        glassFor(own.isDark, current.look.clarity, current.look.bend, emptyList())
     }
     // Over a wallpaper the quieter words are drawn a little stronger.
     val colors = if (glass == null) own else own.copy(muted = lerp(own.muted, own.ink, 0.35f))
