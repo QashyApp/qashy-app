@@ -1,5 +1,7 @@
 package com.qashyapp.qashy.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.qashyapp.qashy.theme.pane
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
@@ -43,7 +45,7 @@ fun CurrencyPills(home: String, selected: String, onSelect: (String) -> Unit, on
                 currencySymbol(code),
                 fill,
                 if (on) Qashy.colors.onAccent else Qashy.colors.ink,
-                Modifier.selectable(on, role = Role.RadioButton) { onSelect(code) },
+                Modifier.selectable(on, role = Role.RadioButton) { onSelect(code) }.semantics { contentDescription = currencyName(code) },
                 filled = on,
             )
         }

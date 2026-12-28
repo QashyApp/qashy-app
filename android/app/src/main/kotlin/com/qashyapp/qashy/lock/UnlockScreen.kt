@@ -68,6 +68,7 @@ import com.qashyapp.qashy.theme.cast
 import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.ui.PasswordField
 import com.qashyapp.qashy.ui.PrimaryButton
+import com.qashyapp.qashy.ui.Problem
 import com.qashyapp.qashy.ui.QuietButton
 import com.qashyapp.qashy.ui.openingFocus
 import kotlinx.coroutines.CancellationException
@@ -311,15 +312,13 @@ private fun PasswordUnlock(
         error = wrong > 0,
         onDone = ::submit,
     )
-    Text(
+    Problem(
         when {
             wrong > 0 -> stringResource(R.string.wrong_password)
             failed -> stringResource(R.string.unlock_failed)
             else -> ""
         },
-        color = Qashy.colors.over,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.heightIn(min = 20.dp),
+        Modifier.heightIn(min = 20.dp),
     )
     PrimaryButton(
         stringResource(if (busy) R.string.unlocking else R.string.unlock),

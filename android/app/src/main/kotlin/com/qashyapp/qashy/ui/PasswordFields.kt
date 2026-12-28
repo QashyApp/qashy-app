@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.ui
 
+import androidx.compose.ui.semantics.error
 import com.qashyapp.qashy.theme.pane
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.animateColorAsState
@@ -51,14 +52,17 @@ fun PasswordField(
     show: Boolean,
     action: ImeAction,
     modifier: Modifier = Modifier,
+    /** The password in it was wrong. */
     error: Boolean = false,
     onDone: (() -> Unit)? = null,
 ) {
+    val wrong = stringResource(R.string.wrong_password)
     val ring = if (error) Qashy.colors.over else Color.Transparent
     BasicSecureTextField(
         state = state,
         modifier = modifier.fillMaxWidth().semantics {
             contentDescription = hint
+            if (error) error(wrong)
             // Compose would hand accessibility services the password as typed, dots on screen or not.
             if (!show) editableText = AnnotatedString("•".repeat(state.text.length))
         },

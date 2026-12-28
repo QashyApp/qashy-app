@@ -358,13 +358,18 @@ fun DeleteButton(onClick: () -> Unit) {
 /** Said above the button of a sheet that came back because saving didn't work. */
 @Composable
 fun SaveFailed(failed: Boolean) {
-    if (!failed) return
+    if (failed) Problem(stringResource(R.string.failed), Modifier.fillMaxWidth(), TextAlign.Center)
+}
+
+/** What went wrong, in red, and read out as it comes up. */
+@Composable
+fun Problem(text: String, modifier: Modifier = Modifier, align: TextAlign? = null) {
     Text(
-        stringResource(R.string.failed),
-        Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        text,
+        modifier.semantics { liveRegion = LiveRegionMode.Polite },
         color = Qashy.colors.over,
         fontWeight = FontWeight.SemiBold,
-        textAlign = TextAlign.Center,
+        textAlign = align,
     )
 }
 

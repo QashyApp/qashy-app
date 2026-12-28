@@ -1,5 +1,7 @@
 package com.qashyapp.qashy.category
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.qashyapp.qashy.theme.pane
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -104,12 +106,14 @@ fun CategoryChips(
         }
         item {
             val line = Qashy.colors.line
+            val label = stringResource(R.string.category_new)
             Column(
                 Modifier
                     .width(82.dp)
                     .height(88.dp)
                     .clip(rounded(26.dp))
                     .clickable(role = Role.Button, onClick = onNew)
+                    .semantics { contentDescription = label }
                     .border(1.5.dp, line, rounded(26.dp)),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),

@@ -458,7 +458,8 @@ private fun Figure(
     val shown = key(month, title, left == null) { rolling(amount) }
     val figure = formatRounded(abs(shown), home)
     Column(Modifier.fillMaxWidth()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Read as one: "₪1,200 left".
+        Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val size = if (formatRounded(abs(amount), home).length > 8) Qashy.room.longFigure else Qashy.room.figure
             Text(figure, Modifier.alignByBaseline(), style = QashyText.number, fontSize = size, lineHeight = size * 1.1f)
             Text(
