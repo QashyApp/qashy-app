@@ -454,6 +454,8 @@ private fun SwipeSide(side: String, list: SwipeList, chosen: Swipe, onChoose: (S
                 offset = DpOffset(button - menu, 4.dp),
                 shape = rounded(20.dp),
                 containerColor = Qashy.colors.sheet,
+                // It lies over the card it came from, and has to stand off it.
+                shadowElevation = 12.dp,
             ) {
                 Swipe.entries.filter { it != Swipe.Own || list.own != null }.forEach { swipe ->
                     val on = swipe == chosen
