@@ -266,6 +266,8 @@ internal fun Floats(
         // The last one is kept while it shrinks away.
         var last by remember { mutableStateOf(add) }
         if (add != null) last = add
+        // On its way out it takes no more taps.
+        val offered by rememberUpdatedState(add != null)
         AnimatedVisibility(
             visible = add != null,
             modifier = Modifier.align(Alignment.BottomEnd).offset {
@@ -295,8 +297,10 @@ internal fun Floats(
                 val rounded = with(LocalDensity.current) { corner.toPx() }
                 val icon = with(LocalDensity.current) { (plusSize * 0.44f).toPx() }
                 val tap = {
-                    bounds.value?.let { at -> grow?.invoke(Plus(at, rounded, icon)) }
-                    it.run()
+                    if (offered) {
+                        bounds.value?.let { at -> grow?.invoke(Plus(at, rounded, icon)) }
+                        it.run()
+                    }
                 }
                 AddButton(
                     stringResource(it.label),

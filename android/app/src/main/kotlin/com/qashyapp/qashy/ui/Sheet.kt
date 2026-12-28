@@ -102,7 +102,7 @@ fun BottomSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val glass = Qashy.glass
-    // Where Android won't blur, the screen would show sharp through, so the sheet stays solid.
+    // In battery saver nothing blurs, and the screen would show sharp through, so the sheet stays solid.
     val frosted = glass != null && rememberBlurOn()
     val sheets = LocalSheets.current
     val under = remember { sheets.intValue }
