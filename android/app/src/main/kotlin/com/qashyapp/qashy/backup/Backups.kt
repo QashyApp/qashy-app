@@ -116,6 +116,7 @@ private fun Settings.carried() = BackupSettings(currency, theme, accent, budgetL
 private fun Look.carried() = BackupLook(
     corners, spacing, bar, plus, names,
     expenses.left, expenses.right, budgets.left, budgets.right, subs.left, subs.right,
+    home.order, home.hidden,
 )
 
 /** The backup's budgets taken apart again into the rows they are stored as. */

@@ -3,6 +3,7 @@ package com.qashyapp.qashy.backup
 import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.BudgetLook
+import com.qashyapp.qashy.data.HomeBlock
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.db.Budget
 import com.qashyapp.qashy.db.BudgetLimit
@@ -276,9 +277,16 @@ private fun look(json: JSONObject) = BackupLook(
     budgetRight = json.choice("budgetRight"),
     subLeft = json.choice("subLeft"),
     subRight = json.choice("subRight"),
+    homeOrder = json.choices("homeOrder"),
+    homeHidden = json.choices<HomeBlock>("homeHidden")?.toSet(),
 )
 
 private inline fun <reified T : Enum<T>> JSONObject.choice(key: String): T? = enumValues<T>().firstOrNull { it.name == opt(key) }
+
+/** The names in the list at [key] that this Qashy knows. Null when there is no list there. */
+private inline fun <reified T : Enum<T>> JSONObject.choices(key: String): List<T>? = optJSONArray(key)?.let { names ->
+    (0 until names.length()).mapNotNull { index -> enumValues<T>().firstOrNull { it.name == names.opt(index) } }
+}
 
 private fun BackupLook.toJson() = JSONObject()
     .putOpt("corners", corners?.name)
@@ -292,6 +300,8 @@ private fun BackupLook.toJson() = JSONObject()
     .putOpt("budgetRight", budgetRight?.name)
     .putOpt("subLeft", subLeft?.name)
     .putOpt("subRight", subRight?.name)
+    .putOpt("homeOrder", homeOrder?.let { list -> JSONArray(list.map { it.name }) })
+    .putOpt("homeHidden", homeHidden?.let { set -> JSONArray(set.map { it.name }) })
 
 internal fun category(json: JSONObject) = Category(
     id = json.text("id"),

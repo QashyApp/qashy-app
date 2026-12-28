@@ -43,6 +43,9 @@ private const val ASK_AGAIN_MILLIS = 15 * 60_000L
 /** How many months the comparison shows at most, this one included. */
 internal const val MONTHS = 6
 
+/** How many charges to come Home shows. */
+private const val UPCOMING = 2
+
 /** A subscription with its price in the home currency, or null while there is no rate for it. */
 class SubItem(val sub: Subscription, val home: Long?)
 
@@ -60,6 +63,10 @@ class SubsState(
     val months: List<Pair<YearMonth, Long>>,
 ) {
     fun due(today: LocalDate): List<SubItem> = items.filter { it.sub.isDue(today) }.sortedBy { it.sub.due }
+
+    /** The next charges to come, soonest first. */
+    fun upcoming(today: LocalDate): List<SubItem> =
+        items.filter { !it.sub.paused && !it.sub.isDue(today) }.sortedBy { it.sub.due }.take(UPCOMING)
 }
 
 private data class Stored(

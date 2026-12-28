@@ -106,6 +106,8 @@ private val NAMES = booleanPreferencesKey("names")
 private val EXPENSE_SWIPES = swipeKeys("expense")
 private val BUDGET_SWIPES = swipeKeys("budget")
 private val SUB_SWIPES = swipeKeys("sub")
+private val HOME_ORDER = stringPreferencesKey("home_order")
+private val HOME_HIDDEN = stringSetPreferencesKey("home_hidden")
 private const val WIDGET_LOOK = "widget_look_"
 
 private fun widgetLook(id: Int) = stringPreferencesKey("$WIDGET_LOOK$id")
@@ -268,6 +270,8 @@ class SettingsStore(context: Context) {
         put(EXPENSE_SWIPES, look.expenses)
         put(BUDGET_SWIPES, look.budgets)
         put(SUB_SWIPES, look.subs)
+        this[HOME_ORDER] = look.home.order.joinToString(",") { it.name }
+        this[HOME_HIDDEN] = look.home.hidden.mapTo(mutableSetOf()) { it.name }
     }
 
     private fun MutablePreferences.put(keys: SwipeKeys, swipes: Swipes) {
@@ -277,6 +281,14 @@ class SettingsStore(context: Context) {
 
     private fun Preferences.swipes(keys: SwipeKeys, plain: Swipes) =
         Swipes(enumOr(this[keys.left], plain.left), enumOr(this[keys.right], plain.right))
+
+    private fun Preferences.homeLayout(): HomeLayout {
+        fun block(name: String) = HomeBlock.entries.firstOrNull { it.name == name }
+        return HomeLayout.read(
+            this[HOME_ORDER]?.split(',')?.mapNotNull(::block),
+            this[HOME_HIDDEN]?.mapNotNullTo(mutableSetOf(), ::block),
+        )
+    }
 
     private fun Preferences.look(): Look {
         val plain = Look()
@@ -289,6 +301,7 @@ class SettingsStore(context: Context) {
             swipes(EXPENSE_SWIPES, plain.expenses),
             swipes(BUDGET_SWIPES, plain.budgets),
             swipes(SUB_SWIPES, plain.subs),
+            homeLayout(),
         )
     }
 

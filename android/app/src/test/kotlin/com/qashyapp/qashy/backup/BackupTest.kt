@@ -5,6 +5,7 @@ import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.BarStyle
 import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.Corners
+import com.qashyapp.qashy.data.HomeBlock
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.data.Spacing
@@ -109,6 +110,11 @@ class BackupTest {
         val look = BackupLook(
             Corners.Sharp, Spacing.Compact, BarStyle.Pill, PlusPlace.Middle, false,
             Swipe.Duplicate, Swipe.Off, Swipe.Own, Swipe.Edit, Swipe.Delete, Swipe.Duplicate,
+            listOf(
+                HomeBlock.Categories, HomeBlock.Budget, HomeBlock.Expenses,
+                HomeBlock.Due, HomeBlock.Budgets, HomeBlock.Upcoming,
+            ),
+            setOf(HomeBlock.Due),
         )
         val shaped = backup.copy(settings = backup.settings.copy(look = look))
         assertSame(shaped, backupFromJson(shaped.toJson()))
@@ -129,6 +135,28 @@ class BackupTest {
         assertEquals(BackupLook(spacing = Spacing.Compact), newer)
         assertEquals(BackupLook(), read(JSONObject()))
         assertEquals(Look(Corners.Soft, Spacing.Compact), newer.over(Look(Corners.Soft, Spacing.Roomy)))
+    }
+
+    @Test
+    fun `Home's blocks come back, with any a backup says nothing of in their usual places`() {
+        fun read(look: JSONObject) = backupFromJson(changed { getJSONObject("settings").put("look", look) }).settings.look
+        val said = read(
+            JSONObject()
+                .put("homeOrder", JSONArray(listOf("Expenses", "Calendar", "Budget", "Budget")))
+                .put("homeHidden", JSONArray()),
+        )
+        // The one it has twice counts once, the unknown one not at all, and the rest take their places.
+        assertEquals(
+            listOf(
+                HomeBlock.Expenses, HomeBlock.Due, HomeBlock.Upcoming,
+                HomeBlock.Categories, HomeBlock.Budgets, HomeBlock.Budget,
+            ),
+            said.over(Look()).home.order,
+        )
+        // What it has nothing on stays as it was: up stays up, and put away stays away.
+        assertEquals(setOf(HomeBlock.Upcoming, HomeBlock.Categories, HomeBlock.Budgets), said.over(Look()).home.hidden)
+        // What is no list says nothing.
+        assertEquals(BackupLook(), read(JSONObject().put("homeOrder", "Budget").put("homeHidden", 3)))
     }
 
     @Test

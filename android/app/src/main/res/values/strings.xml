@@ -175,6 +175,33 @@
     <string name="yesterday">Yesterday</string>
 
     <string name="this_month">This month</string>
+    <string name="arrange_home">Arrange Home</string>
+    <plurals name="blocks_shown">
+        <item quantity="one">%1$d block</item>
+        <item quantity="other">%1$d blocks</item>
+    </plurals>
+    <string name="drag_to_reorder">Drag to reorder</string>
+    <string name="hidden_blocks">Hidden</string>
+    <string name="hide_block">Hide</string>
+    <string name="show_block">Show</string>
+    <string name="hide_named">Hide %1$s</string>
+    <string name="show_named">Show %1$s</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="block_budget">Budget card</string>
+    <string name="block_budget_detail">Ring, tank or day bars</string>
+    <string name="block_due_detail">Charges waiting to be paid</string>
+    <string name="coming_up">Coming up</string>
+    <string name="coming_up_detail">The next subscriptions</string>
+    <string name="by_category">By category</string>
+    <string name="by_category_detail">Where the month went</string>
+    <string name="all_budgets">All budgets</string>
+    <string name="all_budgets_detail">Each one at a glance</string>
+    <string name="block_expenses">Expenses</string>
+    <string name="block_expenses_detail">By day</string>
+    <string name="see_all_expenses">See all expenses</string>
+    <string name="tile_left">, left</string>
+    <string name="tile_over">, over</string>
     <string name="previous_month">Previous month</string>
     <string name="next_month">Next month</string>
     <string name="hero_left">left</string>

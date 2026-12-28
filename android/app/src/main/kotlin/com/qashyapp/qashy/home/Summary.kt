@@ -21,9 +21,22 @@ data class MonthSummary(
 )
 
 /**
- * The current month shows what is left of [plan], whatever its period. A month that is over shows
- * how a monthly budget ended, unless the budget did not exist yet.
+ * How this budget stands for [month]. The current month shows what is left, whatever the period. A
+ * month that is over shows how a monthly budget ended, and nothing for one that did not exist yet.
  */
+fun Plan.standingFor(
+    month: YearMonth,
+    today: LocalDate,
+    weekStart: DayOfWeek,
+    spending: Spending,
+    zone: ZoneId = ZoneId.systemDefault(),
+): Standing? = when {
+    month == YearMonth.from(today) -> standing(today, today, spending, weekStart)
+    budget.kind != BudgetKind.Month -> null
+    month < YearMonth.from(Instant.ofEpochMilli(budget.createdAt).atZone(zone)) -> null
+    else -> standing(month.atDay(1), today, spending, weekStart)
+}
+
 fun summarize(
     month: YearMonth,
     today: LocalDate,
@@ -32,12 +45,6 @@ fun summarize(
     spending: Spending,
     zone: ZoneId = ZoneId.systemDefault(),
 ): MonthSummary {
-    val standing = when {
-        plan == null -> null
-        month == YearMonth.from(today) -> plan.standing(today, today, spending, weekStart)
-        plan.budget.kind != BudgetKind.Month -> null
-        month < YearMonth.from(Instant.ofEpochMilli(plan.budget.createdAt).atZone(zone)) -> null
-        else -> plan.standing(month.atDay(1), today, spending, weekStart)
-    }
+    val standing = plan?.standingFor(month, today, weekStart, spending, zone)
     return MonthSummary(spending.over(month.days(), emptySet()), standing)
 }

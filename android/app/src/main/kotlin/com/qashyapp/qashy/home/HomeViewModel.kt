@@ -8,14 +8,17 @@ import androidx.lifecycle.viewModelScope
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.budget.Spending
+import com.qashyapp.qashy.budget.Standing
 import com.qashyapp.qashy.budget.chosen
 import com.qashyapp.qashy.budget.days
+import com.qashyapp.qashy.budget.isOver
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.expense.ExpenseDraft
 import com.qashyapp.qashy.logo.PickedImage
+import com.qashyapp.qashy.money.addCapped
 import com.qashyapp.qashy.ui.write
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.rates.Rates
@@ -45,7 +48,24 @@ class MonthState(
     /** This month's expenses by day, the newest first. */
     val days: List<Pair<LocalDate, List<Expense>>>,
     val categories: List<Category>,
+    /** Where the month went: the categories it spent the most in. */
+    val spending: List<Pair<Category, Long>>,
+    /** How the budgets stand for this month: those still running now, the monthly ones once it is over. */
+    val budgets: List<Pair<Plan, Standing>>,
 )
+
+/** How many categories "By category" shows. */
+private const val TOP_CATEGORIES = 4
+
+/** The categories that took the most of [expenses], the largest first. */
+internal fun topCategories(expenses: List<Expense>, categories: List<Category>): List<Pair<Category, Long>> {
+    val byId = categories.associateBy { it.id }
+    return expenses.groupBy { it.categoryId }
+        .mapNotNull { (id, of) -> byId[id]?.let { it to of.fold(0L) { sum, expense -> addCapped(sum, expense.amountMinor) } } }
+        .filter { it.second > 0 }
+        .sortedWith(compareByDescending<Pair<Category, Long>> { it.second }.thenBy { it.first.position })
+        .take(TOP_CATEGORIES)
+}
 
 class HomeViewModel(
     private val ledger: Ledger,
@@ -65,6 +85,9 @@ class HomeViewModel(
 
     val notices = Notices(viewModelScope) { ledger.clean() }
 
+    /** Whether Home's blocks are being moved about. */
+    var arranging by mutableStateOf(false)
+
     /** The month Home should move to, after something was saved there. */
     var shown by mutableStateOf<YearMonth?>(null)
 
@@ -83,6 +106,7 @@ class HomeViewModel(
         viewModelScope.launch {
             opened.drop(1).filter { !it }.collect {
                 draft = null
+                arranging = false
                 notices.clear()
             }
         }
@@ -107,11 +131,18 @@ class HomeViewModel(
             settings.settings.map { it.homeBudget }.distinctUntilChanged(),
         ) { expenses, categories, budgets, totals, default ->
             val plan = budgets.chosen(default, today)
+            val spending = Spending(totals)
+            // A budget that has ended says nothing about now, and still says how an earlier month went.
+            val spoken = budgets.filterNot { month == YearMonth.from(today) && it.budget.isOver(today) }
             MonthState(
-                summary = summarize(month, today, weekStart, plan, Spending(totals)),
+                summary = summarize(month, today, weekStart, plan, spending),
                 plan = plan,
                 days = expenses.groupBy { LocalDate.ofEpochDay(it.day) }.toList(),
                 categories = categories,
+                spending = topCategories(expenses, categories),
+                budgets = spoken.mapNotNull { budget ->
+                    budget.standingFor(month, today, weekStart, spending)?.let { budget to it }
+                },
             )
         }
     }

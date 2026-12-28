@@ -5,6 +5,8 @@ import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.BarStyle
 import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.Corners
+import com.qashyapp.qashy.data.HomeBlock
+import com.qashyapp.qashy.data.HomeLayout
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.data.Spacing
@@ -30,6 +32,8 @@ data class BackupLook(
     val budgetRight: Swipe? = null,
     val subLeft: Swipe? = null,
     val subRight: Swipe? = null,
+    val homeOrder: List<HomeBlock>? = null,
+    val homeHidden: Set<HomeBlock>? = null,
 ) {
     fun over(look: Look) = Look(
         corners ?: look.corners,
@@ -44,6 +48,7 @@ data class BackupLook(
         ),
         Swipes(budgetLeft ?: look.budgets.left, budgetRight ?: look.budgets.right),
         Swipes(subLeft ?: look.subs.left, subRight ?: look.subs.right),
+        HomeLayout.read(homeOrder, homeHidden, look.home),
     )
 }
 
