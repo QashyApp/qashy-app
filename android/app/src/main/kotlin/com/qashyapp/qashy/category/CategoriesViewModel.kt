@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.map
 class CategoriesViewModel(private val ledger: Ledger) : ViewModel() {
     val categories = ledger.categories
     val counts = ledger.categoryCounts
+    val budgets = ledger.budgets
 
     /** How many subscriptions each category has, which move with its expenses. */
     val subscriptionCounts = ledger.subscriptions.map { subs -> subs.groupingBy { it.categoryId }.eachCount() }

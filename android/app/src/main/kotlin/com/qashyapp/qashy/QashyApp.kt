@@ -7,6 +7,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.qashyapp.qashy.data.paints
 import com.qashyapp.qashy.backup.BackupFile
 import com.qashyapp.qashy.backup.Backups
 import com.qashyapp.qashy.backup.Documents
@@ -32,6 +33,7 @@ import com.qashyapp.qashy.sync.SyncHub
 import com.qashyapp.qashy.sync.SyncJob
 import com.qashyapp.qashy.sync.SyncService
 import com.qashyapp.qashy.sync.SyncStore
+import com.qashyapp.qashy.ui.noticeMillis
 import com.qashyapp.qashy.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +47,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.view.accessibility.AccessibilityManager
 
 /** Every shared part of the app is created here and handed to whoever needs it. */
 class AppContainer(context: Context) {
@@ -89,7 +92,7 @@ class AppContainer(context: Context) {
                 locker.passwordOn,
                 settings.settings.map {
                     listOf(
-                        it.setupDone, it.currency, it.theme, it.accent, it.homeBudget, it.budgetLook, it.lockedWidgets,
+                        it.setupDone, it.currency, it.theme, it.paints, it.homeBudget, it.budgetLook, it.lockedWidgets,
                         it.widgetLooks, it.look.style, it.look.clarity,
                     )
                 }.distinctUntilChanged(),
@@ -214,9 +217,14 @@ class QashyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         phone = phoneLook(resources.configuration)
+        val accessibility = getSystemService(AccessibilityManager::class.java)
+        noticeMillis = { plain, tappable ->
+            val holds = AccessibilityManager.FLAG_CONTENT_TEXT or if (tappable) AccessibilityManager.FLAG_CONTENT_CONTROLS else 0
+            accessibility.getRecommendedTimeoutMillis(plain.toInt(), holds).toLong()
+        }
     }
 
-    /** Widgets that follow the phone's dark theme or wallpaper are redrawn when those change. */
+    /** Widgets follow the phone's dark theme, wallpaper, text size and language, and are redrawn when those change. */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         val now = phoneLook(newConfig)
@@ -227,6 +235,9 @@ class QashyApp : Application() {
 
     private fun phoneLook(configuration: Configuration): List<Any> = listOf(
         configuration.isNightModeActive,
+        configuration.fontScale,
+        configuration.densityDpi,
+        configuration.locales,
         getColor(android.R.color.system_accent1_500),
         getColor(android.R.color.system_neutral1_500),
     )

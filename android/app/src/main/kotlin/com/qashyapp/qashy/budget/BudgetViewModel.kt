@@ -44,6 +44,9 @@ class BudgetViewModel(
 
     val notices = Notices(viewModelScope) { ledger.clean() }
 
+    /** Whether any budget is still running, so that a new one would have another to take Home from. */
+    val anyRunning: Flow<Boolean> = ledger.budgets.map { plans -> plans.any { !it.budget.isOver(LocalDate.now()) } }
+
     /** Whether any budget still remembers an amount it no longer has. */
     val hasHistory: Flow<Boolean> = ledger.budgets.map { plans -> plans.any { it.limits.isNotEmpty() } }
 
@@ -102,8 +105,13 @@ class BudgetViewModel(
                 throw error
             } catch (_: Exception) {
                 // The sheet comes back with everything in it. A lock that closed the records clears it.
-                if (ledger.isOpen && this@BudgetViewModel.draft == null) {
-                    this@BudgetViewModel.draft = draft.apply { failures++ }
+                if (ledger.isOpen) {
+                    if (this@BudgetViewModel.draft == null) {
+                        this@BudgetViewModel.draft = draft.apply { failures++ }
+                    } else {
+                        // Another is being typed by now, and stays.
+                        notices.show(Notice(R.string.failed))
+                    }
                 }
             }
         }

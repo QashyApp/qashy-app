@@ -6,24 +6,37 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import com.qashyapp.qashy.MainActivity
+import android.os.Bundle
+import android.util.Log
+import com.qashyapp.qashy.AppRequest
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.db.Subscription
 import com.qashyapp.qashy.money.formatMoney
+import com.qashyapp.qashy.opening
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** When in the day reminders go out. Android may run a little late to save battery. */
 private val AT = LocalTime.of(9, 0)
 private const val CHANNEL = "reminders"
+
+/** Kept with a reminder that is showing: the due day it is about. */
+private const val DUE = "due"
 const val ACTION_REMIND = "com.qashyapp.qashy.REMIND"
+
+/** Whether a reminder would show: notifications can be off for all of Qashy, or for reminders alone. */
+fun remindersAllowed(context: Context): Boolean = context.getSystemService(NotificationManager::class.java).run {
+    areNotificationsEnabled() && getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+}
 
 /**
  * Subscription reminders. One alarm is booked at a time, for the next day that has something to
@@ -47,16 +60,33 @@ class Reminders(
     private val turn = Mutex()
 
     /** Books the next reminder, or takes the alarm down when there is none to come. */
-    suspend fun schedule() = turn.withLock { book(reminding()) }
+    suspend fun schedule() = inTurn {
+        val subscriptions = reminding()
+        takeDownSettled(subscriptions)
+        book(subscriptions.upcoming())
+    }
 
     /** Shows what is to be said today and hasn't been, then books the next. */
-    suspend fun fire() = turn.withLock {
-        val subscriptions = reminding()
+    suspend fun fire() = inTurn {
+        val subscriptions = reminding().upcoming()
         val day = today()
         val said = said(subscriptions, day)
         val shown = subscriptions.filter { day in it.reminderDays() && key(it, day) !in said && show(it, day) }
         if (shown.isNotEmpty()) settings.setReminded(said + shown.map { key(it, day) })
         book(subscriptions)
+    }
+
+    /** Off the main thread, and never taking the app down. Nothing of the user's is logged. */
+    private suspend fun inTurn(work: suspend () -> Unit) = turn.withLock {
+        withContext(Dispatchers.IO) {
+            try {
+                work()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w("Qashy", "Reminders were not updated: ${error.javaClass.name}")
+            }
+        }
     }
 
     /**
@@ -75,6 +105,24 @@ class Reminders(
             subscriptions.filter { day in it.reminderDays() }.forEach { said += key(it, day) }
         }
         return said
+    }
+
+    /**
+     * Each at its next charge: one before it that is still unpaid has had its reminders. The copy
+     * keeps the unpaid one, as days go by without the database.
+     */
+    private fun List<Subscription>.upcoming(): List<Subscription> = today().let { day -> map { it.from(day) } }
+
+    /** One paid, moved or switched off elsewhere, as on another phone, has nothing left to say. */
+    private fun takeDownSettled(subscriptions: List<Subscription>) {
+        val byId = subscriptions.associateBy { it.id }
+        notifications.activeNotifications
+            .filter { it.notification.extras.containsKey(DUE) }
+            .forEach { shown ->
+                // Kept only while it is about a charge that is still to be settled.
+                val day = LocalDate.ofEpochDay(shown.notification.extras.getLong(DUE))
+                if (byId[shown.tag]?.from(day)?.due != day) dismiss(shown.tag)
+            }
     }
 
     /**
@@ -134,8 +182,7 @@ class Reminders(
     }
 
     /** False while notifications are off, for Qashy or for reminders. */
-    private fun canShow() = allowed() && notifications.areNotificationsEnabled() &&
-        notifications.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+    private fun canShow() = allowed() && remindersAllowed(context)
 
     /** False when it could not be shown, so that it is not counted as said. */
     private fun show(subscription: Subscription, day: LocalDate): Boolean {
@@ -150,12 +197,6 @@ class Reminders(
             1 -> context.getString(R.string.due_tomorrow_notice, amount)
             else -> context.getString(R.string.due_in_notice, amount, left)
         }
-        val open = PendingIntent.getActivity(
-            context,
-            0,
-            Intent(context, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
         notifications.notify(
             subscription.id,
             0,
@@ -163,8 +204,9 @@ class Reminders(
                 .setSmallIcon(R.drawable.ic_reminder)
                 .setContentTitle(subscription.name)
                 .setContentText(text)
-                .setContentIntent(open)
+                .setContentIntent(context.opening(AppRequest.Subs))
                 .setAutoCancel(true)
+                .addExtras(Bundle().apply { putLong(DUE, subscription.due.toEpochDay()) })
                 .setVisibility(android.app.Notification.VISIBILITY_PRIVATE)
                 .build(),
         )

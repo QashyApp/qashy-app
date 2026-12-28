@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.qashyapp.qashy.ui.BottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -43,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.Aside
+import com.qashyapp.qashy.ui.Problem
 import com.qashyapp.qashy.ui.Segmented
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetField
@@ -130,7 +133,7 @@ fun LogoPicker(
                 ) {
                     items(CategoryIcons.paths.keys.toList()) { name ->
                         val id = "icon:$name"
-                        Choice(id, name.replace('_', ' '), showName = false) { close { onPick(id) } }
+                        Choice(id, CategoryIcons.spoken(name), showName = false) { close { onPick(id) } }
                     }
                 }
             } else {
@@ -159,7 +162,7 @@ fun LogoPicker(
                 }
             }
             if (unreadable) {
-                Text(stringResource(R.string.picture_failed), color = Qashy.colors.over)
+                Problem(stringResource(R.string.picture_failed))
             }
             Aside(!typing) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -183,7 +186,9 @@ fun LogoPicker(
 @Composable
 private fun Choice(id: String, name: String, showName: Boolean, onClick: () -> Unit) {
     Column(
-        Modifier.clickable(role = Role.Button, onClickLabel = name, onClick = onClick),
+        Modifier
+            .clickable(role = Role.Button, onClick = onClick)
+            .then(if (showName) Modifier else Modifier.semantics { contentDescription = name }),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

@@ -37,8 +37,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -105,6 +107,7 @@ internal fun WelcomeStep(problem: Int?, onStart: () -> Unit, onRestore: () -> Un
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .semantics { liveRegion = LiveRegionMode.Polite }
                         .background(Qashy.colors.ink, rounded(18.dp))
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                 )

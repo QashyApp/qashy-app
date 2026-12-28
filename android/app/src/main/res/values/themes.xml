@@ -25,4 +25,10 @@
     </style>
 
     <style name="Theme.Qashy.Wallpaper.System" parent="Theme.Qashy.Wallpaper.Light" />
+
+    <!-- Dressing a widget: the phone's wallpaper shows where the page leaves it, under the preview. -->
+    <style name="Theme.Qashy.Widget" parent="Theme.Qashy.Light">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowShowWallpaper">true</item>
+    </style>
 </resources>

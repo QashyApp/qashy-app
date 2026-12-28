@@ -31,7 +31,24 @@ data class Conversion(val amount: Long, val rate: String?, val pending: Boolean,
  * one too small for the currency, and null where it is no amount at all.
  */
 fun typedMinor(text: String, home: String): Long? =
-    text.trim().replace(',', '.').toBigDecimalOrNull()?.takeIf { it.signum() > 0 }?.let { toMinor(it, home) }
+    pointed(text.trim(), fractionDigits(home)).toBigDecimalOrNull()?.takeIf { it.signum() > 0 }?.let { toMinor(it, home) }
+
+/** Thousands marked the same way throughout, as in 1,250 or 1.250.000. */
+private val THOUSANDS = Regex("[1-9]\\d{0,2}([.,])\\d{3}(\\1\\d{3})*")
+
+/** [typed] with a point before its decimals and nothing between its thousands, whichever way it writes them. */
+private fun pointed(typed: String, decimals: Int): String {
+    val last = typed.lastIndexOfAny(charArrayOf('.', ','))
+    val whole = typed.take(maxOf(last, 0))
+    return when {
+        // 1,250.50 or 1.250,50: the mark that comes last is the decimal one.
+        THOUSANDS.matches(whole) && typed[last] !in whole -> whole.filter(Char::isDigit) + "." + typed.drop(last + 1)
+        // 1,250 alone is thousands, as Qashy writes them. A point alone never is, nor is a comma
+        // where a currency has three decimals.
+        '.' !in typed && THOUSANDS.matches(typed) && (decimals < 3 || typed.count { it == ',' } > 1) -> typed.replace(",", "")
+        else -> typed.replace(',', '.')
+    }
+}
 
 /** The add sheet's answers so far. A new one, or [editing] one that is there. */
 class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
@@ -46,6 +63,9 @@ class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
 
     /** The home figure as typed over the rate's, to match what the bank took. */
     var corrected by mutableStateOf<BigDecimal?>(null)
+
+    /** The saved figure was typed, and the rate's is wanted instead. */
+    private var byRate by mutableStateOf(false)
 
     /** The rate for [currency] on [day], once looked up. */
     var found by mutableStateOf<Found?>(null)
@@ -73,15 +93,15 @@ class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
     fun chooseCurrency(code: String) {
         if (code == currency) return
         currency = code
-        // Yen has no cents to keep.
-        if (fractionDigits(code) == 0 && '.' in expression) expression = total.plain()
+        expression = Calculator.fit(expression, fractionDigits(code))
         forgetRate()
     }
 
     fun chooseDay(value: LocalDate) {
         if (value == day) return
         day = value
-        forgetRate()
+        // The rate is the day's own. What the bank took, typed in by hand, stays as typed.
+        found = null
     }
 
     /** Starts this new one as [expense] over again: all of it but the date, which stays today. */
@@ -93,29 +113,37 @@ class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
         category = expense.categoryId
     }
 
+    /** Lets go of a figure that was typed, now or before it was saved. */
+    fun useRate() {
+        corrected = null
+        byRate = true
+    }
+
     private fun forgetRate() {
         found = null
         corrected = null
     }
 
-    /** Nothing that decides the home figure has been touched since it was saved. */
+    /** Nothing that decides the home figure has been touched since it was saved. One typed by hand has no day. */
     private val untouched: Expense?
         get() = editing?.takeIf {
-            it.currency == currency && it.day == day.toEpochDay() && it.originalMinor == originalMinor
+            val typed = it.rate == null && !it.ratePending
+            it.currency == currency && it.originalMinor == originalMinor && (typed || it.day == day.toEpochDay())
         }
 
     fun conversion(rate: Found? = found): Conversion {
         val typed = corrected
         val kept = untouched
+        val keptTyped = kept != null && kept.rate == null && !kept.ratePending
         return when {
             currency == home -> Conversion(originalMinor, null, pending = false, Source.Home)
             typed != null -> Conversion(toMinor(typed, home), null, pending = false, Source.Typed)
             // A saved figure stays, unless it was waiting and the day's own rate has turned up.
-            kept != null && !(kept.ratePending && rate?.settled == true) -> Conversion(
+            kept != null && !(keptTyped && byRate) && !(kept.ratePending && rate?.settled == true) -> Conversion(
                 kept.amountMinor,
                 kept.rate,
                 kept.ratePending,
-                if (kept.rate == null && !kept.ratePending) Source.Typed else Source.Kept,
+                if (keptTyped) Source.Typed else Source.Kept,
             )
             rate != null -> Conversion(
                 convert(originalMinor, currency, home, rate.rate),

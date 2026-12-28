@@ -5,6 +5,7 @@ import com.qashyapp.qashy.budget.Spending
 import com.qashyapp.qashy.db.Budget
 import com.qashyapp.qashy.db.BudgetLimit
 import com.qashyapp.qashy.db.DayTotal
+import com.qashyapp.qashy.db.Expense
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -98,6 +99,26 @@ class SummaryTest {
         assertNull(summarize(YearMonth.of(2026, 11), plan(600_000, "month", since = today), spent).standing)
         assertNull(summarize(YearMonth.of(2026, 11), null, spent).standing)
         assertEquals(100, summarize(YearMonth.of(2026, 11), null, spent).spent)
+    }
+
+    @Test
+    fun expensesWithoutAnyRateAreSaidToBeLeftOut() {
+        fun spent(day: LocalDate, category: String = "c", rate: String? = null, pending: Boolean = true) =
+            Expense("e", category, "", null, 0, "USD", 1_000, rate, pending, day.toEpochDay(), 0, 0)
+        val early = LocalDate.of(2026, 12, 2)
+        val expenses = listOf(
+            spent(today),
+            spent(today, category = "fun"),
+            spent(early),
+            // An estimate is counted, and so is a figure typed in.
+            spent(today, rate = "3.2"),
+            spent(today, pending = false),
+        )
+        assertEquals(3, unpriced(expenses, left = null, only = setOf("c")))
+        // What is left of a budget speaks for what the budget counts.
+        val week = summarize(december, plan(1_000, "week")).standing
+        assertEquals(2, unpriced(expenses, week, emptySet()))
+        assertEquals(1, unpriced(expenses, week, setOf("c")))
     }
 
     @Test

@@ -98,7 +98,7 @@ fun BudgetScreen(model: BudgetViewModel, categories: CategoriesViewModel, look: 
             LazyColumn(
                 Modifier.fillMaxSize().statusBarsPadding().fadedTop(list),
                 list,
-                contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = Qashy.room.top, bottom = 96.dp + LocalFloating.current.bar),
+                contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = Qashy.room.top, bottom = 32.dp + LocalFloating.current.bar),
                 verticalArrangement = Arrangement.spacedBy(Qashy.room.gap),
             ) {
                 item(key = "header") {
@@ -131,8 +131,10 @@ fun BudgetScreen(model: BudgetViewModel, categories: CategoriesViewModel, look: 
 /** The budget sheet, while there is a budget being added or changed. */
 @Composable
 fun BudgetEditor(model: BudgetViewModel, categories: CategoriesViewModel) {
-    val draft = model.draft ?: return
+    // Read ahead of any sheet: it opens scrolled to the chosen category.
     val all by categories.categories.collectAsStateWithLifecycle(emptyList())
+    val running by model.anyRunning.collectAsStateWithLifecycle(false)
+    val draft = model.draft ?: return
     var making by rememberSaveable { mutableStateOf(false) }
     // What a delete will say was deleted: the name it had, whatever has been typed over it.
     val named = draft.editing?.let { budgetTitle(it, all) }.orEmpty()
@@ -142,6 +144,8 @@ fun BudgetEditor(model: BudgetViewModel, categories: CategoriesViewModel) {
             draft,
             all,
             model.today,
+            // A first budget is on Home whatever is chosen here.
+            offerHome = draft.editing != null || running,
             onNewCategory = { making = true },
             onSave = { model.save(draft) },
             onDelete = {
@@ -271,7 +275,7 @@ private fun BudgetItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            val fill = if (standing.left < 0) Qashy.colors.over else Qashy.colors.accent
+            val fill = if (standing.left < 0) Qashy.colors.over else Qashy.colors.mark
             if (look == BudgetLook.Ring) SmallRing(standing.share, fill, room.logo + 10.dp)
             Column(Modifier.weight(1f)) {
                 // Where the name won't fit beside the amount, the amount goes under it.
@@ -300,7 +304,7 @@ private fun BudgetItem(
                         Modifier.alignByBaseline(),
                         style = QashyText.number,
                         fontSize = 17.sp,
-                        color = if (standing.left < 0) Qashy.colors.over else Qashy.colors.ink,
+                        color = if (left < 0) Qashy.colors.over else Qashy.colors.ink,
                         maxLines = 1,
                     )
                 }
@@ -313,7 +317,7 @@ private fun BudgetItem(
 
 @Composable
 private fun SmallRing(share: Float, fill: Color, size: Dp) {
-    val track = Qashy.colors.line
+    val track = Qashy.colors.track
     Canvas(Modifier.size(size)) {
         // Drawn on a grid of 44.
         val unit = this.size.width / 44f
@@ -343,7 +347,8 @@ private fun Bar(standing: Standing, fill: Color, striped: Boolean) {
 }
 
 private fun DrawScope.pill(width: Float, color: Color) {
-    drawRoundRect(color, size = Size(width, size.height), cornerRadius = CornerRadius(size.height / 2))
+    // Never narrower than its round ends.
+    drawRoundRect(color, size = Size(maxOf(width, size.height), size.height), cornerRadius = CornerRadius(size.height / 2))
 }
 
 /** Blocks of 7 with gaps of 3, cut off at [width]. */

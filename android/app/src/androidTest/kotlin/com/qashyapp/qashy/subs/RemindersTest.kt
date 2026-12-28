@@ -93,6 +93,25 @@ class RemindersTest {
     }
 
     @Test
+    fun anUnpaidChargeDoesNotSilenceTheNext() = runBlocking {
+        settings.finishSetup("ILS", biometricLock = false, lockedReminders = true, lockedWidgets = false)
+        ledger.open(listOf("Food" to "icon:restaurant"))
+        val food = ledger.categories.first().single().id
+        val lastWeek = LocalDate.now().toEpochDay() - 7
+        ledger.saveSubscription(Subscription("s", food, "Gym", null, "ILS", 5_000, "week", 1, lastWeek, 0, false, 3, null, 1, 1))
+        locker.setPassword("correct horse")
+        reminders.schedule()
+        locker.lock()
+
+        // Last week's was never paid, and this week's is due today.
+        reminders.fire()
+
+        assertEquals(listOf("Gym"), shown())
+        // What is kept for later is still the unpaid one.
+        assertEquals(lastWeek, ReminderCopy(context, "test-reminders").read().single().due.toEpochDay())
+    }
+
+    @Test
     fun aReminderAlreadyOutDoesNotHoldBackAnother() = runBlocking {
         settings.finishSetup("ILS", biometricLock = false, lockedReminders = true, lockedWidgets = false)
         ledger.open(listOf("Food" to "icon:restaurant"))
@@ -132,6 +151,28 @@ class RemindersTest {
         allowed = true
         reminders.fire()
         assertEquals(listOf("Rent"), shown())
+    }
+
+    @Test
+    fun aReminderGoesOnceItsChargeIsSettledElsewhere() = runBlocking {
+        settings.finishSetup("ILS", biometricLock = false, lockedReminders = true, lockedWidgets = false)
+        ledger.open(listOf("Food" to "icon:restaurant"))
+        val food = ledger.categories.first().single().id
+        val today = LocalDate.now().toEpochDay()
+        val sub = Subscription("s", food, "Rent", null, "ILS", 5_000, "month", 1, today, 0, false, 3, null, 1, 1)
+        ledger.saveSubscription(sub)
+        reminders.fire()
+        assertEquals(listOf("Rent"), shown())
+
+        // Another price is still the same charge.
+        ledger.saveSubscription(sub.copy(priceMinor = 6_000))
+        reminders.schedule()
+        assertEquals(listOf("Rent"), shown(wait = false))
+
+        // As when another phone's payment arrives.
+        ledger.saveSubscription(sub.copy(settled = 1))
+        reminders.schedule()
+        assertEquals(emptyList<String>(), shown(wait = false))
     }
 
     private suspend fun clear() {

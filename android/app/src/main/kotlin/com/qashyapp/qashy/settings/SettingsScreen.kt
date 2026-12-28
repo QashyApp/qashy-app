@@ -1,10 +1,6 @@
 package com.qashyapp.qashy.settings
 
-import com.qashyapp.qashy.theme.held
-import androidx.compose.ui.unit.Dp
-import com.qashyapp.qashy.theme.pane
-import com.qashyapp.qashy.theme.rounded
-import com.qashyapp.qashy.ui.DialogButton
+import android.content.pm.PackageManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -18,14 +14,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.backup.BackupViewModel
@@ -37,6 +38,10 @@ import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.sync.SyncSection
 import com.qashyapp.qashy.sync.SyncViewModel
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.held
+import com.qashyapp.qashy.theme.pane
+import com.qashyapp.qashy.theme.rounded
+import com.qashyapp.qashy.ui.DialogButton
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.SwitchRow
 import com.qashyapp.qashy.ui.TabScreen
@@ -65,8 +70,25 @@ fun SettingsScreen(
         SyncSection(sync, backup, settings.backgroundSync, settings.instantSync, passwordOn, settings.pairAgain)
         DataSection(backup)
         LinkRow(stringResource(R.string.credits), "", { credits = true })
+        AppVersion()
     }
     if (credits) CreditsSheet(onDismiss = { credits = false })
+}
+
+/** Which Qashy this is, for telling one build from another. */
+@Composable
+private fun AppVersion() {
+    val context = LocalContext.current
+    val version = remember {
+        context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0)).versionName.orEmpty()
+    }
+    Text(
+        stringResource(R.string.app_version, version),
+        Modifier.fillMaxWidth().padding(top = Qashy.room.between),
+        color = Qashy.colors.muted,
+        fontSize = 13.sp,
+        textAlign = TextAlign.Center,
+    )
 }
 
 /** Whether finished periods keep their amounts. Switching it off asks first, if it would lose any. */

@@ -1,11 +1,13 @@
 package com.qashyapp.qashy.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.qashyapp.qashy.theme.pane
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -32,9 +34,10 @@ import com.qashyapp.qashy.theme.rounded
 @Composable
 fun CurrencyPills(home: String, selected: String, onSelect: (String) -> Unit, onMore: () -> Unit) {
     val codes = remember(home, selected) { listOf(home, "USD", "EUR", selected).distinct() }
-    Row(
+    FlowRow(
         Modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         codes.forEach { code ->
             val on = code == selected
@@ -43,7 +46,7 @@ fun CurrencyPills(home: String, selected: String, onSelect: (String) -> Unit, on
                 currencySymbol(code),
                 fill,
                 if (on) Qashy.colors.onAccent else Qashy.colors.ink,
-                Modifier.selectable(on, role = Role.RadioButton) { onSelect(code) },
+                Modifier.selectable(on, role = Role.RadioButton) { onSelect(code) }.semantics { contentDescription = currencyName(code) },
                 filled = on,
             )
         }

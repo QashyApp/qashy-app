@@ -8,6 +8,7 @@ import android.hardware.biometrics.BiometricPrompt
 import android.os.CancellationSignal
 import javax.crypto.Cipher
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** The phone's own fingerprint, face and screen-lock prompt. */
@@ -31,12 +32,13 @@ class Biometrics(private val activity: Activity, private val gate: Gate) {
     suspend fun unlock(title: String, dismiss: String, cipher: Cipher): Cipher? =
         ask(title, BIOMETRIC_STRONG, dismiss, BiometricPrompt.CryptoObject(cipher))?.cryptoObject?.cipher
 
+    /** One prompt at a time: null while another is up. */
     private suspend fun ask(
         title: String,
         allowed: Int,
         dismiss: String? = null,
         crypto: BiometricPrompt.CryptoObject? = null,
-    ): BiometricPrompt.AuthenticationResult? = suspendCancellableCoroutine { waiting ->
+    ): BiometricPrompt.AuthenticationResult? = if (gate.prompting) null else suspendCancellableCoroutine { waiting ->
         val cancel = CancellationSignal()
         waiting.invokeOnCancellation {
             cancel.cancel()
@@ -61,11 +63,17 @@ class Biometrics(private val activity: Activity, private val gate: Gate) {
         if (dismiss != null) builder.setNegativeButton(dismiss, activity.mainExecutor) { _, _ -> done(null) }
 
         gate.promptOpened()
-        val prompt = builder.build()
-        if (crypto == null) {
-            prompt.authenticate(cancel, activity.mainExecutor, callback)
-        } else {
-            prompt.authenticate(crypto, cancel, activity.mainExecutor, callback)
+        try {
+            val prompt = builder.build()
+            if (crypto == null) {
+                prompt.authenticate(cancel, activity.mainExecutor, callback)
+            } else {
+                prompt.authenticate(crypto, cancel, activity.mainExecutor, callback)
+            }
+        } catch (error: Exception) {
+            // A prompt that never came up must not hold off the lock.
+            gate.promptClosed(passed = false)
+            waiting.resumeWithException(error)
         }
     }
 }

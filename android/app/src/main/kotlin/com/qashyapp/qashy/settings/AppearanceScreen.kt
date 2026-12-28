@@ -1,6 +1,5 @@
 package com.qashyapp.qashy.settings
 
-import com.qashyapp.qashy.theme.held
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -10,9 +9,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -39,6 +40,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -50,8 +53,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.Accent
@@ -60,7 +65,9 @@ import com.qashyapp.qashy.data.Bend
 import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.Clarity
 import com.qashyapp.qashy.data.Corners
+import com.qashyapp.qashy.data.Ground
 import com.qashyapp.qashy.data.Look
+import com.qashyapp.qashy.data.Paints
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.Spacing
@@ -68,16 +75,25 @@ import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.Swipe
 import com.qashyapp.qashy.data.Swipes
 import com.qashyapp.qashy.data.ThemeMode
+import com.qashyapp.qashy.data.paints
 import com.qashyapp.qashy.home.ExpenseCard
 import com.qashyapp.qashy.money.formatMoney
-import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.QashyColors
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.SEEN
 import com.qashyapp.qashy.theme.color
 import com.qashyapp.qashy.theme.colorsFor
+import com.qashyapp.qashy.theme.contrast
+import com.qashyapp.qashy.theme.held
+import com.qashyapp.qashy.theme.inkOn
+import com.qashyapp.qashy.theme.pane
+import com.qashyapp.qashy.theme.rgbColor
 import com.qashyapp.qashy.theme.rounded
+import com.qashyapp.qashy.ui.ColorPickerSheet
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.LocalFloating
+import com.qashyapp.qashy.ui.Ready
 import com.qashyapp.qashy.ui.Segmented
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SwitchRow
@@ -89,7 +105,8 @@ fun AppearanceScreen(
     settings: Settings,
     looks: LooksViewModel,
     onTheme: (ThemeMode) -> Unit,
-    onAccent: (Accent) -> Unit,
+    onAccent: (Accent, Int?) -> Unit,
+    onBackground: (Int?) -> Unit,
     onBudgetLook: (BudgetLook) -> Unit,
     onLook: ((Look) -> Look) -> Unit,
     onArrange: () -> Unit,
@@ -112,7 +129,7 @@ fun AppearanceScreen(
         }
         Sample(settings.currency)
         LookChoices(settings, looks, onLook)
-        ColorChoices(settings, onTheme, onAccent, onLook)
+        ColorChoices(settings, onTheme, onAccent, onBackground, onLook)
         BarChoices(settings.look, onLook)
         ShapeChoices(settings, onBudgetLook, onLook)
         SwipeChoices(settings.look, onLook)
@@ -120,14 +137,19 @@ fun AppearanceScreen(
     }
 }
 
-/** Style, theme and accent. */
+/** Which color the picker is up for. */
+private enum class Picking { Accent, Background }
+
+/** Style, theme and colors. */
 @Composable
 internal fun ColorChoices(
     settings: Settings,
     onTheme: (ThemeMode) -> Unit,
-    onAccent: (Accent) -> Unit,
+    onAccent: (Accent, Int?) -> Unit,
+    onBackground: (Int?) -> Unit,
     onLook: ((Look) -> Look) -> Unit,
 ) {
+    var picking by rememberSaveable { mutableStateOf<Picking?>(null) }
     Choices {
         Choice(stringResource(R.string.style)) {
             Segmented(
@@ -179,6 +201,27 @@ internal fun ColorChoices(
                 )
             }
         }
+        AnimatedVisibility(settings.look.style == Style.Glass) {
+            Choice(stringResource(R.string.glass_background)) {
+                Segmented(
+                    options = Ground.entries,
+                    selected = settings.look.ground,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                Ground.Water -> R.string.ground_water
+                                Ground.Night -> R.string.ground_night
+                                Ground.OneLight -> R.string.ground_one_light
+                            },
+                        )
+                    },
+                    onSelect = { ground -> onLook { it.copy(ground = ground) } },
+                )
+                if (!Qashy.colors.isDark) {
+                    Text(stringResource(R.string.ground_note), color = Qashy.colors.muted, fontSize = 13.sp)
+                }
+            }
+        }
         Choice(stringResource(R.string.theme)) {
             Segmented(
                 options = ThemeMode.entries,
@@ -198,11 +241,42 @@ internal fun ColorChoices(
             )
         }
         Choice(stringResource(R.string.accent)) {
-            AccentPicker(settings.accent, onAccent)
-            if (settings.accent == Accent.Wallpaper) {
+            AccentPicker(settings.accent, settings.customAccent, { onAccent(it, null) }) { picking = Picking.Accent }
+            if (settings.accent == Accent.Wallpaper && settings.customAccent == null) {
                 Text(stringResource(R.string.wallpaper_note), color = Qashy.colors.muted, fontSize = 13.sp)
             }
         }
+        Choice(stringResource(R.string.background)) {
+            BackgroundPicker(settings, onBackground) { picking = Picking.Background }
+        }
+    }
+    // Solid, as the theme judges an accent against it: glass's card lets what is behind it through.
+    val card = if (picking == Picking.Accent) solidColors(settings.paints).card else Color.Unspecified
+    when (picking) {
+        Picking.Accent -> ColorPickerSheet(
+            title = stringResource(R.string.accent),
+            color = settings.customAccent?.let(::rgbColor) ?: Qashy.colors.accent,
+            ready = remember { Accent.entries.filter { it != Accent.Wallpaper }.map { Ready(it.color, it.label) } },
+            onPick = { onAccent(settings.accent, it) },
+            onDismiss = { picking = null },
+            note = {
+                // The theme shifts a color that would be lost on a card until it shows.
+                if (contrast(it, card) < SEEN) stringResource(R.string.color_adjusted) else null
+            },
+        )
+        Picking.Background -> {
+            val (plain, plainName) = untinted(settings)
+            ColorPickerSheet(
+                title = stringResource(R.string.background),
+                color = settings.customBackground?.let(::rgbColor) ?: plain,
+                // The first is no tint at all, as it is among the swatches.
+                ready = listOf(Ready(plain, plainName) { onBackground(null) }) +
+                    GROUNDS.drop(1).map { Ready(rgbColor(it.color), it.name) },
+                onPick = onBackground,
+                onDismiss = { picking = null },
+            )
+        }
+        null -> Unit
     }
 }
 
@@ -430,70 +504,168 @@ private fun Choice(name: String, content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-/** Two rows of swatches. The chosen one squares off and gets a ring. */
+/** The accents, the wallpaper's among them, and one of your own at the end. */
 @Composable
-private fun AccentPicker(selected: Accent, onSelect: (Accent) -> Unit) {
-    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Accent.entries.chunked(ACCENTS_A_ROW).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                row.forEach { Swatch(it, it == selected) { onSelect(it) } }
+private fun AccentPicker(selected: Accent, custom: Int?, onSelect: (Accent) -> Unit, onCustom: () -> Unit) {
+    SwatchGrid(Accent.entries.size + 1) { index, size ->
+        val accent = Accent.entries.getOrNull(index)
+        if (accent == null) {
+            OwnSwatch(custom?.let { Qashy.colors.accent }, stringResource(R.string.custom_color), size, onCustom)
+            return@SwatchGrid
+        }
+        // The wallpaper's swatch is in the phone's own colors, whatever is chosen now.
+        val phone = if (accent == Accent.Wallpaper) solidColors(Paints(accent)) else null
+        Swatch(phone?.accent ?: accent.color, stringResource(accent.label), custom == null && accent == selected, size, { onSelect(accent) }) {
+            if (phone != null) Icon(Icons.image, contentDescription = null, Modifier.size(22.dp), tint = phone.onAccent)
+        }
+    }
+}
+
+/** What the surfaces can be tinted with: Qashy's own, a few more and one of your own. */
+@Composable
+private fun BackgroundPicker(settings: Settings, onSelect: (Int?) -> Unit, onCustom: () -> Unit) {
+    val chosen = settings.customBackground
+    val (plain, plainName) = untinted(settings)
+    SwatchGrid(GROUNDS.size + 1) { index, size ->
+        val ground = GROUNDS.getOrNull(index)
+        if (ground == null) {
+            val own = chosen?.takeIf { color -> GROUNDS.none { it.color == color } }
+            OwnSwatch(own?.let(::rgbColor), stringResource(R.string.custom_color), size, onCustom)
+            return@SwatchGrid
+        }
+        val first = index == 0
+        val fill = if (first) plain else rgbColor(ground.color)
+        val name = stringResource(if (first) plainName else ground.name)
+        Swatch(fill, name, if (first) chosen == null else chosen == ground.color, size, {
+            onSelect(ground.color.takeUnless { first })
+        })
+    }
+}
+
+/** The swatch and name of no tint at all: Qashy's own, or with Material You the wallpaper's. */
+@Composable
+private fun untinted(settings: Settings): Pair<Color, Int> =
+    if (settings.accent == Accent.Wallpaper && settings.customAccent == null) {
+        solidColors(Paints(Accent.Wallpaper)).tones.clear to R.string.background_wallpaper
+    } else {
+        rgbColor(GROUNDS.first().color) to GROUNDS.first().name
+    }
+
+/** The colors [paints] gives before any glass, in the theme that is up. */
+@Composable
+private fun solidColors(paints: Paints): QashyColors {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val theme = if (Qashy.colors.isDark) ThemeMode.Dark else ThemeMode.Light
+    return remember(context, configuration, theme, paints) { colorsFor(context, theme, paints) }
+}
+
+/** Rows of swatches, six to a row where they fit. */
+@Composable
+private fun SwatchGrid(count: Int, swatch: @Composable (index: Int, size: Dp) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Six while each can still be 44dp.
+        val row = if (maxWidth >= 44.dp * 6 + 8.dp * 5) 6 else 5
+        val size = min(48.dp, (maxWidth - 8.dp * (row - 1)) / row)
+        Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            (0 until count).chunked(row).forEach { cells ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    cells.forEach { swatch(it, size) }
+                    repeat(row - cells.size) { Spacer(Modifier.size(size)) }
+                }
             }
         }
     }
 }
 
+/** A round color. The chosen one squares off and gets a ring. */
 @Composable
-private fun Swatch(accent: Accent, on: Boolean, onSelect: () -> Unit) {
-    val ink = Qashy.colors.ink
+private fun Swatch(
+    fill: Color,
+    name: String,
+    on: Boolean,
+    size: Dp,
+    onSelect: () -> Unit,
+    mark: @Composable () -> Unit = {},
+) {
+    val shape = chosenShape(on)
+    Box(
+        Modifier
+            .size(size)
+            // Ahead of what is drawn, so that a press dips the whole swatch.
+            .selectable(on, role = Role.RadioButton, onClick = onSelect)
+            .ringed(on, shape, Qashy.colors.ink)
+            .clip(shape)
+            .pane(fill, shape, filled = true)
+            .semantics { contentDescription = name },
+        contentAlignment = Alignment.Center,
+    ) { mark() }
+}
+
+/** The swatch for a color of your own: every hue around the one you have, which [color] is, if any. */
+@Composable
+private fun OwnSwatch(color: Color?, name: String, size: Dp, onClick: () -> Unit) {
+    val on = color != null
+    val shape = chosenShape(on)
+    val middle = color ?: Qashy.colors.background
+    Box(
+        Modifier
+            .size(size)
+            .selectable(on, role = Role.RadioButton, onClick = onClick)
+            .ringed(on, shape, Qashy.colors.ink)
+            .clip(shape)
+            .background(Brush.sweepGradient(RAINBOW))
+            .semantics { contentDescription = name },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.fillMaxSize(0.62f).clip(shape).background(middle), contentAlignment = Alignment.Center) {
+            Icon(Icons.plus, contentDescription = null, Modifier.size(18.dp), tint = if (on) inkOn(middle) else Qashy.colors.ink)
+        }
+    }
+}
+
+/** A swatch's shape, which squares off as it is chosen. */
+@Composable
+private fun chosenShape(on: Boolean): RoundedCornerShape {
     // Only the choosing springs, so that the corner keeps step with every other while Corners changes.
     val chosen by animateFloatAsState(
         if (on) 1f else 0f,
         spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium),
         label = "chosen",
     )
-    val corner = lerp(Qashy.corner(24.dp), Qashy.corner(16.dp), chosen).coerceAtLeast(0.dp)
-    val shape = RoundedCornerShape(corner)
-    val name = stringResource(accent.label)
-    // The wallpaper's swatch is in the phone's own colors, whatever is chosen now.
-    val phone = if (accent == Accent.Wallpaper) {
-        val context = LocalContext.current
-        val configuration = LocalConfiguration.current
-        remember(context, configuration) { colorsFor(context, ThemeMode.Dark, accent) }
-    } else {
-        null
-    }
-    Box(
-        Modifier
-            .size(48.dp)
-            // Ahead of what is drawn, so that a press dips the whole swatch.
-            .selectable(on, role = Role.RadioButton, onClick = onSelect)
-            // Outside the swatch, which keeps its full size. The corners share their centres.
-            .drawBehind {
-                if (!on) return@drawBehind
-                val out = 4.dp.toPx()
-                drawRoundRect(
-                    color = ink,
-                    topLeft = Offset(-out, -out),
-                    size = Size(size.width + 2 * out, size.height + 2 * out),
-                    cornerRadius = CornerRadius(corner.toPx() + out),
-                    style = Stroke(2.dp.toPx()),
-                )
-            }
-            .clip(shape)
-            .pane(phone?.accent ?: accent.color, shape, filled = true)
-            .semantics { contentDescription = name },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (phone != null) Icon(Icons.image, contentDescription = null, Modifier.size(22.dp), tint = phone.onAccent)
-    }
+    return RoundedCornerShape(lerp(Qashy.corner(24.dp), Qashy.corner(16.dp), chosen).coerceAtLeast(0.dp))
 }
 
-private const val ACCENTS_A_ROW = 5
+/** A ring outside what is chosen, which keeps its full size. The corners share their centres. */
+private fun Modifier.ringed(on: Boolean, shape: RoundedCornerShape, ink: Color): Modifier = drawBehind {
+    if (!on) return@drawBehind
+    val out = 4.dp.toPx()
+    drawRoundRect(
+        color = ink,
+        topLeft = Offset(-out, -out),
+        size = Size(size.width + 2 * out, size.height + 2 * out),
+        cornerRadius = CornerRadius(shape.topStart.toPx(size, this) + out),
+        style = Stroke(2.dp.toPx()),
+    )
+}
+
+/** A background to choose, by the color that tints it. */
+private class Tint(val color: Int, @StringRes val name: Int)
+
+private val GROUNDS = listOf(
+    Tint(0x2B5572, R.string.background_teal),
+    Tint(0x595E63, R.string.background_graphite),
+    Tint(0x702A7E, R.string.background_plum),
+    Tint(0x2A6F41, R.string.background_forest),
+    Tint(0x833E21, R.string.background_ember),
+)
+
+private val RAINBOW = listOf(0xFFFF6B6B, 0xFFFFD166, 0xFF7BD88F, 0xFF4FC3F7, 0xFF9B8CFF, 0xFFFF82C3, 0xFFFF6B6B).map(::Color)
 
 /** The price of the sample, in the smallest unit of the home currency. */
 private const val SAMPLE_MINOR = 1_600L
 
-private val Accent.label: Int
+internal val Accent.label: Int
     get() = when (this) {
         Accent.Blue -> R.string.accent_blue
         Accent.Marigold -> R.string.accent_marigold

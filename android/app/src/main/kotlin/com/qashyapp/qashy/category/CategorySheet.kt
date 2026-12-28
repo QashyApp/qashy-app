@@ -15,9 +15,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,6 +30,7 @@ import com.qashyapp.qashy.logo.LogoPicker
 import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.logo.PickedImage
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.held
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Sheet
 import com.qashyapp.qashy.ui.SheetButton
@@ -48,6 +52,8 @@ fun CategorySheet(
     onDelete: (moveTo: String) -> Unit,
     onDismiss: () -> Unit,
     subscriptions: Int = 0,
+    /** The budgets that would count all spending without this category. */
+    widens: List<String> = emptyList(),
 ) {
     val field = rememberTextFieldState(category?.name.orEmpty())
     val name = field.text.toString()
@@ -65,7 +71,7 @@ fun CategorySheet(
                 name,
                 96.dp,
                 Modifier
-                    .clip(rounded(32.dp))
+                    .held(rounded(32.dp))
                     .clickable(role = Role.Button, onClickLabel = change) { picking = true },
                 radius = 32.dp,
             )
@@ -83,6 +89,19 @@ fun CategorySheet(
             enabled = name.isNotBlank(),
         )
         if (category != null && others.isNotEmpty()) {
+            if (deleting && widens.isNotEmpty()) {
+                val names = if (widens.size == 1) {
+                    widens.single()
+                } else {
+                    stringResource(R.string.list_and, widens.dropLast(1).joinToString(", "), widens.last())
+                }
+                Text(
+                    pluralStringResource(R.plurals.category_widens, widens.size, names),
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = Qashy.colors.over,
+                    fontSize = 14.sp,
+                )
+            }
             if (!deleting) {
                 SheetButton(
                     stringResource(R.string.category_delete),

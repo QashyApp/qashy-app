@@ -11,8 +11,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
@@ -42,17 +47,22 @@ import kotlinx.coroutines.launch
 @Composable
 fun DaysCard(standing: Standing, today: LocalDate, past: Boolean, line: String, spoken: String) {
     val bars = remember(standing, today, past) { dayBars(standing, today, if (past) 4f else 2.2f) }
-    val heights = remember(bars.size) { List(bars.size) { Animatable(0f) } }
+    // They come up the first time they are seen, and are simply there when they are scrolled back to.
+    var filled by rememberSaveable { mutableStateOf(false) }
+    val heights = remember(bars.size) { bars.map { Animatable(if (filled) it.height else 0f) } }
     LaunchedEffect(bars) {
+        filled = true
+        // With animations off they are there at once, rather than popping in one by one.
+        val still = coroutineContext[MotionDurationScale]?.scaleFactor == 0f
         bars.forEachIndexed { i, bar ->
             launch {
                 // They come up one after another, and later changes move together.
-                if (heights[i].value == 0f) delay(i * 14L)
+                if (heights[i].value == 0f && !still) delay(i * 14L)
                 heights[i].animateTo(bar.height, spring(dampingRatio = 0.6f, stiffness = 200f))
             }
         }
     }
-    val spent = Qashy.colors.accent
+    val spent = if (standing.left < 0) Qashy.colors.over else Qashy.colors.mark
     val ink = Qashy.colors.ink
     val muted = Qashy.colors.muted
 

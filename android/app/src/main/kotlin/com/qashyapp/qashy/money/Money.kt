@@ -64,9 +64,11 @@ fun formatMoney(minor: Long, code: String): String {
 /** A whole amount with its currency symbol, such as ₪3,500. */
 fun formatWhole(amount: Int, code: String): String = format(BigDecimal(amount), code, 0)
 
-/** Rounded to whole units, for totals and estimates. */
-fun formatRounded(minor: Long, code: String): String =
-    format(fromMinor(minor, code).setScale(0, RoundingMode.HALF_UP), code, 0)
+/** Rounded to whole units, for totals and estimates. What would round to nothing keeps its decimals. */
+fun formatRounded(minor: Long, code: String): String {
+    val whole = fromMinor(minor, code).setScale(0, RoundingMode.HALF_UP)
+    return if (whole.signum() == 0) formatMoney(minor, code) else format(whole, code, 0)
+}
 
 private fun format(amount: BigDecimal, code: String, digits: Int): String =
     NumberFormat.getCurrencyInstance(Locale.US).run {

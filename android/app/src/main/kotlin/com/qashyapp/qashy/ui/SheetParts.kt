@@ -122,7 +122,7 @@ fun SheetField(
             capitalization = KeyboardCapitalization.Sentences,
             keyboardType = keyboard,
         ),
-        cursorBrush = SolidColor(Qashy.colors.accent),
+        cursorBrush = SolidColor(Qashy.colors.mark),
         decorator = { field ->
             Box(
                 Modifier
@@ -156,7 +156,7 @@ fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .pane(Qashy.colors.over, rounded(28.dp), filled = true)
             .padding(horizontal = 20.dp, vertical = 17.dp),
-        color = Qashy.colors.background,
+        color = Qashy.colors.onOver,
         fontWeight = FontWeight.Bold,
         fontSize = 17.sp,
         textAlign = TextAlign.Center,
@@ -230,7 +230,7 @@ fun AmountSheetBody(
     amount: @Composable () -> Unit,
     keys: @Composable (keyHeight: Dp) -> Unit,
     title: @Composable ColumnScope.() -> Unit = {},
-    head: @Composable ColumnScope.() -> Unit = {},
+    head: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.(short: Boolean) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -252,7 +252,7 @@ fun AmountSheetBody(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         title()
-        if (roomy) head()
+        if (roomy) head?.invoke(this)
         if (pinned) amount()
         // Under glass the fade clips to its own bounds, so there it takes the sheet's whole width.
         val glass = Qashy.glass != null
@@ -265,14 +265,23 @@ fun AmountSheetBody(
                 .then(if (glass) Modifier.padding(horizontal = 20.dp) else Modifier),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (!roomy) head()
+            if (!roomy) head?.invoke(this)
             if (!pinned) amount()
-            content(short)
+            // A head that scrolls takes its share of what little height there is.
+            content(short || head != null && !roomy)
             if (!pinned) Aside(!typing) { keys(keyHeight) }
         }
         if (pinned) Aside(!typing) { keys(keyHeight) }
         button()
     }
+}
+
+/** [now], or what it was last once it is null: what goes away goes on showing it on the way out. */
+@Composable
+fun <T : Any> lastOf(now: T?): T? {
+    var last by remember { mutableStateOf(now) }
+    if (now != null) last = now
+    return now ?: last
 }
 
 /** What makes way for the phone's keyboard, and comes back after it, at the keyboard's pace. */
@@ -358,13 +367,18 @@ fun DeleteButton(onClick: () -> Unit) {
 /** Said above the button of a sheet that came back because saving didn't work. */
 @Composable
 fun SaveFailed(failed: Boolean) {
-    if (!failed) return
+    if (failed) Problem(stringResource(R.string.failed), Modifier.fillMaxWidth(), TextAlign.Center)
+}
+
+/** What went wrong, in red, and read out as it comes up. */
+@Composable
+fun Problem(text: String, modifier: Modifier = Modifier, align: TextAlign? = null) {
     Text(
-        stringResource(R.string.failed),
-        Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        text,
+        modifier.semantics { liveRegion = LiveRegionMode.Polite },
         color = Qashy.colors.over,
         fontWeight = FontWeight.SemiBold,
-        textAlign = TextAlign.Center,
+        textAlign = align,
     )
 }
 

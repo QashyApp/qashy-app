@@ -21,6 +21,25 @@ class SubDraftTest {
     }
 
     @Test
+    fun aPriceIsShownAsItWillBeSavedInTheNewCurrency() {
+        val draft = SubDraft(null, "KWD", today)
+        "1.235".forEach(draft::press)
+        draft.chooseCurrency("USD")
+        assertEquals("1.24", draft.expression)
+        assertEquals(124L, draft.priceMinor)
+    }
+
+    @Test
+    fun onlyActiveOnesWithoutARateAreCountedAsLeftOut() {
+        fun state(vararg items: SubItem) = SubsState(items.toList(), emptyList(), 0, 0, 0, 0, emptyList())
+        val sub = subscription(today)
+        assertEquals(1, state(SubItem(sub, 100), SubItem(sub, null), SubItem(sub.copy(paused = true), null)).unpriced)
+        assertEquals(2, state(SubItem(sub, null), SubItem(sub, null)).unpriced)
+        // Too little to come to anything is still counted.
+        assertEquals(0, state(SubItem(sub, 0)).unpriced)
+    }
+
+    @Test
     fun aCopyOfAnOverdueOneStartsToday() {
         val copy = copy(subscription(LocalDate.of(2027, 1, 15), paused = true, remindDays = 3))
         assertEquals(today, copy.due)

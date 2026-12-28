@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -103,7 +104,7 @@ fun BottomSheet(
 ) {
     val glass = Qashy.glass
     // In battery saver nothing blurs, and the screen would show sharp through, so the sheet stays solid.
-    val frosted = glass != null && rememberBlurOn()
+    val frosted = glass != null && LocalBlurOn.current
     val sheets = LocalSheets.current
     val under = remember { sheets.intValue }
     // Counted while it is up or on its way, so that the blur below leaves as it does.
@@ -122,9 +123,17 @@ fun BottomSheet(
         properties = properties,
     ) {
         // Under a sheet that opens over this one, this one's own words blur too.
-        Column(Modifier.behindSheets(under + 1)) { OnSheet { content() } }
+        Box {
+            Column(Modifier.behindSheets(under + 1)) { OnSheet { content() } }
+            // What is saved is read once the sheet has gone: no key may still change it on the way.
+            if (state.targetValue == SheetValue.Hidden) TouchShield(Modifier.matchParentSize())
+        }
     }
 }
+
+/** Lies over what is on its way out, and takes the touches meant for it. */
+@Composable
+internal fun TouchShield(modifier: Modifier) = Box(modifier.pointerInput(Unit) {})
 
 /** How many sheets are up. */
 internal val LocalSheets = staticCompositionLocalOf { mutableIntStateOf(0) }
@@ -140,7 +149,7 @@ internal fun Modifier.behindSheets(under: Int): Modifier = blurredWhen(LocalShee
 @Composable
 internal fun Modifier.blurredWhen(covered: Boolean): Modifier {
     if (Qashy.glass == null) return this
-    val blurred = rememberBlurOn() && covered
+    val blurred = LocalBlurOn.current && covered
     val here by animateFloatAsState(if (blurred) 1f else 0f, tween(260), label = "behind")
     return graphicsLayer {
         val radius = 20.dp.toPx() * here

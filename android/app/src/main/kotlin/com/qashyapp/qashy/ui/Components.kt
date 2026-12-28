@@ -33,6 +33,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -42,6 +43,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -117,6 +119,8 @@ fun <T> Segmented(
     // Under glass one drop runs between the choices, and can be dragged; flat, each fills itself.
     val glass = Qashy.glass
     val choices = remember { Choices<T>() }
+    // The places of choices no longer offered would lie over the ones that are.
+    remember(options) { choices.places.keys.retainAll(options) }
     Box(
         modifier
             .fillMaxWidth()
@@ -240,6 +244,11 @@ fun TabScreen(title: String, content: @Composable ColumnScope.() -> Unit) {
         content()
     }
 }
+
+/** Text so large that a name and an amount no longer fit side by side. */
+@Composable
+@ReadOnlyComposable
+fun largeText(): Boolean = LocalDensity.current.fontScale > 1.3f
 
 /** On a tablet or an unfolded phone, what would stretch from edge to edge stays in a column. */
 fun Modifier.centered() = fillMaxWidth().wrapContentWidth().widthIn(max = 600.dp).fillMaxWidth()

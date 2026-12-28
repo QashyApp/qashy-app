@@ -94,6 +94,18 @@ class RestoreTest {
         Backup(1, carried, listOf(Category("c1", "Food", "icon:a", 0, 1, 1)), listOf(expense("theirs")), emptyList(), emptyList(), emptyList())
 
     @Test
+    fun anExpenseLeftInACategoryThatIsGoneDoesNotStopABackup() = runBlocking {
+        val database = locker.database()
+        database.categories().insert(listOf(Category("c2", "Home", "icon:a", 0, 1, 1)))
+        // As Undo could leave it.
+        database.expenses().save(expense("undone"))
+
+        val file = backups.export(null)
+
+        assertEquals("c2", backups.read(file, null)?.expenses?.single()?.categoryId)
+    }
+
+    @Test
     fun aRestoreThatFailsChangesNothing() = runBlocking {
         settings.finishSetup("ILS", biometricLock = false, lockedReminders = true, lockedWidgets = false)
         val database = locker.database()

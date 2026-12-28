@@ -33,28 +33,36 @@ class Gate(
     /** Counts the lockings. It moves at once, ahead of anything Android hands the app on its return. */
     val locks: StateFlow<Int> = count.asStateFlow()
 
-    private var leftAt: Long? = null
-    private var wait = LockDelay.OneMinute
-    private var timer: Job? = null
-    private var prompting = false
+    /** The last settings seen. A screen made anew has yet to read them when someone comes back. */
+    private var known: Settings? = null
 
-    /** A return that happened while the phone's prompt was up, to be judged when it closes. */
-    private var returned: Settings? = null
+    private var leftAt: Long? = null
+    private var wait = LockDelay.Now
+    private var timer: Job? = null
+
+    /** The phone's prompt is up. */
+    var prompting = false
+        private set
+
+    /** Someone came back while the phone's prompt was up, to be judged when it closes. */
+    private var returned = false
 
     fun start(settings: Settings) {
+        known = settings
         if (locked == null) locked = needsLock(settings)
     }
 
     /** Noted even during a prompt: someone can walk away with it open. */
-    fun leave(lockDelay: LockDelay) {
+    fun leave(settings: Settings?) {
+        if (settings != null) known = settings
         leftAt = now()
-        wait = lockDelay
-        returned = null
+        wait = known?.lockDelay ?: LockDelay.Now
+        returned = false
         timer?.cancel()
         // Under a password the records are shut when the time runs out, not only on the way back.
         if (passwordOn()) {
             timer = scope.launch {
-                delay(lockDelay.millis)
+                delay(wait.millis)
                 expire()
             }
         }
@@ -71,16 +79,16 @@ class Gate(
         return lock()
     }
 
-    fun comeBack(settings: Settings) {
+    fun comeBack() {
         // The phone's PIN screen counts as leaving, so wait for its answer.
         if (prompting) {
-            returned = settings
+            returned = true
             return
         }
         timer?.cancel()
         val left = leftAt ?: return
         leftAt = null
-        if (needsLock(settings) && shouldLock(left, now(), settings.lockDelay)) lock()
+        if (known?.let(::needsLock) == true && shouldLock(left, now(), wait)) lock()
     }
 
     fun promptOpened() {
@@ -91,8 +99,10 @@ class Gate(
     fun promptClosed(passed: Boolean) {
         prompting = false
         if (passed) leftAt = null
-        returned?.let(::comeBack)
-        returned = null
+        if (returned) comeBack()
+        returned = false
+        // The time may have run out under the prompt, with nobody back.
+        expire()
     }
 
     fun open() {

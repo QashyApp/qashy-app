@@ -284,6 +284,9 @@ interface ExpenseDao {
     @Query("SELECT * FROM expense WHERE ratePending")
     suspend fun pending(): List<Expense>
 
+    @Query("SELECT COUNT(*) FROM expense WHERE ratePending")
+    fun watchPendingCount(): Flow<Int>
+
     @Upsert
     suspend fun save(expense: Expense)
 
@@ -370,11 +373,13 @@ interface SubscriptionDao {
         save(previous)
     }
 
-    /** The expenses it paid stay, no longer saying which subscription it was. */
+    /** The expenses it paid stay, no longer saying which subscription it was. Returns their ids. */
     @Transaction
-    suspend fun delete(id: String) {
+    suspend fun delete(id: String): List<String> {
+        val payments = paymentIds(id)
         forgetPayments(id)
         deleteRow(id)
+        return payments
     }
 
     @Transaction

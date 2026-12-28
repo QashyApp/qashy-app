@@ -87,15 +87,16 @@ class SaveFirst(val saved: Boolean, val save: () -> Unit)
 fun PairingSheet(flow: PairingFlow, onClose: () -> Unit, saveFirst: SaveFirst? = null, onDone: () -> Unit = onClose) {
     val state by flow.state.collectAsStateWithLifecycle()
     val title = when (val now = state) {
-        is PairState.Searching -> R.string.sync_add
-        is PairState.Comparing -> R.string.pair_same
-        is PairState.Choosing -> R.string.pair_keep
-        is PairState.Joining -> if (now.group.isEmpty()) R.string.pair_replace else R.string.pair_join
-        is PairState.Copying -> R.string.pair_copying
-        is PairState.Done -> if (now.formed) R.string.pair_paired else R.string.pair_joined
-        is PairState.Failed -> R.string.pair_failed
+        is PairState.Searching -> stringResource(R.string.sync_add)
+        is PairState.Comparing -> stringResource(R.string.pair_same)
+        is PairState.Choosing -> stringResource(R.string.pair_keep)
+        is PairState.Joining -> stringResource(if (now.group.isEmpty()) R.string.pair_replace else R.string.pair_join)
+        is PairState.Waiting -> stringResource(R.string.pair_waiting, now.name)
+        is PairState.Copying -> stringResource(R.string.pair_copying)
+        is PairState.Done -> stringResource(if (now.formed) R.string.pair_paired else R.string.pair_joined)
+        is PairState.Failed -> stringResource(R.string.pair_failed)
     }
-    Sheet(stringResource(title), onClose, held = state is PairState.Copying) { close ->
+    Sheet(title, onClose, held = state is PairState.Copying) { close ->
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val cancel = { close(onClose) }
             when (val now = state) {
@@ -103,6 +104,11 @@ fun PairingSheet(flow: PairingFlow, onClose: () -> Unit, saveFirst: SaveFirst? =
                 is PairState.Comparing -> Comparing(now, flow::match, cancel)
                 is PairState.Choosing -> Choosing(now, flow::keep, cancel)
                 is PairState.Joining -> Joining(now, saveFirst, flow::join, cancel)
+                is PairState.Waiting -> {
+                    Note(stringResource(R.string.pair_copying_note))
+                    QuietButton(stringResource(R.string.cancel), cancel)
+                }
+
                 is PairState.Copying -> {
                     Note(stringResource(R.string.pair_copying_note))
                     Filling()
@@ -172,6 +178,7 @@ private val ripple = CubicBezierEasing(0.2f, 0.6f, 0.4f, 1f)
 @Composable
 private fun Radar() {
     val accent = Qashy.colors.accent
+    val mark = Qashy.colors.mark
     val time by rememberInfiniteTransition(label = "radar").animateFloat(
         0f,
         1f,
@@ -183,7 +190,7 @@ private fun Radar() {
             repeat(3) { ring ->
                 val out = ripple.transform((time + ring / 3f) % 1f)
                 drawCircle(
-                    accent,
+                    mark,
                     radius = (size.minDimension / 2 - 2.dp.toPx()) * (0.35f + 0.65f * out),
                     alpha = 0.8f * (1 - out),
                     style = Stroke(3.dp.toPx()),
@@ -199,7 +206,8 @@ private fun Radar() {
 @Composable
 private fun Comparing(state: PairState.Comparing, onMatch: () -> Unit, onCancel: () -> Unit) {
     Note(stringResource(R.string.pair_with, state.name))
-    val spoken = stringResource(R.string.pair_code, state.code.chunked(3).joinToString(" "))
+    // A digit at a time, as they are compared.
+    val spoken = stringResource(R.string.pair_code, state.code.toList().joinToString(" "))
     Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
         Row(
             Modifier.widthIn(max = 320.dp).fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
@@ -269,7 +277,7 @@ private fun Side(name: String, records: Standing, on: Boolean, onPick: () -> Uni
             .clip(shape)
             .selectable(on, role = Role.RadioButton, onClick = onPick)
             .background(Qashy.colors.well, shape)
-            .then(if (ring > 0.dp) Modifier.border(ring, Qashy.colors.accent, shape) else Modifier)
+            .then(if (ring > 0.dp) Modifier.border(ring, Qashy.colors.mark, shape) else Modifier)
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Text(name, fontWeight = FontWeight.Bold)
@@ -322,7 +330,7 @@ fun listed(names: List<String>): String = ListFormatter.getInstance(Locale.UK).f
 private fun Filling() {
     val fill = remember { Animatable(0.04f) }
     LaunchedEffect(Unit) { fill.animateTo(0.92f, tween(2200, easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f))) }
-    val accent = Qashy.colors.accent
+    val accent = Qashy.colors.mark
     val well = Qashy.colors.well
     Canvas(Modifier.fillMaxWidth().padding(vertical = 18.dp).height(14.dp)) {
         val round = CornerRadius(size.height / 2)

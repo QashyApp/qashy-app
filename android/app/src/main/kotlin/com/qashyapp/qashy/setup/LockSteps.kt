@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,10 +39,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.lock.MIN_PASSWORD
 import com.qashyapp.qashy.lock.passwordStrength
 import com.qashyapp.qashy.theme.Qashy
@@ -51,13 +52,15 @@ import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.NoResetWarning
 import com.qashyapp.qashy.ui.PasswordField
 import com.qashyapp.qashy.ui.PrimaryButton
+import com.qashyapp.qashy.ui.Problem
 import com.qashyapp.qashy.ui.QuietButton
 import com.qashyapp.qashy.ui.StrengthMeter
 import com.qashyapp.qashy.ui.SwitchRow
 import com.qashyapp.qashy.ui.Warning
 
 @Composable
-internal fun LockStep(setup: SetupViewModel, onNext: () -> Unit) {
+internal fun LockStep(setup: SetupViewModel, biometrics: Biometrics, onNext: () -> Unit) {
+    var noScreenLock by remember { mutableStateOf(false) }
     SetupPage(
         title = stringResource(R.string.lock_title),
         detail = stringResource(R.string.lock_detail),
@@ -86,8 +89,12 @@ internal fun LockStep(setup: SetupViewModel, onNext: () -> Unit) {
                             title = stringResource(R.string.biometric_lock),
                             detail = stringResource(R.string.biometric_lock_detail),
                             checked = setup.biometricLock,
-                            onChange = { setup.biometricLock = it },
+                            onChange = {
+                                noScreenLock = it && !biometrics.hasScreenLock
+                                setup.biometricLock = it && !noScreenLock
+                            },
                         )
+                        if (noScreenLock) Problem(stringResource(R.string.no_screen_lock), Modifier.padding(bottom = 14.dp))
                     }
                 }
             }
@@ -150,7 +157,7 @@ private fun LockCard(
     onClick: () -> Unit,
     extra: @Composable () -> Unit = {},
 ) {
-    val ring by animateColorAsState(if (selected) Qashy.colors.accent else Color.Transparent, label = "ring")
+    val ring by animateColorAsState(if (selected) Qashy.colors.mark else Color.Transparent, label = "ring")
     val tile by animateColorAsState(if (selected) Qashy.colors.accent else Qashy.colors.well, label = "tile")
     val shape = rounded(28.dp)
     Column(
@@ -183,7 +190,8 @@ private fun LockCard(
 }
 
 @Composable
-internal fun PasswordStep(setup: SetupViewModel, onNext: () -> Unit) {
+internal fun PasswordStep(setup: SetupViewModel, biometrics: Biometrics, onNext: () -> Unit) {
+    var noBiometrics by remember { mutableStateOf(false) }
     var show by rememberSaveable { mutableStateOf(false) }
     val password = setup.password.text
     val repeated = setup.repeated.text
@@ -197,28 +205,33 @@ internal fun PasswordStep(setup: SetupViewModel, onNext: () -> Unit) {
     ) {
         PasswordField(setup.password, stringResource(R.string.password_hint), show, ImeAction.Next)
         StrengthMeter(strength, empty = password.isEmpty())
-        PasswordField(setup.repeated, stringResource(R.string.password_repeat_hint), show, ImeAction.Done)
+        PasswordField(
+            setup.repeated,
+            stringResource(R.string.password_repeat_hint),
+            show,
+            ImeAction.Done,
+            onDone = { if (ready) onNext() },
+        )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val mismatch = repeated.isNotEmpty() && !password.startsWith(repeated)
-            Text(
-                if (mismatch) stringResource(R.string.password_mismatch) else "",
-                Modifier.weight(1f),
-                color = Qashy.colors.over,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Problem(if (mismatch) stringResource(R.string.password_mismatch) else "", Modifier.weight(1f))
             QuietButton(
                 stringResource(if (show) R.string.password_hide else R.string.password_show),
                 onClick = { show = !show },
                 modifier = Modifier.widthIn(min = 88.dp).width(IntrinsicSize.Max),
             )
         }
-        Box(Modifier.pane(Qashy.colors.card, rounded(22.dp)).padding(horizontal = 18.dp)) {
+        Column(Modifier.pane(Qashy.colors.card, rounded(22.dp)).padding(horizontal = 18.dp)) {
             SwitchRow(
                 title = stringResource(R.string.biometric_unlock),
                 detail = stringResource(R.string.biometric_unlock_detail),
                 checked = setup.biometricUnlock,
-                onChange = { setup.biometricUnlock = it },
+                onChange = {
+                    noBiometrics = it && !biometrics.hasBiometrics
+                    setup.biometricUnlock = it && !noBiometrics
+                },
             )
+            if (noBiometrics) Problem(stringResource(R.string.no_biometrics), Modifier.padding(bottom = 14.dp))
         }
         NoResetWarning()
     }

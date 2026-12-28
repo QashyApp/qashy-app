@@ -5,7 +5,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -66,6 +65,11 @@ class SetupViewModel(
     fun go(next: Step) {
         // A second tap while the screen is still sliding must not add the step twice.
         if (next != steps.last()) steps.add(next)
+    }
+
+    /** Not while setup is finishing, nor once the password is on, as another could no longer be chosen. */
+    fun back() {
+        if (steps.size > 1 && !saving && !locker.passwordOn.value) steps.removeLastOrNull()
     }
 
     var currency by mutableStateOf(Settings().currency)
@@ -149,17 +153,36 @@ class SetupViewModel(
 
     var period by mutableStateOf(BudgetPeriod.Month)
         private set
-    var amount by mutableIntStateOf(BudgetPeriod.Month.start)
+    /** The amount as picked, and the currency it was picked in: in another it means something else. */
+    private var picked by mutableStateOf<Pair<String, Int>?>(null)
+    var amount: Int
+        get() = picked?.takeIf { it.first == currency }?.second ?: (period.start * scale)
+        set(value) {
+            picked = currency to value
+        }
+
+    /** The amounts setup offers for [period], large enough for the currency. */
+    val presets: List<Int> get() = period.presets.map { it * scale }
+
+    private val scale: Int
+        get() = when (currency) {
+            "JPY" -> 100
+            "KRW" -> 1_000
+            "IDR", "VND" -> 10_000
+            else -> 1
+        }
+
     var hasBudget by mutableStateOf(false)
 
     fun choosePeriod(value: BudgetPeriod) {
         if (value == period) return
         period = value
-        amount = value.start
+        picked = null
     }
 
     fun step(direction: Int) {
-        amount = (amount + direction * period.step).coerceIn(period.step, 999_999_999)
+        val step = period.step * scale
+        amount = (amount + direction * step).coerceIn(step, 999_999_999)
     }
 
     var saving by mutableStateOf(false)
@@ -184,11 +207,18 @@ class SetupViewModel(
     }
 
     private suspend fun apply(biometrics: Biometrics, promptTitle: String, dismiss: String) {
-        if (lock == LockChoice.Password && !locker.passwordOn.value) {
-            locker.setPassword(password.text)
+        if (lock == LockChoice.Password) {
+            // On already when an earlier try got this far.
+            if (!locker.passwordOn.value) locker.setPassword(password.text)
             // Dismissing the prompt just leaves the shortcut off.
-            if (biometricUnlock && biometrics.hasBiometrics) {
-                biometrics.unlock(promptTitle, dismiss, locker.newShortcutCipher())?.let { locker.saveShortcut(it) }
+            if (biometricUnlock && !locker.shortcutOn.value && biometrics.hasBiometrics) {
+                try {
+                    biometrics.unlock(promptTitle, dismiss, locker.newShortcutCipher())?.let { locker.saveShortcut(it) }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // A shortcut the phone can't make is left off, and can be tried again in Settings.
+                }
             }
         }
         val backup = restored

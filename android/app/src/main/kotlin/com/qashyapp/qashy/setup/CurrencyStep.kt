@@ -86,7 +86,7 @@ internal fun CurrencyChoice(chosen: String, onChoose: (String) -> Unit) {
 
 @Composable
 private fun CurrencyCard(code: String, name: String, selected: Boolean, onClick: () -> Unit) {
-    val ring by animateColorAsState(if (selected) Qashy.colors.accent else Color.Transparent, label = "ring")
+    val ring by animateColorAsState(if (selected) Qashy.colors.mark else Color.Transparent, label = "ring")
     val tile by animateColorAsState(if (selected) Qashy.colors.accent else Qashy.colors.well, label = "tile")
     val shape = rounded(22.dp)
     Row(

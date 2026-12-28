@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -56,10 +55,12 @@ import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.ThemeMode
+import com.qashyapp.qashy.data.paints
 import com.qashyapp.qashy.settings.BarChoices
 import com.qashyapp.qashy.settings.ColorChoices
 import com.qashyapp.qashy.settings.Sample
 import com.qashyapp.qashy.settings.ShapeChoices
+import com.qashyapp.qashy.shell.WithBar
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.colorsFor
@@ -68,7 +69,7 @@ import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.PrimaryButton
-import com.qashyapp.qashy.ui.fadedEdges
+import com.qashyapp.qashy.ui.fadedTop
 
 /**
  * Choosing how the app looks: two ready-made looks, or every part by hand. A choice shows at once,
@@ -137,7 +138,7 @@ private fun LookCard(
 ) {
     val shape = rounded(24.dp)
     val ring by animateColorAsState(
-        if (selected) Qashy.colors.accent else Qashy.colors.accent.copy(alpha = 0f),
+        if (selected) Qashy.colors.mark else Qashy.colors.mark.copy(alpha = 0f),
         label = "chosen",
     )
     Row(
@@ -166,7 +167,7 @@ private fun LookCard(
         if (opens) {
             Icon(Icons.forward, contentDescription = null, Modifier.size(20.dp), tint = Qashy.colors.muted)
         } else {
-            val accent = Qashy.colors.accent
+            val accent = Qashy.colors.mark
             val muted = Qashy.colors.muted
             Box(
                 Modifier.size(22.dp).drawBehind {
@@ -182,7 +183,7 @@ private fun LookCard(
 /** A tiny phone wearing the look. */
 @Composable
 private fun LookPicture(settings: Settings, picture: Picture) {
-    val own = colorsFor(LocalContext.current, settings.theme, settings.accent)
+    val own = colorsFor(LocalContext.current, settings.theme, settings.paints)
     val ink = Qashy.colors.ink
     Box(
         Modifier
@@ -228,7 +229,7 @@ private val Orchid = Color(0xFFD896F7)
 
 /**
  * "Choose yourself": everything under Appearance but swipes and arranging Home, which want something
- * to swipe and arrange. Leaving without saving puts things back as they were.
+ * to swipe and arrange. The bar and the + show at its foot as they are chosen. Leaving without saving puts things back as they were.
  */
 @Composable
 internal fun ChooseLook(settings: Settings, app: AppViewModel, onBack: () -> Unit, onSave: () -> Unit) {
@@ -237,46 +238,52 @@ internal fun ChooseLook(settings: Settings, app: AppViewModel, onBack: () -> Uni
         if (app.beforeOwn != null) app.tryOn(change)
     }
     val setTheme: (ThemeMode) -> Unit = { theme -> tryOn { copy(theme = theme) } }
-    val setAccent: (Accent) -> Unit = { accent -> tryOn { copy(accent = accent) } }
+    val setAccent: (Accent, Int?) -> Unit = { accent, custom -> tryOn { copy(accent = accent, customAccent = custom) } }
+    val setBackground: (Int?) -> Unit = { custom -> tryOn { copy(customBackground = custom) } }
     val setBudgetLook: (BudgetLook) -> Unit = { drawn -> tryOn { copy(budgetLook = drawn) } }
     val setLook: ((Look) -> Look) -> Unit = { change -> tryOn { copy(look = change(look)) } }
     val scroll = rememberScrollState()
-    Column(
-        Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = Qashy.room.side)
-            .padding(top = 4.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val backLabel = stringResource(R.string.back)
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .clickable(role = Role.Button, onClick = onBack)
-                    .semantics { contentDescription = backLabel },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.back, contentDescription = null)
-            }
-            Text(
-                stringResource(R.string.choose_yourself),
-                Modifier.weight(1f).semantics { heading() },
-                style = QashyText.title,
-            )
-        }
+    WithBar(settings.look, button = { PrimaryButton(stringResource(R.string.save), onSave) }) { foot ->
         Column(
-            Modifier.weight(1f).fillMaxWidth().fadedEdges(scroll, Qashy.colors.background).verticalScroll(scroll),
-            verticalArrangement = Arrangement.spacedBy(Qashy.room.between),
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(horizontal = Qashy.room.side)
+                .padding(top = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Sample(settings.currency)
-            ColorChoices(settings, setTheme, setAccent, setLook)
-            BarChoices(settings.look, setLook)
-            ShapeChoices(settings, setBudgetLook, setLook)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val backLabel = stringResource(R.string.back)
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clickable(role = Role.Button, onClick = onBack)
+                        .semantics { contentDescription = backLabel },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.back, contentDescription = null)
+                }
+                Text(
+                    stringResource(R.string.choose_yourself),
+                    Modifier.weight(1f).semantics { heading() },
+                    style = QashyText.title,
+                )
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .fadedTop(scroll)
+                    .verticalScroll(scroll)
+                    .padding(bottom = foot),
+                verticalArrangement = Arrangement.spacedBy(Qashy.room.between),
+            ) {
+                Sample(settings.currency)
+                ColorChoices(settings, setTheme, setAccent, setBackground, setLook)
+                BarChoices(settings.look, setLook)
+                ShapeChoices(settings, setBudgetLook, setLook)
+            }
         }
-        PrimaryButton(stringResource(R.string.save), onSave)
     }
 }
 

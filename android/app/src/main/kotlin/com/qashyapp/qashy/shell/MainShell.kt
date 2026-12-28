@@ -1,9 +1,5 @@
 package com.qashyapp.qashy.shell
 
-import com.qashyapp.qashy.data.Look
-import com.qashyapp.qashy.settings.AppearanceScreen
-import com.qashyapp.qashy.settings.LooksViewModel
-import com.qashyapp.qashy.ui.centered
 import android.os.Build
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
@@ -21,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -39,9 +36,13 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -52,14 +53,15 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.qashyapp.qashy.AppContainer
 import com.qashyapp.qashy.AppRequest
-import com.qashyapp.qashy.backup.BackupViewModel
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.backup.BackupViewModel
 import com.qashyapp.qashy.budget.BudgetScreen
 import com.qashyapp.qashy.budget.BudgetViewModel
 import com.qashyapp.qashy.category.CategoriesScreen
 import com.qashyapp.qashy.category.CategoriesViewModel
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.BarStyle
+import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.ThemeMode
@@ -68,24 +70,30 @@ import com.qashyapp.qashy.home.ExpenseEditor
 import com.qashyapp.qashy.home.HomeScreen
 import com.qashyapp.qashy.home.HomeViewModel
 import com.qashyapp.qashy.lock.Biometrics
+import com.qashyapp.qashy.settings.AppearanceScreen
+import com.qashyapp.qashy.settings.LooksViewModel
 import com.qashyapp.qashy.settings.SecurityViewModel
 import com.qashyapp.qashy.settings.SettingsScreen
 import com.qashyapp.qashy.subs.SubEditor
 import com.qashyapp.qashy.subs.SubsScreen
 import com.qashyapp.qashy.subs.SubsViewModel
-import com.qashyapp.qashy.ui.CoveredBySheet
-import com.qashyapp.qashy.ui.LocalSheetHost
-import com.qashyapp.qashy.ui.SheetHost
-import com.qashyapp.qashy.theme.Qashy
-import com.qashyapp.qashy.theme.ambient
 import com.qashyapp.qashy.sync.SYNC_ANDROID
 import com.qashyapp.qashy.sync.SyncViewModel
+import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.ambient
+import com.qashyapp.qashy.ui.CoveredBySheet
 import com.qashyapp.qashy.ui.Floating
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.LocalFloating
+import com.qashyapp.qashy.ui.LocalSheetHost
 import com.qashyapp.qashy.ui.NoticeBar
+import com.qashyapp.qashy.ui.SheetHost
+import com.qashyapp.qashy.ui.centered
+import com.qashyapp.qashy.ui.millisUntilTomorrow
 import java.time.YearMonth
+import java.time.ZonedDateTime
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 
@@ -109,9 +117,9 @@ private sealed interface Route : NavKey {
     @Serializable
     data object Appearance : Route
 
-    /** A month's expenses, as 2026-12. */
+    /** A month's expenses, as 2026-12, or those of one [category] in it. With no month, a search of them all. */
     @Serializable
-    data class Expenses(val month: String) : Route
+    data class Expenses(val month: String?, val category: String? = null) : Route
 }
 
 /** The four tabs. Back from any of them returns to Home. */
@@ -119,7 +127,8 @@ private sealed interface Route : NavKey {
 fun MainShell(
     settings: Settings,
     onTheme: (ThemeMode) -> Unit,
-    onAccent: (Accent) -> Unit,
+    onAccent: (Accent, Int?) -> Unit,
+    onBackground: (Int?) -> Unit,
     onLook: ((Look) -> Look) -> Unit,
     security: SecurityViewModel,
     biometrics: Biometrics,
@@ -175,7 +184,25 @@ fun MainShell(
         container.ledger.open(starters)
         // Finishes any delete that the app was closed in the middle of.
         container.ledger.clean()
-        home.refreshRates()
+        // What was waiting for its rate already, and then each that arrives from another phone.
+        var waiting = 0
+        container.ledger.pendingCount.collect {
+            if (it > waiting) home.refreshRates()
+            waiting = it
+        }
+    }
+
+    // Open past midnight, every screen moves on to the new day together.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, home, budgets, subs) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(millisUntilTomorrow(ZonedDateTime.now()))
+                home.resume()
+                budgets.resume()
+                subs.resume()
+            }
+        }
     }
 
     fun select(tab: Tab) {
@@ -278,7 +305,8 @@ fun MainShell(
                                         settings.look.expenses,
                                         settings.look.home,
                                         onLayout = { layout -> onLook { it.copy(home = layout) } },
-                                        onSeeAll = { month -> open(Route.Expenses(month.toString())) },
+                                        onSeeAll = { month, category -> open(Route.Expenses(month.toString(), category)) },
+                                        onSearch = { open(Route.Expenses(null)) },
                                     ) {
                                         container.addFirstExpense.also { container.addFirstExpense = false }
                                     }
@@ -305,6 +333,7 @@ fun MainShell(
                                     looks,
                                     onTheme,
                                     onAccent,
+                                    onBackground,
                                     budgets::setLook,
                                     onLook,
                                     onArrange = {
@@ -314,7 +343,9 @@ fun MainShell(
                                 ) { backStack.remove(Route.Appearance) }
                             }
                             entry<Route.Expenses> { route ->
-                                AllExpensesScreen(home, YearMonth.parse(route.month), settings.look.expenses) { backStack.remove(route) }
+                                AllExpensesScreen(home, route.month?.let(YearMonth::parse), route.category, settings.look.expenses) {
+                                    backStack.remove(route)
+                                }
                             }
                         },
                     )
@@ -326,16 +357,19 @@ fun MainShell(
             val newest = listOf(home.notices, budgets.notices, subs.notices, backup.notices, categories.notices, looks.notices)
                 .maxBy { it.stamp }
             val besidePlus = up && corner && add != null
+            // A keyboard that stays up, as on a search, would otherwise cover the Undo.
+            val keyboard = WindowInsets.ime
+            val rest = glide((if (up) barTop else inset) + if (besidePlus) 24.dp else 16.dp)
             NoticeBar(
                 newest,
                 Modifier
                     .align(Alignment.BottomCenter)
                     .centered()
-                    .padding(
-                        start = 16.dp,
-                        end = glide(if (besidePlus) 100.dp else 16.dp),
-                        bottom = glide((if (up) barTop else inset) + if (besidePlus) 24.dp else 16.dp),
-                    ),
+                    .offset {
+                        val lift = keyboard.getBottom(this) + 16.dp.roundToPx() - rest.roundToPx()
+                        IntOffset(0, -lift.coerceAtLeast(0))
+                    }
+                    .padding(start = 16.dp, end = glide(if (besidePlus) 100.dp else 16.dp), bottom = rest),
                 behind,
             )
 

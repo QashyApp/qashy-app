@@ -1,6 +1,7 @@
 package com.qashyapp.qashy.backup
 
 import com.qashyapp.qashy.budget.Plan
+import com.qashyapp.qashy.data.Ground
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.BarStyle
 import com.qashyapp.qashy.data.Bend
@@ -164,6 +165,25 @@ class BackupTest {
     }
 
     @Test
+    fun `colors picked by hand come back, and anything else is no color`() {
+        val own = SavedLook(
+            "1", "Mine", ThemeMode.Dark, Accent.Blue, BudgetLook.Ring,
+            Look(style = Style.Glass, ground = Ground.Night),
+            customAccent = 0x00A1B2, customBackground = 0x702A7E,
+        )
+        val carried = backup.copy(
+            settings = backup.settings.copy(customAccent = 0x0F0F0F, customBackground = 0, savedLooks = listOf(own)),
+        )
+        assertSame(carried, backupFromJson(carried.toJson()))
+        val restoring = Restoring(carried.settings)
+        assertEquals(restoring, restoringFromJson(restoring.toJson()))
+        for (wrong in listOf("teal", "#12345", "#1234567", "#-12345", "#+12345", 5)) {
+            val read = backupFromJson(changed { getJSONObject("settings").put("customAccent", wrong) }).settings
+            assertNull("$wrong", read.customAccent)
+        }
+    }
+
+    @Test
     fun `a backup from before there were looks says nothing of them`() {
         assertFalse(JSONObject(backup.toJson()).getJSONObject("settings").has("look"))
         assertEquals(BackupLook(), backupFromJson(backup.toJson()).settings.look)
@@ -319,6 +339,13 @@ class BackupTest {
                 "2026-12-26,\"Coffee, \"\"large\"\"\",Groceries,12.50,ILS,3.40,USD,3.6765\r\n",
             text,
         )
+    }
+
+    @Test
+    fun `the spreadsheet leaves an amount empty until there is a rate`() {
+        val waiting = plain.copy(amountMinor = 0, currency = "USD", originalMinor = 340, ratePending = true)
+        val row = spreadsheet(listOf(waiting), backup.categories, "ILS").decodeToString().trim().lines()[1]
+        assertEquals("2026-12-25,,Groceries,,ILS,3.40,USD,", row)
     }
 
     @Test

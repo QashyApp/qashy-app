@@ -78,7 +78,7 @@ class SubFigure(
     val amount: String,
     val due: LocalDate,
     val tile: Bitmap?,
-    /** The tile for the dark picture, when the widgets follow the phone and [tile] is the light one. */
+    /** The tile for a dark card, where [tile] is the one for a light card. */
     val night: Bitmap? = null,
 )
 

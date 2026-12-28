@@ -3,6 +3,9 @@ package com.qashyapp.qashy.lock
 import com.qashyapp.qashy.data.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,6 +18,7 @@ class GateTest {
     private val gate = Gate({ password }, { closed++ }, CoroutineScope(Dispatchers.Unconfined), { time })
 
     private val locked = Settings(setupDone = true, biometricLock = true, lockDelay = LockDelay.OneMinute)
+    private val rightAway = locked.copy(lockDelay = LockDelay.Now)
 
     private fun unlocked() {
         gate.start(locked)
@@ -22,9 +26,9 @@ class GateTest {
     }
 
     private fun awayFor(seconds: Long) {
-        gate.leave(LockDelay.OneMinute)
+        gate.leave(locked)
         time += seconds * 1000
-        gate.comeBack(locked)
+        gate.comeBack()
     }
 
     @Test
@@ -54,10 +58,10 @@ class GateTest {
     fun leavingWithAPromptOpenStillLocks() {
         unlocked()
         gate.promptOpened()
-        gate.leave(LockDelay.OneMinute)
+        gate.leave(locked)
         gate.promptClosed(passed = false)
         time += 60_000
-        gate.comeBack(locked)
+        gate.comeBack()
         assertTrue(gate.locked!!)
     }
 
@@ -81,10 +85,10 @@ class GateTest {
         assertFalse(gate.locked!!)
 
         gate.promptOpened()
-        gate.leave(LockDelay.OneMinute)
+        gate.leave(locked)
         time += 90_000
         gate.promptClosed(passed = true)
-        gate.comeBack(locked)
+        gate.comeBack()
         assertFalse(gate.locked!!)
     }
 
@@ -92,7 +96,7 @@ class GateTest {
     fun underAPasswordTheRecordsShutWhenTheTimeRunsOutWithoutAnyoneComingBack() {
         password = true
         unlocked()
-        gate.leave(LockDelay.OneMinute)
+        gate.leave(locked)
         time += 59_000
         gate.expire()
         assertEquals(0, closed)
@@ -101,7 +105,7 @@ class GateTest {
         gate.expire()
         assertEquals(1, closed)
         assertTrue(gate.locked!!)
-        gate.comeBack(locked)
+        gate.comeBack()
         assertEquals(1, closed)
     }
 
@@ -109,14 +113,14 @@ class GateTest {
     fun lockingRightAwayShutsAPasswordsRecordsOnLeaving() {
         password = true
         unlocked()
-        gate.leave(LockDelay.Now)
+        gate.leave(rightAway)
         assertEquals(1, closed)
     }
 
     @Test
     fun withoutAPasswordTheRecordsStayOpenForSync() {
         unlocked()
-        gate.leave(LockDelay.Now)
+        gate.leave(rightAway)
         time += 120_000
         gate.expire()
         assertEquals(0, closed)
@@ -127,10 +131,59 @@ class GateTest {
         password = true
         unlocked()
         gate.promptOpened()
-        gate.leave(LockDelay.OneMinute)
+        gate.leave(locked)
         time += 90_000
         gate.expire()
         assertEquals(0, closed)
+    }
+
+    @Test
+    fun aScreenMadeAnewStillJudgesTheTimeAway() {
+        unlocked()
+        gate.leave(locked)
+        time += 60_000
+        // It has yet to read the settings.
+        gate.comeBack()
+        assertTrue(gate.locked!!)
+    }
+
+    @Test
+    fun leavingBeforeTheSettingsAreReadGoesByTheLastOnesSeen() {
+        unlocked()
+        gate.leave(null)
+        time += 59_000
+        gate.comeBack()
+        assertFalse(gate.locked!!)
+        gate.leave(null)
+        time += 60_000
+        gate.comeBack()
+        assertTrue(gate.locked!!)
+    }
+
+    @Test
+    fun comingBackInTimeStopsTheTimer() = runBlocking {
+        val scope = CoroutineScope(coroutineContext + Job())
+        val timed = Gate({ true }, { closed++ }, scope, { time })
+        timed.start(locked)
+        timed.open()
+        timed.leave(locked)
+        assertEquals(1, scope.coroutineContext.job.children.count())
+        timed.comeBack()
+        assertTrue(scope.coroutineContext.job.children.all { it.isCancelled })
+    }
+
+    @Test
+    fun aPromptDismissedAfterTheTimeRanOutShutsTheRecordsThoughNobodyIsBack() {
+        password = true
+        unlocked()
+        gate.promptOpened()
+        gate.leave(locked)
+        time += 60_000
+        gate.expire()
+        assertEquals(0, closed)
+        gate.promptClosed(passed = false)
+        assertEquals(1, closed)
+        assertTrue(gate.locked!!)
     }
 
     @Test

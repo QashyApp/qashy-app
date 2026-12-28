@@ -54,6 +54,7 @@ import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.PrimaryButton
+import com.qashyapp.qashy.ui.Problem
 import com.qashyapp.qashy.ui.QuietButton
 import com.qashyapp.qashy.ui.Segmented
 
@@ -110,7 +111,7 @@ internal fun BudgetStep(setup: SetupViewModel, onNext: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            setup.period.presets.forEach { preset ->
+            setup.presets.forEach { preset ->
                 val on = setup.amount == preset
                 Box(
                     Modifier
@@ -208,9 +209,7 @@ internal fun DoneStep(setup: SetupViewModel, biometrics: Biometrics) {
                 }
             }
         }
-        if (setup.failed) {
-            Text(stringResource(R.string.failed), color = Qashy.colors.over, fontWeight = FontWeight.SemiBold)
-        }
+        if (setup.failed) Problem(stringResource(R.string.failed))
         PrimaryButton(
             stringResource(
                 when {

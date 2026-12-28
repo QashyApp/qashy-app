@@ -22,9 +22,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomSheet
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -108,8 +110,10 @@ fun CoveredBySheet(host: SheetHost, content: @Composable BoxScope.() -> Unit) {
             .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)
             .focusProperties { onEnter = { if (covered) cancelFocusChange() } }
             .focusGroup(),
-        content = content,
-    )
+    ) {
+        // Told to what moves for good, which rests while it is covered.
+        CompositionLocalProvider(LocalSheetHost provides host) { content() }
+    }
 }
 
 /**
@@ -201,7 +205,7 @@ fun WindowSheet(
     }
 
     val glass = Qashy.glass
-    val frosted = glass != null && rememberBlurOn()
+    val frosted = glass != null && LocalBlurOn.current
     val scrim = BottomSheetDefaults.ScrimColor
     val close = stringResource(R.string.close_sheet)
     Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
@@ -244,6 +248,8 @@ fun WindowSheet(
                 }
             }
         }
+        // What is saved is read once the sheet has gone: no key may still change it on the way.
+        if (leaving) TouchShield(Modifier.fillMaxSize())
     }
 }
 
@@ -263,7 +269,7 @@ private fun Modifier.grownFrom(from: Plus, state: SheetState, grown: () -> Float
     val ink = ColorFilter.tint(Qashy.colors.onAccent)
     val sign = rememberVectorPainter(Icons.plus)
     val widest = with(density) { BottomSheetDefaults.SheetMaxWidth.toPx() }
-    val round = with(density) { 28.dp.toPx() }
+    val round = MaterialTheme.shapes.extraLarge.topStart.toPx(Size.Unspecified, density)
 
     fun piece(size: Size, way: Float): Rect {
         val wide = minOf(size.width, widest)

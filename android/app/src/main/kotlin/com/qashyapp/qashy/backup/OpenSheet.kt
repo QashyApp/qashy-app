@@ -10,12 +10,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.PasswordField
+import com.qashyapp.qashy.ui.Problem
 import com.qashyapp.qashy.ui.QuietButton
 import com.qashyapp.qashy.ui.Sheet
 import com.qashyapp.qashy.ui.SheetButton
@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.drop
 @Composable
 fun OpenBackupSheet(opener: BackupOpener) {
     if (opener.waiting == null) return
-    Sheet(stringResource(R.string.restore), opener::cancel) { close ->
+    Sheet(stringResource(R.string.restore), opener::forget) { close ->
         LaunchedEffect(opener) { snapshotFlow { opener.password.text.toString() }.drop(1).collect { opener.typing() } }
         Text(stringResource(R.string.restore_password_detail), color = Qashy.colors.muted)
         PasswordField(
@@ -38,18 +38,16 @@ fun OpenBackupSheet(opener: BackupOpener) {
             error = opener.wrong,
             onDone = opener::unlock,
         )
-        if (opener.wrong) {
-            Text(stringResource(R.string.wrong_password), color = Qashy.colors.over, fontWeight = FontWeight.Bold)
-        }
+        if (opener.wrong) Problem(stringResource(R.string.wrong_password))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SheetButton(
                 stringResource(if (opener.busy) R.string.working else R.string.open_backup),
                 opener::unlock,
                 Modifier.fillMaxWidth(),
                 filled = true,
-                enabled = !opener.busy,
+                enabled = !opener.busy && opener.password.text.isNotEmpty(),
             )
-            QuietButton(stringResource(R.string.cancel), onClick = { close(opener::cancel) })
+            QuietButton(stringResource(R.string.cancel), onClick = { close(opener::forget) })
         }
     }
 }

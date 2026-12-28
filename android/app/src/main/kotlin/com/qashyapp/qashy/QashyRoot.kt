@@ -30,6 +30,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qashyapp.qashy.data.Accent
+import com.qashyapp.qashy.data.Paints
+import com.qashyapp.qashy.data.paints
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.lock.UnlockScreen
@@ -56,7 +58,7 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
     val locked = container.gate.locked ?: return
     val passwordOn by container.locker.passwordOn.collectAsStateWithLifecycle()
 
-    SystemBars(settings.theme, settings.accent)
+    SystemBars(settings.theme, settings.paints)
     Privacy(
         hideRecents = settings.hideRecents ?: (passwordOn || settings.biometricLock || container.damaged),
         blockScreenshots = settings.blockScreenshots,
@@ -65,7 +67,7 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
         LocalArt provides container.art,
         LocalRecentCurrencies provides container.ledger.recentCurrencies,
     ) {
-    QashyTheme(settings.theme, settings.accent, settings.look) {
+    QashyTheme(settings.theme, settings.paints, settings.look) {
         Surface(Modifier.fillMaxSize()) {
             // Keeps the chosen tab through a lock.
             val kept = rememberSaveableStateHolder()
@@ -102,6 +104,7 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                     Box(behind, propagateMinConstraints = true) { when (shown) {
                         Screen.Locked -> UnlockScreen(
                             locker = container.locker,
+                            gate = container.gate,
                             biometrics = biometrics,
                             onOpen = app::enter,
                             onErase = {
@@ -151,6 +154,7 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                                 settings,
                                 app::setTheme,
                                 app::setAccent,
+                                app::setBackground,
                                 app::setLook,
                                 viewModel { SecurityViewModel(container.locker, container.settings) },
                                 biometrics,
@@ -181,14 +185,15 @@ private fun Privacy(hideRecents: Boolean, blockScreenshots: Boolean) {
 
 /** Matches the status bar icons, and the next launch's splash screen, to the chosen theme. */
 @Composable
-internal fun SystemBars(theme: ThemeMode, accent: Accent) {
+internal fun SystemBars(theme: ThemeMode, paints: Paints) {
     val activity = LocalActivity.current as? ComponentActivity ?: return
     LocalConfiguration.current
     val dark = theme.isDark(activity)
-    LaunchedEffect(theme, accent, dark) {
-        val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+    LaunchedEffect(theme, paints, dark) {
+        // Not the automatic one, which has Android lay a strip behind three-button navigation.
+        val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         activity.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-        val wallpaper = accent == Accent.Wallpaper
+        val wallpaper = paints == Paints(Accent.Wallpaper)
         activity.splashScreen.setSplashScreenTheme(
             when (theme) {
                 ThemeMode.Dark -> if (wallpaper) R.style.Theme_Qashy_Wallpaper else R.style.Theme_Qashy

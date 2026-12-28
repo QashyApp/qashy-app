@@ -22,6 +22,18 @@
     <string name="accent_rose">Rose</string>
     <string name="accent_sand">Sand</string>
     <string name="accent_wallpaper">Material You</string>
+    <string name="custom_color">Your own color</string>
+    <string name="background">Background</string>
+    <string name="background_teal">Qashy teal</string>
+    <string name="background_graphite">Graphite</string>
+    <string name="background_plum">Plum</string>
+    <string name="background_forest">Forest</string>
+    <string name="background_ember">Ember</string>
+    <string name="background_wallpaper">From the wallpaper</string>
+    <string name="color_shade">How strong and how light</string>
+    <string name="color_hue">Hue</string>
+    <string name="color_code">Color code</string>
+    <string name="color_adjusted">Qashy adjusts this color a little so it stays easy to see.</string>
     <string name="wallpaper_note">Material You: the colors follow your wallpaper.</string>
 
     <string name="appearance">Appearance</string>
@@ -35,6 +47,7 @@
     <string name="save_name">Save name</string>
     <string name="delete_look">Delete look</string>
     <string name="my_look">My look %1$d</string>
+    <string name="looks_hold_hint">Hold one to rename or delete it</string>
     <string name="rename_or_delete">Rename or delete</string>
     <string name="style">Style</string>
     <string name="style_flat">Flat</string>
@@ -43,6 +56,11 @@
     <string name="clarity_clear">Clear</string>
     <string name="clarity_tinted">Tinted</string>
     <string name="bending">Bending</string>
+    <string name="glass_background">Glass background</string>
+    <string name="ground_water">Deep water</string>
+    <string name="ground_night">Night</string>
+    <string name="ground_one_light">One light</string>
+    <string name="ground_note">Shows in dark.</string>
     <string name="bend_low">Low</string>
     <string name="bend_medium">Medium</string>
     <string name="bend_high">High</string>
@@ -158,6 +176,7 @@
     <string name="unlock_fingerprint">Use fingerprint</string>
     <string name="use_password">Use password</string>
     <string name="wrong_password">Wrong password</string>
+    <string name="unlock_failed">Couldn\'t unlock. Try again.</string>
     <string name="forgot_password">Forgot password?</string>
     <string name="erase_title">Erase Qashy?</string>
     <string name="erase_detail">Everything on this phone is deleted: your data, your password and your settings. This can\'t be undone. A Google backup made earlier stays until the next one replaces it.</string>
@@ -229,6 +248,11 @@
     <string name="all_budgets_detail">Each one at a glance</string>
     <string name="block_expenses">Expenses</string>
     <string name="block_expenses_detail">By day</string>
+    <string name="see_expenses">See its expenses</string>
+    <string name="search_expenses">Search expenses</string>
+    <string name="search_hint">Name or category</string>
+    <string name="search_nothing">No expenses match</string>
+    <string name="category_in_month">%1$s in %2$s</string>
     <string name="see_all_expenses">See all expenses</string>
     <string name="tile_left">, left</string>
     <string name="tile_over">, over</string>
@@ -265,6 +289,10 @@
     <string name="no_budget">No budget yet. Set one to see what is left.</string>
     <string name="empty_now">Nothing logged yet. Tap + to add an expense.</string>
     <string name="empty_past">Nothing logged in %1$s.</string>
+    <plurals name="not_counted">
+        <item quantity="one">%1$d not counted yet: no exchange rate</item>
+        <item quantity="other">%1$d not counted yet: no exchange rate</item>
+    </plurals>
     <string name="waiting_rate">waiting for the day\'s rate</string>
     <string name="added_to">Added %1$s to %2$s</string>
     <string name="deleted">Deleted %1$s</string>
@@ -363,6 +391,10 @@
     <string name="category_delete_confirm">Delete %1$s</string>
     <string name="category_move">Move its expenses to</string>
     <string name="category_move_subscriptions">Move its subscriptions to</string>
+    <plurals name="category_widens">
+        <item quantity="one">Your %1$s budget will then cover all spending.</item>
+        <item quantity="other">Your %1$s budgets will then cover all spending.</item>
+    </plurals>
     <string name="category_move_both">Move its expenses and subscriptions to</string>
     <string name="expenses_none">No expenses</string>
     <plurals name="expenses">
@@ -415,8 +447,14 @@
     <string name="sub_name">Name</string>
     <string name="next_charge">Next charge</string>
     <string name="every">Every</string>
-    <string name="unit_weeks">Weeks</string>
-    <string name="unit_months">Months</string>
+    <plurals name="unit_weeks">
+        <item quantity="one">Week</item>
+        <item quantity="other">Weeks</item>
+    </plurals>
+    <plurals name="unit_months">
+        <item quantity="one">Month</item>
+        <item quantity="other">Months</item>
+    </plurals>
     <string name="fewer">Fewer</string>
     <string name="remind_me">Remind me</string>
     <string name="remind_blocked">Allow Qashy\'s notifications in your phone\'s settings to get reminders.</string>
@@ -454,11 +492,13 @@
     <string name="reminders">Reminders</string>
     <string name="sync">Sync</string>
     <string name="sync_ready">Ready to sync</string>
+    <string name="sync_unlock">Unlock Qashy to sync</string>
     <string name="sync_ready_note">On your Wi-Fi</string>
     <string name="due_today_notice">%1$s, due today</string>
     <string name="due_tomorrow_notice">%1$s, due tomorrow</string>
     <string name="due_in_notice">%1$s, due in %2$d days</string>
 
+    <string name="app_version">Version %1$s</string>
     <string name="credits">Credits</string>
 
     <!-- Widgets -->
@@ -466,8 +506,26 @@
     <string name="widget_budget_description">What is left of your budget, with a button to add an expense.</string>
     <string name="widget_subs_description">Your next subscription charges.</string>
     <string name="widget_look">Widget look</string>
-    <string name="look_number">Number</string>
-    <string name="look_accent">Accent</string>
+    <string name="widget_preview">Preview of the widget</string>
+    <string name="widget_shows">Shows</string>
+    <string name="widget_card">Card</string>
+    <string name="card_plain">Plain</string>
+    <string name="card_filled">Filled</string>
+    <string name="widget_sync">Sync with settings</string>
+    <string name="widget_sync_on">Uses Qashy\'s look</string>
+    <string name="widget_sync_off">This widget has its own look</string>
+    <string name="widget_opacity">Opacity</string>
+    <string name="widget_colors">Colors</string>
+    <string name="widget_accent">Widget accent</string>
+    <string name="widget_background">Widget background</string>
+    <string name="background_apps">Same as the app</string>
+    <string name="color_black">Black</string>
+    <string name="color_white">White</string>
+    <string name="percent">%1$d%%</string>
+    <string name="sample_rent">Rent</string>
+    <string name="sample_internet">Internet</string>
+    <string name="sample_gym">Gym</string>
+    <string name="look_bar">Bar</string>
     <string name="widget_left_of">left of %1$s</string>
     <string name="widget_over_of">over %1$s</string>
     <string name="widget_this_week">this week</string>
@@ -559,7 +617,7 @@
         <item quantity="other">Synced %d days ago</item>
     </plurals>
     <string name="sync_background">Background sync</string>
-    <string name="sync_background_detail">Checks about every 30 minutes</string>
+    <string name="sync_background_detail">Checks about every 30 minutes. Catches up when your other phone is open or has Instant sync on.</string>
     <string name="sync_instant">Instant sync</string>
     <string name="sync_instant_detail">In seconds, with a notification</string>
     <string name="sync_add">Add a device</string>
@@ -620,4 +678,9 @@
     <string name="pair_apart">%1$s is in another sync group. Remove it from that group first.</string>
     <string name="pair_empty">Neither phone has records to copy yet. Set one of them up first.</string>
     <string name="pair_again">Try again</string>
+    <string name="color_shade_state">%1$d%% strength, %2$d%% light</string>
+    <string name="color_lighter">Lighter</string>
+    <string name="color_darker">Darker</string>
+    <string name="color_stronger">Stronger</string>
+    <string name="color_weaker">Weaker</string>
 </resources>

@@ -59,11 +59,13 @@ class AppViewModel(
 
     /** Lets the app in after the lock screen. */
     fun enter() {
+        val locks = gate.locks.value
         viewModelScope.launch {
             // Opening the records may have finished a cut-off restore, which the screens must know first.
             val now = store.settings.first()
             settings.first { it?.setupDone == now.setupDone }
-            gate.open()
+            // Locked again in the meantime, it stays so.
+            if (gate.locks.value == locks) gate.open()
         }
     }
 
@@ -73,6 +75,7 @@ class AppViewModel(
             // First, so that nothing still on its way can write what it holds into a new database.
             screens.startAfresh()
             eraseAll()
+            settings.first { it?.setupDone == false }
             gate.open()
         }
     }
@@ -89,8 +92,12 @@ class AppViewModel(
         viewModelScope.launch { store.setTheme(theme) }
     }
 
-    fun setAccent(accent: Accent) {
-        viewModelScope.launch { store.setAccent(accent) }
+    fun setAccent(accent: Accent, custom: Int?) {
+        viewModelScope.launch { store.setAccent(accent, custom) }
+    }
+
+    fun setBackground(custom: Int?) {
+        viewModelScope.launch { store.setBackground(custom) }
     }
 
     fun setLook(change: (Look) -> Look) {
@@ -139,7 +146,14 @@ class AppViewModel(
     }
 
     private fun Settings.dressedAs(other: Settings) =
-        copy(theme = other.theme, accent = other.accent, budgetLook = other.budgetLook, look = other.look)
+        copy(
+            theme = other.theme,
+            accent = other.accent,
+            customAccent = other.customAccent,
+            customBackground = other.customBackground,
+            budgetLook = other.budgetLook,
+            look = other.look,
+        )
 
     override fun onCleared() = screens.clear()
 }

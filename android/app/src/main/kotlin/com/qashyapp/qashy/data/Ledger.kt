@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.data
 
+import android.util.Log
 import androidx.room3.useWriterConnection
 import androidx.room3.withWriteTransaction
 import com.qashyapp.qashy.budget.Plan
@@ -12,12 +13,15 @@ import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.db.Image
 import com.qashyapp.qashy.db.QashyDatabase
 import com.qashyapp.qashy.db.Member
-import com.qashyapp.qashy.db.Peer
 import com.qashyapp.qashy.db.Shared
 import com.qashyapp.qashy.db.Subscription
 import com.qashyapp.qashy.logo.PickedImage
 import com.qashyapp.qashy.lock.Locker
+import com.qashyapp.qashy.sync.Device
+import com.qashyapp.qashy.sync.SyncStore
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -63,17 +67,25 @@ class Ledger(private val locker: Locker) {
     val firstDay: Flow<Long?> = watch { it.expenses().watchFirstDay() }
     val lastCategory: Flow<String?> = watch { it.expenses().watchLastCategory() }
     val recentCurrencies: Flow<List<String>> = watch { it.expenses().watchRecentCurrencies() }
+    val pendingCount: Flow<Int> = watch { it.expenses().watchPendingCount() }
     val rates: Flow<List<String>> = watch { it.rates().watchAll() }
 
     /** The settings a sync group holds in common. Empty without one. */
     val sharedSettings: Flow<List<Shared>> = watch { it.sync().watchShared() }
 
-    /** The sync group, this phone included, and when each of the others was last heard from. */
+    /** The sync group, this phone included. */
     val members: Flow<List<Member>> = watch { it.sync().watchMembers() }
-    val peers: Flow<List<Peer>> = watch { it.sync().watchPeers() }
 
-    /** This phone's id among the group's. */
-    suspend fun syncId(): String = locker.database().sync().state().phone
+    /** The group without this phone. Empty without a group. */
+    val devices: Flow<List<Device>> = watch { database ->
+        val dao = database.sync()
+        combine(dao.watchMembers(), dao.watchPeers()) { members, peers ->
+            val self = dao.state().phone
+            members.filter { it.id != self }.map { member ->
+                Device(member.id, member.name, peers.firstOrNull { it.id == member.id }?.syncedAt)
+            }
+        }
+    }
 
     /** Tells the sync group of a change to a setting it holds in common. */
     suspend fun share(name: String, value: String) {
@@ -91,11 +103,13 @@ class Ledger(private val locker: Locker) {
     /** Opens the database if need be, and gives a new one the starter categories. */
     suspend fun open(starters: List<Pair<String, String>>) {
         val database = locker.database()
-        if (database.categories().count() > 0) return
-        val now = System.currentTimeMillis()
-        database.categories().insert(
-            starters.mapIndexed { index, (name, logo) -> Category(newId(), name, logo, index, now, now) },
-        )
+        database.withWriteTransaction {
+            if (database.categories().count() > 0) return@withWriteTransaction
+            val now = System.currentTimeMillis()
+            database.categories().insert(
+                starters.mapIndexed { index, (name, logo) -> Category(newId(), name, logo, index, now, now) },
+            )
+        }
     }
 
     suspend fun expense(id: String): Expense? = locker.database().expenses().find(id)
@@ -130,6 +144,7 @@ class Ledger(private val locker: Locker) {
 
     suspend fun deleteCategory(id: String, moveTo: String) {
         locker.database().categories().deleteAndMove(id, moveTo, System.currentTimeMillis())
+        moved[id] = moveTo
         clean()
     }
 
@@ -171,12 +186,7 @@ class Ledger(private val locker: Locker) {
         locker.database().subscriptions().unpay(expenseId, previous)
 
     /** Deletes it and says which expenses it had paid, for Undo to link again. */
-    suspend fun deleteSubscription(id: String): List<String> {
-        val dao = locker.database().subscriptions()
-        val payments = dao.paymentIds(id)
-        dao.delete(id)
-        return payments
-    }
+    suspend fun deleteSubscription(id: String): List<String> = locker.database().subscriptions().delete(id)
 
     suspend fun restoreSubscription(subscription: Subscription, payments: List<String>, picture: PickedImage? = null) =
         keeping(picture) { subscriptions().restore(subscription, payments) }
@@ -196,20 +206,31 @@ class Ledger(private val locker: Locker) {
         }
     }
 
+    /** Where the records of categories deleted here went, for one that Undo brings back later. */
+    private val moved = ConcurrentHashMap<String, String>()
+
     /**
-     * Makes deletes and changes final: drops pictures and rates nothing uses any more, and empties
-     * the write-ahead log, which may still hold what is gone. The database itself overwrites deleted
-     * rows with zeros.
-     * A locked database is left alone: it gets this the next time it opens.
+     * Makes deletes and changes final: sees to it that nothing is left in a category that is gone,
+     * drops pictures and rates nothing uses any more, and empties the write-ahead log, which may
+     * still hold what is gone. The database itself overwrites deleted rows with zeros.
+     * A locked database is left alone, and a clean-up that fails is no failure of what came before
+     * it: both get this the next time the records open.
      *
      * [pictures] is false after a sync, which drops the ones it replaces itself.
      */
     suspend fun clean(pictures: Boolean = true) {
         val database = locker.opened.value ?: return
-        if (pictures) database.images().deleteUnused()
-        database.rates().deleteUnused()
-        database.useWriterConnection { connection ->
-            connection.usePrepared("PRAGMA wal_checkpoint(TRUNCATE)") { it.step() }
+        try {
+            SyncStore(database, "").mend(moved)
+            if (pictures) database.images().deleteUnused()
+            database.rates().deleteUnused()
+            database.useWriterConnection { connection ->
+                connection.usePrepared("PRAGMA wal_checkpoint(TRUNCATE)") { it.step() }
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w("Qashy", "The records were not cleaned up: ${error.javaClass.name}")
         }
     }
 

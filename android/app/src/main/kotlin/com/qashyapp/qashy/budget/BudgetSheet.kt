@@ -64,6 +64,7 @@ fun BudgetSheet(
     draft: BudgetDraft,
     categories: List<Category>,
     today: LocalDate,
+    offerHome: Boolean,
     onNewCategory: () -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit,
@@ -101,65 +102,60 @@ fun BudgetSheet(
                 }
             },
             keys = { keyHeight -> Keypad(fractionDigits(draft.currency), onKey = draft::press, keyHeight = keyHeight) },
-        ) {
+        ) { short ->
+            val counted = @Composable { Counted(draft, categories, onNewCategory) }
+            // Where little fits, the categories come first, as for an expense.
+            if (short) counted()
             val derived = budgetTitle("", draft.counted, draft.kind, categories)
             SheetField(draft.name, stringResource(R.string.name_hint, derived))
-            Segmented(
-                options = BudgetKind.entries,
-                selected = draft.kind,
-                label = {
-                    stringResource(
-                        when (it) {
-                            BudgetKind.Week -> R.string.period_week
-                            BudgetKind.Month -> R.string.period_month
-                            BudgetKind.Custom -> R.string.custom
-                        },
-                    )
-                },
-                onSelect = { draft.kind = it },
-            )
-            AnimatedVisibility(draft.kind == BudgetKind.Custom) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DateField(R.string.starts_on, draft.first, today, Modifier.weight(1f)) { picking = true }
-                        DateField(R.string.ends_on, draft.last, today, Modifier.weight(1f)) { picking = false }
+            // Each brings the gap above it, so that one that comes or goes takes its gap along.
+            Column {
+                val apart = Modifier.padding(top = 10.dp)
+                Segmented(
+                    options = BudgetKind.entries,
+                    selected = draft.kind,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                BudgetKind.Week -> R.string.period_week
+                                BudgetKind.Month -> R.string.period_month
+                                BudgetKind.Custom -> R.string.custom
+                            },
+                        )
+                    },
+                    onSelect = { draft.kind = it },
+                )
+                AnimatedVisibility(draft.kind == BudgetKind.Custom) {
+                    Column(apart, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            DateField(R.string.starts_on, draft.first, today, Modifier.weight(1f)) { picking = true }
+                            DateField(R.string.ends_on, draft.last, today, Modifier.weight(1f)) { picking = false }
+                        }
+                        SwitchRow(stringResource(R.string.repeats), "", draft.repeats, { draft.repeats = it })
                     }
-                    SwitchRow(stringResource(R.string.repeats), "", draft.repeats, { draft.repeats = it })
                 }
-            }
-            val finished = draft.editing?.budget?.isOver(today) == true
-            if (draft.editing != null && !finished) {
-                SwitchRow(
-                    stringResource(R.string.show_on_home),
-                    "",
-                    draft.onHome,
-                    { draft.onHome = it },
-                    // Another budget takes its place; there is no showing none.
-                    enabled = !draft.wasOnHome,
-                )
-            }
-            // Switched on by hand, the categories are brought to where they can be seen.
-            var asked by remember { mutableStateOf(false) }
-            SwitchRow(stringResource(R.string.only_some), "", draft.limited, {
-                draft.limited = it
-                asked = true
-            })
-            // As wide as the sheet, so that the chips aren't cut at its padding while they grow.
-            AnimatedVisibility(draft.limited, Modifier.bleed(20.dp)) {
-                val place = remember { BringIntoViewRequester() }
-                val grown = transition.currentState == EnterExitState.Visible
-                LaunchedEffect(grown) { if (grown && asked) place.bringIntoView() }
-                Box(Modifier.bringIntoViewRequester(place).padding(horizontal = 20.dp)) {
-                    CategoryChips(categories, draft.categories, onPick = draft::toggle, onNew = onNewCategory, multiple = true)
+                val finished = draft.editing?.budget?.isOver(today) == true
+                if (offerHome && !finished) {
+                    SwitchRow(
+                        stringResource(R.string.show_on_home),
+                        "",
+                        draft.onHome,
+                        { draft.onHome = it },
+                        apart,
+                        // Another budget takes its place; there is no showing none.
+                        enabled = !draft.wasOnHome,
+                    )
                 }
-            }
-            AnimatedVisibility(draft.canCarry) {
-                SwitchRow(
-                    stringResource(R.string.carry_over),
-                    stringResource(R.string.carry_over_detail),
-                    draft.carries,
-                    { draft.carries = it },
-                )
+                if (!short) Box(apart) { counted() }
+                AnimatedVisibility(draft.canCarry) {
+                    SwitchRow(
+                        stringResource(R.string.carry_over),
+                        stringResource(R.string.carry_over_detail),
+                        draft.carries,
+                        { draft.carries = it },
+                        apart,
+                    )
+                }
             }
             if (draft.editing != null) DeleteButton { close(onDelete) }
         }
@@ -169,12 +165,34 @@ fun BudgetSheet(
         DayPicker(
             if (first) draft.first else draft.last,
             onPick = {
-                if (first) draft.chooseFirst(it) else draft.last = it
+                if (first) draft.chooseFirst(it) else draft.chooseLast(it)
                 picking = null
             },
             onDismiss = { picking = null },
             first = draft.first.takeIf { !first },
         )
+    }
+}
+
+/** Which categories it counts, once it is not all of them. */
+@Composable
+private fun Counted(draft: BudgetDraft, categories: List<Category>, onNewCategory: () -> Unit) {
+    // Switched on by hand, the categories are brought to where they can be seen.
+    var asked by remember { mutableStateOf(false) }
+    Column {
+        SwitchRow(stringResource(R.string.only_some), "", draft.limited, {
+            draft.limited = it
+            asked = true
+        })
+        // As wide as the sheet, so that the chips aren't cut at its padding while they grow.
+        AnimatedVisibility(draft.limited, Modifier.bleed(20.dp)) {
+            val place = remember { BringIntoViewRequester() }
+            val grown = transition.currentState == EnterExitState.Visible
+            LaunchedEffect(grown) { if (grown && asked) place.bringIntoView() }
+            Box(Modifier.bringIntoViewRequester(place).padding(start = 20.dp, end = 20.dp, top = 10.dp)) {
+                CategoryChips(categories, draft.categories, onPick = draft::toggle, onNew = onNewCategory, multiple = true)
+            }
+        }
     }
 }
 

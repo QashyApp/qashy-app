@@ -20,7 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -47,17 +46,21 @@ fun currencyName(code: String): String = Currency.getInstance(code).getDisplayNa
 /** The currencies of what was written down last, newest first. */
 val LocalRecentCurrencies = staticCompositionLocalOf<Flow<List<String>>> { flowOf(emptyList()) }
 
+/** Every currency a country uses today, by name. Kept, as looking them up holds up a sheet that opens. */
+private val allCurrencies: List<String> by lazy {
+    Locale.getAvailableLocales()
+        .filter { it.country.length == 2 }
+        .mapNotNull { runCatching { Currency.getInstance(it)?.currencyCode }.getOrNull() }
+        .distinct()
+        .map { it to currencyName(it) }
+        .sortedBy { it.second }
+        .map { it.first }
+}
+
 /** Every currency a country uses today, with the chosen one and recent ones on top, and a search. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CurrencySheet(selected: String, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
-    val codes = remember {
-        Locale.getAvailableLocales()
-            .filter { it.country.length == 2 }
-            .mapNotNull { runCatching { Currency.getInstance(it)?.currencyCode }.getOrNull() }
-            .distinct()
-            .sortedBy(::currencyName)
-    }
     val recent by LocalRecentCurrencies.current.collectAsStateWithLifecycle(emptyList())
     val search = rememberTextFieldState()
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -80,7 +83,7 @@ fun CurrencySheet(selected: String, onSelect: (String) -> Unit, onDismiss: () ->
                     items(top, key = { "recent $it" }) { CurrencyRow(it, it == selected) { choose(it) } }
                     item { Heading(stringResource(R.string.all_currencies)) }
                 }
-                val found = matching(codes, words)
+                val found = matching(allCurrencies, words)
                 items(found, key = { it }) { CurrencyRow(it, it == selected) { choose(it) } }
                 if (found.isEmpty()) {
                     item { Heading(stringResource(R.string.no_currencies)) }

@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -58,6 +59,7 @@ import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.AddButton
+import com.qashyapp.qashy.ui.LocalBlurOn
 import com.qashyapp.qashy.ui.Plus
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
@@ -90,7 +92,6 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
 import com.qashyapp.qashy.theme.lit
 import com.qashyapp.qashy.ui.frosted
-import com.qashyapp.qashy.ui.rememberBlurOn
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -182,7 +183,8 @@ internal fun Floats(
     add: Add?,
     /** 1 while the bar is up, down to 0 as it slides away below the screen. */
     shown: () -> Float,
-    onSelect: (Tab) -> Unit,
+    /** Null where the bar is only shown, and nothing on it can be pressed. */
+    onSelect: ((Tab) -> Unit)?,
     /** What the screens have drawn, for glass to look through. Null under Flat. */
     behind: LayerBackdrop?,
     /** Told where the + is as it is tapped, for the sheet to grow out of it. */
@@ -190,7 +192,7 @@ internal fun Floats(
 ) {
     val glass = Qashy.glass
     // With blur off the bar is solid and leaves no picture of itself for a lens to look through.
-    val blurred = behind != null && rememberBlurOn()
+    val blurred = behind != null && LocalBlurOn.current
     // The bar's glass as it was drawn, for the drop on it and for the + where it sits on the bar.
     val pane = rememberLayerBackdrop()
     val floor = behind?.let { rememberCombinedBackdrop(it, pane) }
@@ -305,7 +307,7 @@ internal fun Floats(
                 }
                 AddButton(
                     stringResource(it.label),
-                    tap.takeIf { offered },
+                    tap.takeIf { offered && onSelect != null },
                     corner,
                     plusSize * 0.44f,
                     Modifier.size(plusSize).onGloballyPositioned { at -> bounds.value = at.boundsInRoot() },
@@ -328,7 +330,7 @@ private fun Tabs(
     height: Dp,
     /** Whether the + is in the middle of the bar just now. */
     middle: Boolean,
-    onSelect: (Tab) -> Unit,
+    onSelect: ((Tab) -> Unit)?,
     /** The bar's glass, for the lens to look through. Null without glass to bend. */
     pane: LayerBackdrop?,
 ) {
@@ -362,7 +364,8 @@ private fun Tabs(
         val markHeight = glide(
             when {
                 pill -> height - if (glass != null) 10.dp else 12.dp
-                glass != null -> if (named) 56.dp else 46.dp
+                // Tall enough for the name, which large text makes taller, and the bar with it.
+                glass != null -> if (named) fit.height - 28.dp else 46.dp
                 else -> 34.dp
             },
         )
@@ -414,16 +417,19 @@ private fun Tabs(
             val y = markTop.toPx() + markHeight.toPx() / 2
             layout(0, 0) { drop.place((x - w / 2f).roundToInt(), (y - h / 2f).roundToInt()) }
         }
-        if (!lensOn) {
-            Box(if (glass == null) placed.background(Qashy.colors.pill, markShape) else placed.background(glass.mark, markShape).lit(markShape, glass))
+        val mark = if (glass == null) {
+            Modifier.background(Qashy.colors.pill, markShape)
+        } else {
+            Modifier.background(glass.mark, markShape).lit(markShape, glass)
         }
+        if (!lensOn) Box(placed.then(mark))
 
         // Under a dock with names the icons keep one height, chosen or not; otherwise they are centred.
         val hung = !pill && named
         val head = glide(if (hung) 17.dp else 0.dp)
         val bias by animateFloatAsState(if (hung) -1f else 0f, label = "bias")
         val between = glide(if (pill) 3.dp else 6.dp)
-        val drag = if (glass == null) {
+        val drag = if (glass == null || onSelect == null) {
             Modifier
         } else {
             dragging(at, { gap }, selected, onSelect) { held = it }
@@ -432,22 +438,23 @@ private fun Tabs(
             Tab.entries.forEachIndexed { index, tab ->
                 if (index == Tab.entries.size / 2 && gap > 0f) Spacer(Modifier.weight(gap))
                 val chosen = tab == selected
-                val color = if (chosen && glass != null) Qashy.colors.accentInk else Qashy.colors.ink
+                // The icon takes the accent under glass. The name doesn't: small letters are lost in it there.
+                val tint = if (chosen && glass != null) Qashy.colors.accentInk else Qashy.colors.ink
                 Column(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .selectable(chosen, role = Role.Tab) { onSelect(tab) }
+                        .then(if (onSelect != null) Modifier.selectable(chosen, role = Role.Tab) { onSelect(tab) } else Modifier)
                         .padding(top = head),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(0.dp, BiasAlignment.Vertical(bias)),
                 ) {
-                    Icon(tab.icon, contentDescription = names[index].takeUnless { named }, tint = color)
+                    Icon(tab.icon, contentDescription = names[index].takeUnless { named }, tint = tint)
                     AnimatedVisibility(named) {
                         Text(
                             names[index],
                             Modifier.padding(top = between),
-                            color = color,
+                            color = Qashy.colors.ink,
                             style = style,
                             fontSize = style.fontSize * fit.scale,
                             fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
@@ -459,19 +466,24 @@ private fun Tabs(
         }
         if (lensOn && glass != null && pane != null) {
             val through = rememberCombinedBackdrop(pane, labels)
+            // It bends, shines and casts its shadow as far as it has lifted, while the mark it was fades.
+            fun raised() = lift.coerceIn(0f, 1f)
             Box(
                 placed.drawBackdrop(
                     backdrop = through,
                     shape = { markShape },
                     effects = {
-                        colorControls(brightness = 0.03f, saturation = 1.5f)
-                        lens(12.dp.toPx(), glass.bend.toPx() / 4, depthEffect = true)
+                        val up = raised()
+                        colorControls(brightness = 0.03f * up, saturation = 1f + 0.5f * up)
+                        lens(12.dp.toPx() * up, glass.bend.toPx() / 4 * up, depthEffect = true)
                     },
-                    highlight = { Highlight.Default },
-                    shadow = { Shadow(radius = 16.dp, offset = DpOffset(0.dp, 6.dp), color = glass.shade) },
-                    onDrawSurface = { drawRect(Color.White.copy(alpha = 0.04f)) },
+                    highlight = { Highlight.Default.copy(alpha = raised()) },
+                    shadow = { Shadow(radius = 16.dp, offset = DpOffset(0.dp, 6.dp), color = glass.shade, alpha = raised()) },
+                    onDrawSurface = { drawRect(Color.White.copy(alpha = 0.04f * raised())) },
                 ),
-            )
+            ) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - raised() }.then(mark))
+            }
         }
     }
 }

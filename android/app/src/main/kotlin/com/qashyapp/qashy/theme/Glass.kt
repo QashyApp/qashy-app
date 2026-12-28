@@ -13,14 +13,17 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.qashyapp.qashy.data.Bend
 import com.qashyapp.qashy.data.Clarity
+import com.qashyapp.qashy.data.Ground
 
 /** What glass is made of, in the colors of the day. */
 @Immutable
@@ -54,9 +57,18 @@ data class Glass(
     val sheet: Float,
     /** How solid a widget is over the wallpaper, which it can't blur. */
     val widget: Float,
+    /** What dark glass lies on, in the colors of [tones]. Null is the three [glows]. */
+    val ground: Ground?,
+    val tones: Tones,
 )
 
-internal fun glassFor(dark: Boolean, clarity: Clarity, bend: Bend, glows: List<Color>): Glass {
+internal fun glassFor(
+    colors: QashyColors,
+    clarity: Clarity,
+    bend: Bend,
+    glows: List<Color>,
+    ground: Ground = Ground.Water,
+): Glass {
     val tinted = clarity == Clarity.Tinted
     // Only a little blur, or there is nothing left at the edge to see bending.
     val blur = if (tinted) 4.dp else 2.5.dp
@@ -72,14 +84,16 @@ internal fun glassFor(dark: Boolean, clarity: Clarity, bend: Bend, glows: List<C
         Bend.High -> 60.dp
     }
     val deep = bend != Bend.Low
-    return if (dark) {
+    return if (colors.isDark) {
         Glass(
             glows = glows,
+            ground = ground,
+            tones = colors.tones,
             glow = 0.55f,
             sheen = listOf(Color.White.copy(alpha = 0.05f), Color.Transparent, Color.White.copy(alpha = 0.02f)),
             rim = Color.White.copy(alpha = 0.42f),
             rimFaint = Color.White.copy(alpha = 0.06f),
-            tint = if (tinted) Color(0xFF143448).copy(alpha = 0.55f) else Color(0xFF2B5572).copy(alpha = 0.24f),
+            tint = if (tinted) colors.tones.tinted.copy(alpha = 0.55f) else colors.tones.clear.copy(alpha = 0.24f),
             blur = blur,
             edge = edge,
             bend = reach,
@@ -87,17 +101,20 @@ internal fun glassFor(dark: Boolean, clarity: Clarity, bend: Bend, glows: List<C
             button = button,
             limit = 0.34f,
             shade = Color(0xFF000810).copy(alpha = 0.45f),
-            mark = Color(0xFFAAD2EB).copy(alpha = 0.14f),
+            mark = colors.tones.pale.copy(alpha = 0.14f),
             sheet = if (tinted) 0.86f else 0.72f,
             widget = if (tinted) 0.9f else 0.78f,
         )
     } else {
         Glass(
             glows = glows,
+            // Light glass keeps its three soft lights.
+            ground = null,
+            tones = colors.tones,
             glow = 0.42f,
             sheen = listOf(Color.White.copy(alpha = 0.3f), Color.Transparent, Color.White.copy(alpha = 0.16f)),
             rim = Color.White,
-            rimFaint = Color(0xFF0C2430).copy(alpha = 0.08f),
+            rimFaint = colors.ink.copy(alpha = 0.08f),
             tint = Color.White.copy(alpha = if (tinted) 0.68f else 0.46f),
             blur = blur,
             edge = edge,
@@ -106,7 +123,7 @@ internal fun glassFor(dark: Boolean, clarity: Clarity, bend: Bend, glows: List<C
             button = button,
             limit = 0.66f,
             shade = Color(0xFF143C55).copy(alpha = 0.18f),
-            mark = Color(0xFF0C2430).copy(alpha = 0.08f),
+            mark = colors.ink.copy(alpha = 0.08f),
             sheet = if (tinted) 0.92f else 0.82f,
             widget = if (tinted) 0.88f else 0.74f,
         )
@@ -119,45 +136,76 @@ internal fun QashyColors.underGlass(): QashyColors = if (isDark) {
         card = Color.White.copy(alpha = 0.05f),
         well = Color.White.copy(alpha = 0.085f),
         line = Color.White.copy(alpha = 0.16f),
-        pill = Color(0xFFAAD2EB).copy(alpha = 0.16f),
+        pill = tones.pale.copy(alpha = 0.16f),
     )
 } else {
     copy(
         card = Color.White.copy(alpha = 0.6f),
         well = Color.White.copy(alpha = 0.66f),
-        line = Color(0xFF0C2430).copy(alpha = 0.14f),
-        pill = Color(0xFF0C2430).copy(alpha = 0.09f),
+        line = ink.copy(alpha = 0.14f),
+        pill = ink.copy(alpha = 0.09f),
     )
 }
 
 /** On a light sheet glass's own wells would be white on white, so there they are inked. */
 internal fun QashyColors.onLightSheet(): QashyColors = copy(
-    card = Color(0xFF0C2430).copy(alpha = 0.04f),
-    well = Color(0xFF0C2430).copy(alpha = 0.06f),
-    line = Color(0xFF0C2430).copy(alpha = 0.12f),
+    card = ink.copy(alpha = 0.04f),
+    well = ink.copy(alpha = 0.06f),
+    line = ink.copy(alpha = 0.12f),
 )
 
-/** What lies behind everything under glass: the background with three soft lights on it. */
+/** What lies behind everything under glass. */
 fun Modifier.ambient(background: Color, glass: Glass): Modifier = drawWithCache {
-    val radius = 220.dp.toPx()
-    val spots = listOf(
-        Offset(size.width * 0.67f, size.height * 0.06f),
-        Offset(size.width * -0.05f, size.height * 0.49f),
-        Offset(size.width * 0.79f, size.height * 0.88f),
-    )
-    val strengths = floatArrayOf(1f, 0.7f, 0.8f)
-    val lights = glass.glows.mapIndexed { index, color ->
-        Brush.radialGradient(
-            listOf(color.copy(alpha = glass.glow * strengths[index]), color.copy(alpha = 0f)),
-            spots[index],
+    val draw = lights(size, background, glass)
+    onDrawBehind(draw)
+}
+
+/** The same, for a picture of a page that has it behind it. */
+internal fun DrawScope.ambient(background: Color, glass: Glass) = lights(size, background, glass)()
+
+/** A soft round light: its color, how strong it is at the middle, where that is and how far it reaches. */
+private class Light(val color: Color, val strength: Float, val x: Float, val y: Float, val reach: Dp)
+
+private fun Density.lights(size: Size, background: Color, glass: Glass): DrawScope.() -> Unit {
+    val tones = glass.tones
+    val main = glass.glows.firstOrNull() ?: tones.pale
+    if (glass.ground == Ground.Water) {
+        val water = Brush.verticalGradient(0f to tones.water[0], 0.38f to tones.water[1], 1f to tones.water[2], endY = size.height)
+        return { drawRect(water) }
+    }
+    val (under, spots) = when (glass.ground) {
+        Ground.Night -> tones.night to listOf(Light(tones.pale, 0.11f, 0.5f, 0f, 340.dp))
+        Ground.OneLight -> tones.dusk to listOf(
+            Light(main, 0.22f, 0.67f, 0f, 320.dp),
+            Light(main, 0.09f, 0.2f, 1f, 260.dp),
+        )
+        else -> background to glass.glows.mapIndexed { index, color ->
+            val spot = THREE[index]
+            Light(color, glass.glow * spot.strength, spot.x, spot.y, spot.reach)
+        }
+    }
+    val lit = spots.map { light ->
+        val center = Offset(size.width * light.x, size.height * light.y)
+        val radius = light.reach.toPx()
+        val brush = Brush.radialGradient(
+            listOf(light.color.copy(alpha = light.strength), light.color.copy(alpha = 0f)),
+            center,
             radius,
         )
+        Triple(brush, radius, center)
     }
-    onDrawBehind {
-        drawRect(background)
-        lights.forEachIndexed { index, light -> drawCircle(light, radius, spots[index]) }
+    return {
+        drawRect(under)
+        lit.forEach { (brush, radius, center) -> drawCircle(brush, radius, center) }
     }
 }
+
+/** Where light glass has its three lights, and how strong each is of [Glass.glow]. */
+private val THREE = listOf(
+    Light(Color.Unspecified, 1f, 0.67f, 0.06f, 220.dp),
+    Light(Color.Unspecified, 0.7f, -0.05f, 0.49f, 220.dp),
+    Light(Color.Unspecified, 0.8f, 0.79f, 0.88f, 220.dp),
+)
 
 /**
  * The fill of a card, a well or a button. Under glass it also has a little light on it, and a lit edge.
@@ -191,7 +239,8 @@ fun Modifier.lit(shape: Shape, glass: Glass): Modifier = lit(shape, glass.sheen,
 
 private fun Modifier.lit(shape: Shape, light: List<Color>, edge: Color, faint: Color): Modifier = drawWithCache {
     val line = 1.dp.toPx()
-    val inner = Size(size.width - line, size.height - line)
+    // A corner less than nothing is refused.
+    val inner = Size((size.width - line).coerceAtLeast(0f), (size.height - line).coerceAtLeast(0f))
     val outline = shape.createOutline(inner, layoutDirection, this)
     val sheen = Brush.linearGradient(
         0f to light[0],

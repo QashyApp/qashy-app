@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -48,16 +49,31 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.Look
+import com.qashyapp.qashy.data.Paints
 import com.qashyapp.qashy.data.Spacing
 import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.ui.LiquidPress
+import com.qashyapp.qashy.ui.LocalBlurOn
 import com.qashyapp.qashy.ui.LocalSheets
 import com.qashyapp.qashy.ui.behindSheets
 import com.qashyapp.qashy.ui.PressScale
+import com.qashyapp.qashy.ui.rememberBlurOn
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.hypot
 import kotlin.math.max
+
+/** What dark glass is tinted with, clear and tinted, and the pale tone of what lies on it. */
+@Immutable
+data class Tones(
+    val clear: Color = Color(0xFF2B5572),
+    val tinted: Color = Color(0xFF143448),
+    val pale: Color = Color(0xFFAAD2EB),
+    /** What dark glass lies on: water from top to bottom, a night sky, or the dusk behind one light. */
+    val water: List<Color> = listOf(Color(0xFF10303F), Color(0xFF0A1E2A), Color(0xFF040C12)),
+    val night: Color = Color(0xFF05090C),
+    val dusk: Color = Color(0xFF07141D),
+)
 
 @Immutable
 data class QashyColors(
@@ -78,6 +94,7 @@ data class QashyColors(
     val onOverWash: Color,
     val accent: Color,
     val onAccent: Color,
+    val tones: Tones = Tones(),
 ) {
     val isDark: Boolean get() = background.luminance() < 0.5f
 
@@ -89,6 +106,18 @@ data class QashyColors(
             val contrast = (maxOf(accent.luminance(), under) + 0.05f) / (minOf(accent.luminance(), under) + 0.05f)
             return if (contrast >= 3f) accent else ink
         }
+
+    /**
+     * The accent as rings, bars, outlines and the cursor are drawn. In Light it goes down its own
+     * hue until it shows, where a pale one would be lost. Filled buttons keep the bright one.
+     */
+    val mark: Color by lazy { if (isDark) accent else seen(accent, well.compositeOver(background)) }
+
+    /** What a ring or a bar has still to fill, on a card or on the page. */
+    val track: Color get() = if (isDark) line else well
+
+    /** The same on a well, where a well would not show. */
+    val trackOnWell: Color get() = if (isDark) line else card
 }
 
 val Accent.color: Color
@@ -124,13 +153,44 @@ fun ThemeMode.isDark(context: Context): Boolean = when (this) {
     ThemeMode.System -> context.resources.configuration.isNightModeActive
 }
 
-internal fun colorsFor(context: Context, theme: ThemeMode, accent: Accent): QashyColors {
+internal fun colorsFor(context: Context, theme: ThemeMode, paints: Paints): QashyColors {
     val dark = theme.isDark(context)
-    val own = ownColors(dark, accent)
-    if (accent != Accent.Wallpaper) return own
-    // Android's colors from the wallpaper. What is over budget stays Qashy's red.
+    var colors = ownColors(dark, paints.accent)
+    if (paints.accent == Accent.Wallpaper && paints.customAccent == null) colors = colors.fromWallpaper(context, dark)
+    // A background picked by hand tints Qashy's own surfaces, and leaves the accent as it is.
+    paints.customBackground?.let {
+        colors = ownColors(dark, paints.accent).tinted(rgbColor(it)).copy(accent = colors.accent, onAccent = colors.onAccent)
+    }
+    paints.customAccent?.let { colors = colors.accented(rgbColor(it)) }
+    return colors
+}
+
+/** [color] as the accent, shifted if need be until it shows on the card. */
+internal fun QashyColors.accented(color: Color): QashyColors {
+    val accent = seen(color, card)
+    return copy(accent = accent, onAccent = inkOn(accent))
+}
+
+/** These colors on a card of [card] instead of their own, with writing, red and accent that show on it. */
+internal fun QashyColors.onCard(card: Color): QashyColors {
+    val ink = inkOn(card)
+    val over = seen(this.over, card)
+    return copy(
+        background = card,
+        card = card,
+        ink = ink,
+        muted = lerp(ink, card, 0.28f),
+        well = ink.copy(alpha = 0.12f),
+        pill = ink.copy(alpha = 0.16f),
+        over = over,
+        onOver = inkOn(over),
+    ).accented(accent)
+}
+
+/** Android's colors from the wallpaper. What is over budget stays Qashy's red. */
+private fun QashyColors.fromWallpaper(context: Context, dark: Boolean): QashyColors {
     val phone = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    return own.copy(
+    return copy(
         background = if (dark) phone.surface else phone.surfaceContainer,
         card = if (dark) phone.surfaceContainer else phone.surfaceContainerLowest,
         well = if (dark) phone.surfaceContainerLow else phone.surfaceContainerHighest,
@@ -142,6 +202,37 @@ internal fun colorsFor(context: Context, theme: ThemeMode, accent: Accent): Qash
         pill = phone.secondaryContainer,
         accent = phone.primary,
         onAccent = phone.onPrimary,
+        tones = Tones(
+            phone.secondaryContainer,
+            phone.surfaceContainerHigh,
+            phone.onSecondaryContainer,
+            water = listOf(phone.surfaceContainerHigh, lerp(phone.surface, Color.Black, 0.1f), lerp(phone.surface, Color.Black, 0.6f)),
+            night = lerp(phone.surface, Color.Black, 0.55f),
+            dusk = lerp(phone.surface, Color.Black, 0.35f),
+        ),
+    )
+}
+
+private fun QashyColors.tinted(tint: Color): QashyColors {
+    val hued = tinting(tint)
+    return copy(
+        background = hued(background),
+        card = hued(card),
+        well = hued(well),
+        sheet = hued(sheet),
+        nav = hued(nav),
+        ink = hued(ink),
+        muted = hued(muted),
+        line = hued(line),
+        pill = hued(pill),
+        tones = Tones(
+            hued(tones.clear),
+            hued(tones.tinted),
+            hued(tones.pale),
+            tones.water.map(hued),
+            hued(tones.night),
+            hued(tones.dusk),
+        ),
     )
 }
 
@@ -270,8 +361,8 @@ object Qashy {
 }
 
 /** The lights behind glass. With the wallpaper's colors they are the phone's too. */
-private fun glowsFor(context: Context, dark: Boolean, accent: Accent, main: Color): List<Color> {
-    if (accent != Accent.Wallpaper) return listOf(main, Color(0xFF3FD3E8), Color(0xFFD896F7))
+private fun glowsFor(context: Context, dark: Boolean, paints: Paints, main: Color): List<Color> {
+    if (paints.accent != Accent.Wallpaper || paints.customAccent != null) return listOf(main, Color(0xFF3FD3E8), Color(0xFFD896F7))
     val phone = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     return listOf(main, phone.tertiary, phone.secondary)
 }
@@ -293,17 +384,24 @@ private fun Shaped(look: Look, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun QashyTheme(theme: ThemeMode, accent: Accent, look: Look, content: @Composable () -> Unit) {
+fun QashyTheme(
+    theme: ThemeMode,
+    paints: Paints,
+    look: Look,
+    /** Nothing blurs: a sheet is solid, and what is under it stays sharp. */
+    solidSheets: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     val context = LocalContext.current
     // Read so that a change to the phone's dark theme or wallpaper is drawn.
     LocalConfiguration.current
-    val own = colorsFor(context, theme, accent)
+    val own = colorsFor(context, theme, paints)
     val glassNow = if (look.style != Style.Glass) {
         null
     } else {
-        val glows = glowsFor(context, own.isDark, accent, own.accent)
-        remember(own.isDark, look.clarity, look.bend, glows) {
-            glassFor(own.isDark, look.clarity, look.bend, glows)
+        val glows = glowsFor(context, own.isDark, paints, own.accent)
+        remember(own, look.clarity, look.bend, look.ground, glows) {
+            glassFor(own, look.clarity, look.bend, glows, look.ground)
         }
     }
     Changing(Shown(if (glassNow != null) own.underGlass() else own, glassNow)) { (colors, glass) ->
@@ -336,6 +434,7 @@ fun QashyTheme(theme: ThemeMode, accent: Accent, look: Look, content: @Composabl
                 LocalGlass provides glass,
                 LocalIndication provides if (glass != null) LiquidPress else PressScale,
                 LocalSheets provides sheets,
+                LocalBlurOn provides (glass != null && !solidSheets && rememberBlurOn()),
             ) {
                 // Sheets are windows of their own: what blurs under them is everything here.
                 Box(Modifier.behindSheets(0), propagateMinConstraints = true) { Shaped(look, content) }

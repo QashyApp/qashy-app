@@ -5,6 +5,8 @@ import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.HomeBlock
 import com.qashyapp.qashy.data.ThemeMode
+import com.qashyapp.qashy.data.hexColor
+import com.qashyapp.qashy.data.readColor
 import com.qashyapp.qashy.data.readSavedLooks
 import com.qashyapp.qashy.data.toJsonArray
 import com.qashyapp.qashy.db.Budget
@@ -37,7 +39,7 @@ private const val VERSION = 1
 private const val MOST_EVERY = 1200
 private const val MOST_SETTLED = 100_000
 private const val MOST_REMIND_DAYS = 365
-private const val MOST_PERIOD_DAYS = 36_600
+internal const val MOST_PERIOD_DAYS = 36_600
 private const val MOST_IMAGE_BYTES = 2 * 1024 * 1024
 private val DAYS = LocalDate.of(1900, 1, 1).toEpochDay()..LocalDate.of(2200, 12, 31).toEpochDay()
 
@@ -75,6 +77,8 @@ private fun BackupSettings.toJson() = JSONObject()
     .put("currency", currency)
     .put("theme", theme.name)
     .put("accent", accent.name)
+    .putOpt("customAccent", customAccent?.let(::hexColor))
+    .putOpt("customBackground", customBackground?.let(::hexColor))
     .put("budgetLook", budgetLook.name)
     .putOpt("homeBudget", homeBudget)
     .put("preserveHistory", preserveHistory)
@@ -263,6 +267,8 @@ private fun settings(json: JSONObject) = BackupSettings(
     preserveHistory = json.flag("preserveHistory"),
     look = json.maybe("look") { look(getJSONObject(it)) } ?: BackupLook(),
     savedLooks = json.optJSONArray("savedLooks")?.let(::readSavedLooks),
+    customAccent = readColor(json.opt("customAccent")),
+    customBackground = readColor(json.opt("customBackground")),
 )
 
 /**
@@ -286,6 +292,7 @@ private fun look(json: JSONObject) = BackupLook(
     style = json.choice("style"),
     clarity = json.choice("clarity"),
     bend = json.choice("bend"),
+    ground = json.choice("ground"),
 )
 
 private inline fun <reified T : Enum<T>> JSONObject.choice(key: String): T? = enumValues<T>().firstOrNull { it.name == opt(key) }
@@ -312,6 +319,7 @@ private fun BackupLook.toJson() = JSONObject()
     .putOpt("style", style?.name)
     .putOpt("clarity", clarity?.name)
     .putOpt("bend", bend?.name)
+    .putOpt("ground", ground?.name)
 
 internal fun category(json: JSONObject) = Category(
     id = json.text("id"),
@@ -377,7 +385,7 @@ internal fun subscription(json: JSONObject) = Subscription(
     updatedAt = json.long("updatedAt"),
 )
 
-private fun image(json: JSONObject): Image {
+internal fun image(json: JSONObject): Image {
     val bytes = Base64.getDecoder().decode(json.text("data"))
     check(bytes.size <= MOST_IMAGE_BYTES)
     return Image(json.text("id"), bytes)

@@ -118,7 +118,7 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics, settings: Setting
             backStack = backStack,
             onBack = {
                 if (backStack.last() == Step.Custom) app.leaveOwn()
-                backStack.removeLastOrNull()
+                setup.back()
             },
             transitionSpec = { slide(1) },
             popTransitionSpec = back,
@@ -140,7 +140,7 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics, settings: Setting
                             onCopy = copy,
                         )
                         Step.Currency -> CurrencyStep(setup, onNext = { go(Step.Lock) })
-                        Step.Lock -> LockStep(setup, onNext = {
+                        Step.Lock -> LockStep(setup, biometrics, onNext = {
                             go(
                                 when {
                                     setup.lock == LockChoice.Password -> Step.Password
@@ -151,7 +151,7 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics, settings: Setting
                                 },
                             )
                         })
-                        Step.Password -> PasswordStep(setup, onNext = {
+                        Step.Password -> PasswordStep(setup, biometrics, onNext = {
                             go(
                                 when {
                                     setup.restored != null -> Step.Done
@@ -198,8 +198,7 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics, settings: Setting
             },
         )
         if (current.progress > 0) {
-            val goBack: () -> Unit = { backStack.removeLastOrNull() }
-            Header(current.progress, onBack = goBack.takeIf { backStack.size > 1 })
+            Header(current.progress, onBack = setup::back.takeIf { backStack.size > 1 })
         }
     }
     OpenBackupSheet(setup.opener)
@@ -237,7 +236,7 @@ private fun Header(progress: Int, onBack: (() -> Unit)?) {
         ) {
             for (segment in 1..4) {
                 val color by animateColorAsState(
-                    if (segment <= progress) Qashy.colors.accent else Qashy.colors.line,
+                    if (segment <= progress) Qashy.colors.mark else Qashy.colors.line,
                     label = "progress",
                 )
                 Box(Modifier.weight(1f).height(6.dp).background(color, RoundedCornerShape(3.dp)))

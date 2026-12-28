@@ -46,12 +46,12 @@ fun EraseSheet(onDismiss: () -> Unit, onErase: () -> Unit) {
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = Qashy.colors.ink, fontSize = 17.sp),
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
             lineLimits = TextFieldLineLimits.SingleLine,
-            cursorBrush = SolidColor(Qashy.colors.accent),
+            cursorBrush = SolidColor(Qashy.colors.mark),
             decorator = { field ->
                 Box(
                     Modifier
                         .heightIn(min = 56.dp)
-                        .pane(Qashy.colors.card, rounded(18.dp))
+                        .pane(Qashy.colors.well, rounded(18.dp))
                         .padding(horizontal = 18.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
@@ -70,7 +70,7 @@ fun EraseSheet(onDismiss: () -> Unit, onErase: () -> Unit) {
                     .pane(Qashy.colors.over, rounded(28.dp), filled = true),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(stringResource(R.string.erase_button), color = Qashy.colors.background, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text(stringResource(R.string.erase_button), color = Qashy.colors.onOver, fontWeight = FontWeight.Bold, fontSize = 17.sp)
             }
         }
     }

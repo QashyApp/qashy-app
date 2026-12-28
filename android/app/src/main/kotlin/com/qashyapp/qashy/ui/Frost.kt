@@ -8,14 +8,17 @@ import android.os.PowerManager
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.shadow.Shadow as DropShadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -32,6 +35,9 @@ import com.kyant.backdrop.shadow.Shadow
 import com.qashyapp.qashy.theme.Glass
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.lit
+
+/** What [rememberBlurOn] says, asked once for all of the app. */
+internal val LocalBlurOn = compositionLocalOf { true }
 
 /**
  * False while the phone saves its battery: glass is then nearly solid. Android's own blur switch is not
@@ -77,9 +83,10 @@ internal fun Modifier.frosted(
     /** Where to leave a picture of this glass, for glass above it to look through. */
     into: LayerBackdrop? = null,
 ): Modifier {
-    if (!rememberBlurOn()) {
+    if (!LocalBlurOn.current) {
         val solid = tint.compositeOver(Qashy.colors.sheet).copy(alpha = 0.97f)
-        return background(solid, shape()).lit(shape(), glass)
+        val shadow = DropShadow(radius = 20.dp, color = glass.shade, offset = DpOffset(0.dp, 8.dp))
+        return dropShadow(shape(), shadow).background(solid, shape()).lit(shape(), glass)
     }
     val dark = Qashy.colors.isDark
     return drawBackdrop(

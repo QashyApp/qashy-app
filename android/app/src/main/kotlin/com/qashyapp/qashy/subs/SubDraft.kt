@@ -84,8 +84,7 @@ class SubDraft(val editing: Subscription?, home: String, today: LocalDate) {
 
     fun chooseCurrency(code: String) {
         currency = code
-        // Yen has no cents to keep.
-        if (fractionDigits(code) == 0 && '.' in expression) expression = total.plain()
+        expression = Calculator.fit(expression, fractionDigits(code))
     }
 
     private val chosenUnit get() = when (cycle) {

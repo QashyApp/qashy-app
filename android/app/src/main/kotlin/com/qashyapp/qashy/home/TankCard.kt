@@ -3,9 +3,10 @@ package com.qashyapp.qashy.home
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.StartOffsetType
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -18,7 +19,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -30,6 +36,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -45,12 +53,17 @@ import com.qashyapp.qashy.budget.Standing
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.lit
 import com.qashyapp.qashy.theme.rounded
+import com.qashyapp.qashy.ui.LocalSheetHost
+import kotlinx.coroutines.flow.collectLatest
 
 /** How far below the top a full tank stays, clear of the words. */
 private val HEADROOM = 46.dp
 
 /** What is left standing in a tank that is over budget. */
 private val SPILLED = 28.dp
+
+/** How long a wave takes to pass, in milliseconds. */
+private const val WAVE = 4500
 
 /**
  * The budget as a tank that drains as it is spent, red once it is overspent. The dashed line is
@@ -60,21 +73,32 @@ private val SPILLED = 28.dp
 fun TankCard(standing: Standing, past: Boolean, line: String, spoken: String) {
     val over = standing.left < 0
     val tall = Qashy.room.card
-    val full = tall - HEADROOM
+    // Large text takes more of the top.
+    val full = tall - HEADROOM * LocalDensity.current.fontScale.coerceIn(1f, 1.4f)
     val share = when {
         // Read against the roomy tank, so that changing the room doesn't set the water moving.
         over -> SPILLED / (196.dp - HEADROOM)
         standing.limit <= 0 -> 0f
         else -> (standing.left.toFloat() / standing.limit).coerceIn(0f, 1f)
     }
-    val level = remember { Animatable(0f) }
-    LaunchedEffect(share) { level.animateTo(share, spring(dampingRatio = 0.6f, stiffness = 90f)) }
-    val phase by rememberInfiniteTransition(label = "wave").animateFloat(
-        0f,
-        1f,
-        infiniteRepeatable(tween(4500, easing = LinearEasing)),
-        label = "phase",
-    )
+    // It fills the first time it is seen, and is simply there when it is scrolled back to.
+    var filled by rememberSaveable { mutableStateOf(false) }
+    val level = remember { Animatable(if (filled) share else 0f) }
+    LaunchedEffect(share) {
+        filled = true
+        level.animateTo(share, spring(dampingRatio = 0.6f, stiffness = 90f))
+    }
+    var phase by remember { mutableFloatStateOf(0f) }
+    val window = LocalWindowInfo.current
+    val sheets = LocalSheetHost.current
+    LaunchedEffect(window, sheets) {
+        // The water lies still while there is none, or while something is over it, and goes on from where it was.
+        snapshotFlow { level.value > 0f && window.isWindowFocused && sheets.up == 0 }.collectLatest { moving ->
+            if (!moving) return@collectLatest
+            val from = StartOffset((phase * WAVE).toInt(), StartOffsetType.FastForward)
+            animate(0f, 1f, animationSpec = infiniteRepeatable(tween(WAVE, easing = LinearEasing), initialStartOffset = from)) { at, _ -> phase = at }
+        }
+    }
     val elapsed = standing.elapsed?.takeIf { !past && !over }
     val liquid by animateColorAsState(if (over) Qashy.colors.over else Qashy.colors.accent, label = "liquid")
     val card by animateColorAsState(if (over) Qashy.colors.overWash else Qashy.colors.well, label = "card")

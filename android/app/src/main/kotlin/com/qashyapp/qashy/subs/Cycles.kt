@@ -79,9 +79,13 @@ fun Subscription.reminderDays(): List<LocalDate> {
     return (early + due).distinct()
 }
 
-/** The first day from [from] on which any reminder goes out. */
+/** The subscription at its first charge on or after [day], as if any before it had been settled. */
+fun Subscription.from(day: LocalDate): Subscription =
+    copy(settled = generateSequence(settled) { it + 1 }.first { !chargeDay(it).isBefore(day) })
+
+/** The first day from [from] on which any reminder goes out. One still unpaid doesn't hold up the next. */
 fun List<Subscription>.nextReminder(from: LocalDate): LocalDate? =
-    flatMap { it.reminderDays() }.filter { !it.isBefore(from) }.minOrNull()
+    flatMap { it.from(from).reminderDays() }.filter { !it.isBefore(from) }.minOrNull()
 
 /** How many days from [today] until [due]; negative once it has passed. */
 fun daysUntil(today: LocalDate, due: LocalDate): Int = ChronoUnit.DAYS.between(today, due).toInt()

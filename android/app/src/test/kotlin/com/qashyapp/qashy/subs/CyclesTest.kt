@@ -94,9 +94,28 @@ class CyclesTest {
         assertEquals(listOf(day(12, 25), day(12, 28)), sub.reminderDays())
         assertEquals(day(12, 25), listOf(sub).nextReminder(TODAY))
         assertEquals(day(12, 28), listOf(sub).nextReminder(TODAY.plusDays(1)))
-        assertNull(listOf(sub).nextReminder(day(12, 29)))
+        // Still unpaid, it doesn't hold back the next one.
+        assertEquals(day(1, 25, 2027), listOf(sub).nextReminder(day(12, 29)))
         assertEquals(emptyList<LocalDate>(), sub.copy(paused = true).reminderDays())
         assertEquals(emptyList<LocalDate>(), sub.copy(remindDays = null).reminderDays())
+        assertNull(listOf(sub.copy(paused = true), sub.copy(remindDays = null)).nextReminder(TODAY))
+    }
+
+    @Test
+    fun anUnpaidChargeStandsAsideForTheNext() {
+        // Unpaid since October, on the 31st, which November doesn't have.
+        val sub = subscription(day(10, 31), remindDays = 3)
+        assertEquals(day(11, 30), sub.from(day(11, 1)).due)
+        assertEquals(day(12, 31), sub.from(TODAY).due)
+        assertEquals(day(2, 28, 2027), sub.from(day(2, 1, 2027)).due)
+        assertEquals(day(12, 28), listOf(sub).nextReminder(TODAY))
+        // One due that very day stays, and so does one still to come.
+        assertEquals(sub, sub.from(day(10, 31)))
+        assertEquals(sub, sub.from(day(9, 1)))
+        // Weekly, reminded of further ahead than it comes round: only days still to come count.
+        val weekly = subscription(day(12, 11), unit = WEEK, remindDays = 10)
+        assertEquals(day(12, 25), listOf(weekly).nextReminder(TODAY))
+        assertEquals(day(1, 1, 2027), listOf(weekly).nextReminder(TODAY.plusDays(1)))
     }
 
     @Test
