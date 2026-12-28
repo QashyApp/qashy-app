@@ -335,6 +335,25 @@ class SyncTest {
     }
 
     @Test
+    fun aPhoneFilledFromAnotherPairsWithIt() = runBlocking {
+        val a = phone("a")
+        a.starts()
+        DatabaseFile(context, "b.db").open(null).run {
+            sync().save(sync().state().copy(phone = a.id))
+            SyncStore(this, "Other").renew()
+            close()
+        }
+        val b = phone("b")
+        assertTrue(a.id != b.id)
+        handOver(a, b) { b.store.take(it.inputStream, it.outputStream, a.id) }.getOrThrow()
+        assertEquals(setOf(a.id, b.id), b.store.members().map { it.id }.toSet())
+
+        // In a group, the others know it by its id.
+        b.store.renew()
+        assertEquals(b.id, b.store.phone())
+    }
+
+    @Test
     fun anExpenseAddedToADeletedCategoryFollowsTheOthers() = runBlocking {
         val a = phone("a")
         val b = phone("b")

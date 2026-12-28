@@ -103,6 +103,8 @@ class SyncHub(
     /** Adding a device. [fresh] is a phone still in first setup. Needs the records open. */
     suspend fun pairing(fresh: Boolean, settings: suspend () -> Map<String, String>): PairingFlow {
         val store = store(locker.database())
+        // A phone filled from another before either was in a group has that one's id.
+        if (!identity.exists()) store.renew()
         val name = Pairing.clean(
             android.provider.Settings.Global.getString(context.contentResolver, android.provider.Settings.Global.DEVICE_NAME)
                 ?: Build.MODEL,

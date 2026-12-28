@@ -38,6 +38,9 @@ sealed interface PairState {
     /** This phone takes the other's records, once its owner says so. [group] is who already syncs. */
     data class Joining(val name: String, val group: List<String>) : PairState
 
+    /** This phone gives its records, once the other's owner has said so. */
+    data class Waiting(val name: String) : PairState
+
     data class Copying(val name: String) : PairState
 
     data class Done(val name: String, val formed: Boolean, val took: Boolean) : PairState
@@ -193,7 +196,11 @@ class PairingFlow(
 
         val mine = store.standing(fresh)
         val theirs = turns({ output.send(mine.toJson()) }) { standing(input.receive(SHORT_MESSAGE)) }
-        check(theirs.phone != mine.phone) { "A copy of this phone" }
+        if (theirs.phone == mine.phone) {
+            // One was filled from the other. Trying again works, now that this one goes by a new id.
+            store.renew()
+            error("A copy of this phone")
+        }
         var role = role(mine, theirs, calling)
         val formed = forming(mine, theirs)
         if (role == Role.Choose) {
@@ -208,8 +215,9 @@ class PairingFlow(
 
         when (role) {
             Role.Give -> {
-                _state.value = PairState.Copying(name)
+                _state.value = PairState.Waiting(name)
                 check(input.receive(SHORT_MESSAGE).get("join") == true)
+                _state.value = PairState.Copying(name)
                 if (leftBehind(mine, theirs)) store.leave()
                 val other = Member(theirs.phone, name, otherKey.encoded, meeting.guarded)
                 store.give(input, output, self, other, settings())

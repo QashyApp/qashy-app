@@ -151,9 +151,19 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
         val me = dao.members().firstOrNull { it.id == self }
         if (me == null || me.key.contentEquals(key)) return@withWriteTransaction false
         forgetGroup()
-        dao.save(dao.state().copy(phone = UUID.randomUUID().toString().replace("-", "")))
+        dao.save(dao.state().copy(phone = newId()))
         true
     }
+
+    /**
+     * Takes a new id, unless in a group: a phone filled from another has that one's, and two with the
+     * same id can't pair.
+     */
+    suspend fun renew() = database.withWriteTransaction {
+        if (dao.members().isEmpty()) dao.save(dao.state().copy(phone = newId()))
+    }
+
+    private fun newId() = UUID.randomUUID().toString().replace("-", "")
 
     /** Forgets the group and keeps the records. */
     suspend fun leave() = database.withWriteTransaction { forgetGroup() }
