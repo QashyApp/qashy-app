@@ -13,7 +13,6 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.lerp
 import com.qashyapp.qashy.AppRequest
-import com.qashyapp.qashy.MainActivity
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.budget.chosen
 import com.qashyapp.qashy.data.Ledger
@@ -27,6 +26,7 @@ import com.qashyapp.qashy.db.Subscription
 import com.qashyapp.qashy.logo.Art
 import com.qashyapp.qashy.money.convert
 import com.qashyapp.qashy.money.formatMoney
+import com.qashyapp.qashy.opening
 import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.subs.due
 import com.qashyapp.qashy.theme.colorsFor
@@ -228,22 +228,13 @@ class Widgets(
                 setIcon(R.id.picture, "setImageIcon", Icon.createWithBitmap(painter.bitmap), Icon.createWithBitmap(night.bitmap))
             }
             setContentDescription(R.id.picture, drawn.spoken)
-            setOnClickPendingIntent(R.id.picture, open(drawn.opens))
+            setOnClickPendingIntent(R.id.picture, context.opening(drawn.opens))
             setViewVisibility(R.id.add_top, if (drawn.add == Add.Top) View.VISIBLE else View.GONE)
             setViewVisibility(R.id.add_bottom, if (drawn.add == Add.Bottom) View.VISIBLE else View.GONE)
-            setOnClickPendingIntent(R.id.add_top, open(AppRequest.NewExpense))
-            setOnClickPendingIntent(R.id.add_bottom, open(AppRequest.NewExpense))
+            setOnClickPendingIntent(R.id.add_top, context.opening(AppRequest.NewExpense))
+            setOnClickPendingIntent(R.id.add_bottom, context.opening(AppRequest.NewExpense))
         }
     }
-
-    private fun open(request: AppRequest): PendingIntent = PendingIntent.getActivity(
-        context,
-        0,
-        Intent(context, MainActivity::class.java)
-            .setAction(request.action)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
 
     private fun message(painter: Painter, title: Int, detail: Int, opens: AppRequest, locked: Boolean = false): Face {
         val words = context.getString(title)

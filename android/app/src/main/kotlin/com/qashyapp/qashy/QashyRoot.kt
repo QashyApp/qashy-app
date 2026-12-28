@@ -102,6 +102,7 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                     Box(behind, propagateMinConstraints = true) { when (shown) {
                         Screen.Locked -> UnlockScreen(
                             locker = container.locker,
+                            gate = container.gate,
                             biometrics = biometrics,
                             onOpen = app::enter,
                             onErase = {

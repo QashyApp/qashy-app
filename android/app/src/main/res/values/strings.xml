@@ -158,6 +158,7 @@
     <string name="unlock_fingerprint">Use fingerprint</string>
     <string name="use_password">Use password</string>
     <string name="wrong_password">Wrong password</string>
+    <string name="unlock_failed">Couldn\'t unlock. Try again.</string>
     <string name="forgot_password">Forgot password?</string>
     <string name="erase_title">Erase Qashy?</string>
     <string name="erase_detail">Everything on this phone is deleted: your data, your password and your settings. This can\'t be undone. A Google backup made earlier stays until the next one replaces it.</string>

@@ -16,7 +16,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.qashyapp.qashy.lock.Biometrics
-import com.qashyapp.qashy.lock.LockDelay
 import com.qashyapp.qashy.sync.SYNC_ANDROID
 import com.qashyapp.qashy.sync.SyncService
 import kotlinx.coroutines.flow.first
@@ -61,12 +60,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun ask(intent: Intent) {
-        AppRequest.of(intent.action)?.let { container.request.value = it }
+        // Opened plainly, the app forgets what a widget asked for before.
+        container.request.value = AppRequest.of(intent.action)
     }
 
     override fun onStart() {
         super.onStart()
-        viewModel.settings.value?.let(container.gate::comeBack)
+        container.gate.comeBack()
         // Notifications may just have been allowed, which brings today's reminders out.
         container.inBackground { container.reminders.schedule() }
     }
@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         // Turning the phone rebuilds the screen without anyone leaving.
         if (!isChangingConfigurations) {
-            container.gate.leave(viewModel.settings.value?.lockDelay ?: LockDelay.OneMinute)
+            container.gate.leave(viewModel.settings.value)
             // Catches what nothing else announces, such as an exchange rate that has just arrived.
             container.inBackground { container.widgets.refresh() }
         }
