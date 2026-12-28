@@ -7,6 +7,7 @@ import com.qashyapp.qashy.data.Bend
 import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.Clarity
 import com.qashyapp.qashy.data.Corners
+import com.qashyapp.qashy.data.Ground
 import com.qashyapp.qashy.data.HomeBlock
 import com.qashyapp.qashy.data.HomeLayout
 import com.qashyapp.qashy.data.Look
@@ -41,6 +42,7 @@ data class BackupLook(
     val style: Style? = null,
     val clarity: Clarity? = null,
     val bend: Bend? = null,
+    val ground: Ground? = null,
 ) {
     fun over(look: Look) = Look(
         corners ?: look.corners,
@@ -59,6 +61,7 @@ data class BackupLook(
         style ?: look.style,
         clarity ?: look.clarity,
         bend ?: look.bend,
+        ground ?: look.ground,
     )
 }
 
@@ -73,6 +76,9 @@ data class BackupSettings(
     val look: BackupLook = BackupLook(),
     /** The saved looks. Null from a backup made before there were any, which leaves the phone's own. */
     val savedLooks: List<SavedLook>? = null,
+    /** Colors picked by hand. Null is none, which a restore puts back too, as it does the accent. */
+    val customAccent: Int? = null,
+    val customBackground: Int? = null,
 )
 
 /** The lock chosen in first setup, for a restore made there. */

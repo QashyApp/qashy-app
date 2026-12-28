@@ -92,8 +92,12 @@ class AppViewModel(
         viewModelScope.launch { store.setTheme(theme) }
     }
 
-    fun setAccent(accent: Accent) {
-        viewModelScope.launch { store.setAccent(accent) }
+    fun setAccent(accent: Accent, custom: Int?) {
+        viewModelScope.launch { store.setAccent(accent, custom) }
+    }
+
+    fun setBackground(custom: Int?) {
+        viewModelScope.launch { store.setBackground(custom) }
     }
 
     fun setLook(change: (Look) -> Look) {
@@ -142,7 +146,14 @@ class AppViewModel(
     }
 
     private fun Settings.dressedAs(other: Settings) =
-        copy(theme = other.theme, accent = other.accent, budgetLook = other.budgetLook, look = other.look)
+        copy(
+            theme = other.theme,
+            accent = other.accent,
+            customAccent = other.customAccent,
+            customBackground = other.customBackground,
+            budgetLook = other.budgetLook,
+            look = other.look,
+        )
 
     override fun onCleared() = screens.clear()
 }

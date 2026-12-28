@@ -12,6 +12,7 @@ import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.lerp
+import com.qashyapp.qashy.data.paints
 import com.qashyapp.qashy.AppRequest
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.budget.chosen
@@ -171,7 +172,7 @@ class Widgets(
         fun tile(theme: ThemeMode) = tileBitmap(
             drawing,
             title,
-            colorsFor(context, theme, current.accent),
+            colorsFor(context, theme, current.paints),
             context.resources.getFont(R.font.bricolage_bold),
             (TILE_DP * context.resources.displayMetrics.density).roundToInt(),
         )
@@ -280,7 +281,7 @@ internal fun painter(
     density: Float,
     night: Boolean = false,
 ): Painter {
-    val own = colorsFor(context, theme, current.accent)
+    val own = colorsFor(context, theme, current.paints)
     val glass = if (current.look.style != Style.Glass) {
         null
     } else {

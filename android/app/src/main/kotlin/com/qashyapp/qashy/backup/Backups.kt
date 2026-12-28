@@ -112,12 +112,12 @@ class Backups(
 }
 
 private fun Settings.carried() =
-    BackupSettings(currency, theme, accent, budgetLook, homeBudget, preserveHistory, look.carried(), savedLooks)
+    BackupSettings(currency, theme, accent, budgetLook, homeBudget, preserveHistory, look.carried(), savedLooks, customAccent, customBackground)
 
 private fun Look.carried() = BackupLook(
     corners, spacing, bar, plus, names,
     expenses.left, expenses.right, budgets.left, budgets.right, subs.left, subs.right,
-    home.order, home.hidden, style, clarity, bend,
+    home.order, home.hidden, style, clarity, bend, ground,
 )
 
 /** The backup's budgets taken apart again into the rows they are stored as. */

@@ -7,6 +7,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.qashyapp.qashy.data.paints
 import com.qashyapp.qashy.backup.BackupFile
 import com.qashyapp.qashy.backup.Backups
 import com.qashyapp.qashy.backup.Documents
@@ -91,7 +92,7 @@ class AppContainer(context: Context) {
                 locker.passwordOn,
                 settings.settings.map {
                     listOf(
-                        it.setupDone, it.currency, it.theme, it.accent, it.homeBudget, it.budgetLook, it.lockedWidgets,
+                        it.setupDone, it.currency, it.theme, it.paints, it.homeBudget, it.budgetLook, it.lockedWidgets,
                         it.widgetLooks, it.look.style, it.look.clarity,
                     )
                 }.distinctUntilChanged(),

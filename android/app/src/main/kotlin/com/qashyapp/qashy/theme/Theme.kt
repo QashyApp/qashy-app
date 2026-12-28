@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -48,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.Look
+import com.qashyapp.qashy.data.Paints
 import com.qashyapp.qashy.data.Spacing
 import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.ThemeMode
@@ -67,6 +69,10 @@ data class Tones(
     val clear: Color = Color(0xFF2B5572),
     val tinted: Color = Color(0xFF143448),
     val pale: Color = Color(0xFFAAD2EB),
+    /** What dark glass lies on: water from top to bottom, a night sky, or the dusk behind one light. */
+    val water: List<Color> = listOf(Color(0xFF10303F), Color(0xFF0A1E2A), Color(0xFF040C12)),
+    val night: Color = Color(0xFF05090C),
+    val dusk: Color = Color(0xFF07141D),
 )
 
 @Immutable
@@ -135,13 +141,25 @@ fun ThemeMode.isDark(context: Context): Boolean = when (this) {
     ThemeMode.System -> context.resources.configuration.isNightModeActive
 }
 
-internal fun colorsFor(context: Context, theme: ThemeMode, accent: Accent): QashyColors {
+internal fun colorsFor(context: Context, theme: ThemeMode, paints: Paints): QashyColors {
     val dark = theme.isDark(context)
-    val own = ownColors(dark, accent)
-    if (accent != Accent.Wallpaper) return own
-    // Android's colors from the wallpaper. What is over budget stays Qashy's red.
+    var colors = ownColors(dark, paints.accent)
+    if (paints.accent == Accent.Wallpaper && paints.customAccent == null) colors = colors.fromWallpaper(context, dark)
+    // A background picked by hand tints Qashy's own surfaces, and leaves the accent as it is.
+    paints.customBackground?.let {
+        colors = ownColors(dark, paints.accent).tinted(rgbColor(it)).copy(accent = colors.accent, onAccent = colors.onAccent)
+    }
+    paints.customAccent?.let {
+        val accent = seen(rgbColor(it), colors.card)
+        colors = colors.copy(accent = accent, onAccent = inkOn(accent))
+    }
+    return colors
+}
+
+/** Android's colors from the wallpaper. What is over budget stays Qashy's red. */
+private fun QashyColors.fromWallpaper(context: Context, dark: Boolean): QashyColors {
     val phone = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    return own.copy(
+    return copy(
         background = if (dark) phone.surface else phone.surfaceContainer,
         card = if (dark) phone.surfaceContainer else phone.surfaceContainerLowest,
         well = if (dark) phone.surfaceContainerLow else phone.surfaceContainerHighest,
@@ -153,7 +171,37 @@ internal fun colorsFor(context: Context, theme: ThemeMode, accent: Accent): Qash
         pill = phone.secondaryContainer,
         accent = phone.primary,
         onAccent = phone.onPrimary,
-        tones = Tones(phone.secondaryContainer, phone.surfaceContainerHigh, phone.onSecondaryContainer),
+        tones = Tones(
+            phone.secondaryContainer,
+            phone.surfaceContainerHigh,
+            phone.onSecondaryContainer,
+            water = listOf(phone.surfaceContainerHigh, lerp(phone.surface, Color.Black, 0.1f), lerp(phone.surface, Color.Black, 0.6f)),
+            night = lerp(phone.surface, Color.Black, 0.55f),
+            dusk = lerp(phone.surface, Color.Black, 0.35f),
+        ),
+    )
+}
+
+private fun QashyColors.tinted(tint: Color): QashyColors {
+    val hued = tinting(tint)
+    return copy(
+        background = hued(background),
+        card = hued(card),
+        well = hued(well),
+        sheet = hued(sheet),
+        nav = hued(nav),
+        ink = hued(ink),
+        muted = hued(muted),
+        line = hued(line),
+        pill = hued(pill),
+        tones = Tones(
+            hued(tones.clear),
+            hued(tones.tinted),
+            hued(tones.pale),
+            tones.water.map(hued),
+            hued(tones.night),
+            hued(tones.dusk),
+        ),
     )
 }
 
@@ -282,8 +330,8 @@ object Qashy {
 }
 
 /** The lights behind glass. With the wallpaper's colors they are the phone's too. */
-private fun glowsFor(context: Context, dark: Boolean, accent: Accent, main: Color): List<Color> {
-    if (accent != Accent.Wallpaper) return listOf(main, Color(0xFF3FD3E8), Color(0xFFD896F7))
+private fun glowsFor(context: Context, dark: Boolean, paints: Paints, main: Color): List<Color> {
+    if (paints.accent != Accent.Wallpaper || paints.customAccent != null) return listOf(main, Color(0xFF3FD3E8), Color(0xFFD896F7))
     val phone = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     return listOf(main, phone.tertiary, phone.secondary)
 }
@@ -305,17 +353,17 @@ private fun Shaped(look: Look, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun QashyTheme(theme: ThemeMode, accent: Accent, look: Look, content: @Composable () -> Unit) {
+fun QashyTheme(theme: ThemeMode, paints: Paints, look: Look, content: @Composable () -> Unit) {
     val context = LocalContext.current
     // Read so that a change to the phone's dark theme or wallpaper is drawn.
     LocalConfiguration.current
-    val own = colorsFor(context, theme, accent)
+    val own = colorsFor(context, theme, paints)
     val glassNow = if (look.style != Style.Glass) {
         null
     } else {
-        val glows = glowsFor(context, own.isDark, accent, own.accent)
-        remember(own, look.clarity, look.bend, glows) {
-            glassFor(own, look.clarity, look.bend, glows)
+        val glows = glowsFor(context, own.isDark, paints, own.accent)
+        remember(own, look.clarity, look.bend, look.ground, glows) {
+            glassFor(own, look.clarity, look.bend, glows, look.ground)
         }
     }
     Changing(Shown(if (glassNow != null) own.underGlass() else own, glassNow)) { (colors, glass) ->

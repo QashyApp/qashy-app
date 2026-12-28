@@ -1,6 +1,7 @@
 package com.qashyapp.qashy.backup
 
 import com.qashyapp.qashy.budget.Plan
+import com.qashyapp.qashy.data.Ground
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.BarStyle
 import com.qashyapp.qashy.data.Bend
@@ -161,6 +162,25 @@ class BackupTest {
         assertEquals(SavedLook("1", "Evening", ThemeMode.Dark, Accent.Blue, BudgetLook.Ring, Look(Corners.Sharp)), read[0])
         assertEquals(listOf("1", "3"), read.map { it.id })
         assertEquals("A name far longer than t", read[1].name)
+    }
+
+    @Test
+    fun `colors picked by hand come back, and anything else is no color`() {
+        val own = SavedLook(
+            "1", "Mine", ThemeMode.Dark, Accent.Blue, BudgetLook.Ring,
+            Look(style = Style.Glass, ground = Ground.Night),
+            customAccent = 0x00A1B2, customBackground = 0x702A7E,
+        )
+        val carried = backup.copy(
+            settings = backup.settings.copy(customAccent = 0x0F0F0F, customBackground = 0, savedLooks = listOf(own)),
+        )
+        assertSame(carried, backupFromJson(carried.toJson()))
+        val restoring = Restoring(carried.settings)
+        assertEquals(restoring, restoringFromJson(restoring.toJson()))
+        for (wrong in listOf("teal", "#12345", "#1234567", "#-12345", "#+12345", 5)) {
+            val read = backupFromJson(changed { getJSONObject("settings").put("customAccent", wrong) }).settings
+            assertNull("$wrong", read.customAccent)
+        }
     }
 
     @Test

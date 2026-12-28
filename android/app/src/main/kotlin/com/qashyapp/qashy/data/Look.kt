@@ -15,6 +15,9 @@ enum class Clarity { Clear, Tinted }
 /** How strongly the edges of floating glass bend what is under them. */
 enum class Bend { Low, Medium, High }
 
+/** What lies behind everything under dark glass: see-through water, a night sky, or one light of the accent. */
+enum class Ground { Water, Night, OneLight }
+
 /** The bar at the bottom: docked to the screen's edges, or a pill floating above them. */
 enum class BarStyle { Dock, Pill }
 
@@ -81,6 +84,7 @@ data class Look(
     /** For glass alone. */
     val clarity: Clarity = Clarity.Clear,
     val bend: Bend = Bend.Medium,
+    val ground: Ground = Ground.Water,
 ) {
     /** Where the + goes: beside needs the pill, so under a dock it waits in the corner. */
     val plusAt: PlusPlace
@@ -96,7 +100,7 @@ data class Look(
     private fun shown(): Look = if (style == Style.Glass) {
         copy(plus = plusAt)
     } else {
-        copy(plus = plusAt, clarity = Clarity.Clear, bend = Bend.Medium)
+        copy(plus = plusAt, clarity = Clarity.Clear, bend = Bend.Medium, ground = Ground.Water)
     }
 
     /** The ready-made glass one, as setup offers it. Every other choice stays. */

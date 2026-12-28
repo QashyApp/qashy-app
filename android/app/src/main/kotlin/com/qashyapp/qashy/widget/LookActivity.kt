@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.qashyapp.qashy.data.paints
 import com.qashyapp.qashy.QashyApp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.SystemBars
@@ -71,8 +72,8 @@ class LookActivity : ComponentActivity() {
         setContent {
             val settings by container.settings.settings.collectAsStateWithLifecycle(null)
             val current = settings ?: return@setContent
-            SystemBars(current.theme, current.accent)
-            QashyTheme(current.theme, current.accent, current.look) {
+            SystemBars(current.theme, current.paints)
+            QashyTheme(current.theme, current.paints, current.look) {
                 Looks(current, current.widgetLook(id)) { look ->
                     container.inBackground {
                         container.settings.setWidgetLook(id, look)
@@ -135,7 +136,7 @@ private fun Sample(look: WidgetLook, settings: Settings, chosen: Boolean) {
         // Drawn again when the phone turns dark or its wallpaper changes, too.
         val phone = LocalConfiguration.current
         val style = settings.look.style to settings.look.clarity
-        val picture = remember(look, wide, settings.theme, settings.accent, style, settings.currency, phone) {
+        val picture = remember(look, wide, settings.theme, settings.paints, style, settings.currency, phone) {
             val painter = painter(context, settings, settings.theme, wide, TALL.value, density)
             val day = LocalDate.of(2026, 1, 18)
             val standing = sample(settings.currency).standing(day, DayOfWeek.SUNDAY)

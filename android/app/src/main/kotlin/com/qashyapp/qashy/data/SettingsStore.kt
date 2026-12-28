@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -42,6 +43,10 @@ data class Settings(
     val currency: String = "ILS",
     val theme: ThemeMode = ThemeMode.Dark,
     val accent: Accent = Accent.Blue,
+    /** An accent picked by hand, as 0xRRGGBB, which stands in for [accent]. */
+    val customAccent: Int? = null,
+    /** A color picked to tint the app's surfaces with, as 0xRRGGBB. Null leaves them as they come. */
+    val customBackground: Int? = null,
     /** The Standard lock: the phone's fingerprint or PIN before the app is shown. */
     val biometricLock: Boolean = false,
     val lockDelay: LockDelay = LockDelay.OneMinute,
@@ -82,6 +87,11 @@ data class Settings(
     }
 }
 
+/** The app's colors as chosen: an accent or one picked by hand, and what its surfaces are tinted with. */
+data class Paints(val accent: Accent, val customAccent: Int? = null, val customBackground: Int? = null)
+
+val Settings.paints: Paints get() = Paints(accent, customAccent, customBackground)
+
 private val Context.settingsDataStore by preferencesDataStore(
     name = "settings",
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
@@ -91,6 +101,9 @@ private val SETUP_DONE = booleanPreferencesKey("setup_done")
 private val CURRENCY = stringPreferencesKey("currency")
 private val THEME = stringPreferencesKey("theme")
 private val ACCENT = stringPreferencesKey("accent")
+private val CUSTOM_ACCENT = intPreferencesKey("custom_accent")
+private val CUSTOM_BACKGROUND = intPreferencesKey("custom_background")
+private val GROUND = stringPreferencesKey("ground")
 private val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock")
 private val LOCK_DELAY = stringPreferencesKey("lock_delay")
 private val HIDE_RECENTS = booleanPreferencesKey("hide_recents")
@@ -225,6 +238,8 @@ class SettingsStore(context: Context) {
             it[CURRENCY] = backup.currency
             it[THEME] = backup.theme.name
             it[ACCENT] = backup.accent.name
+            it.put(CUSTOM_ACCENT, backup.customAccent)
+            it.put(CUSTOM_BACKGROUND, backup.customBackground)
             it[BUDGET_LOOK] = backup.budgetLook.name
             if (backup.homeBudget == null) it.remove(HOME_BUDGET) else it[HOME_BUDGET] = backup.homeBudget
             it[PRESERVE_HISTORY] = backup.preserveHistory
@@ -255,6 +270,8 @@ class SettingsStore(context: Context) {
         currency = from.settings.currency,
         theme = from.settings.theme,
         accent = from.settings.accent,
+        customAccent = from.settings.customAccent,
+        customBackground = from.settings.customBackground,
         budgetLook = from.settings.budgetLook,
         homeBudget = from.settings.homeBudget,
         preserveHistory = from.settings.preserveHistory,
@@ -269,8 +286,20 @@ class SettingsStore(context: Context) {
         store.edit { it[THEME] = theme.name }
     }
 
-    suspend fun setAccent(accent: Accent) {
-        store.edit { it[ACCENT] = accent.name }
+    /** [custom] is a color picked by hand, or null for [accent] as it comes. */
+    suspend fun setAccent(accent: Accent, custom: Int?) {
+        store.edit {
+            it[ACCENT] = accent.name
+            it.put(CUSTOM_ACCENT, custom)
+        }
+    }
+
+    suspend fun setBackground(custom: Int?) {
+        store.edit { it.put(CUSTOM_BACKGROUND, custom) }
+    }
+
+    private fun MutablePreferences.put(key: Preferences.Key<Int>, color: Int?) {
+        if (color == null) remove(key) else this[key] = color
     }
 
     suspend fun setBudgetLook(look: BudgetLook) {
@@ -287,6 +316,8 @@ class SettingsStore(context: Context) {
         store.edit {
             it[THEME] = from.theme.name
             it[ACCENT] = from.accent.name
+            it.put(CUSTOM_ACCENT, from.customAccent)
+            it.put(CUSTOM_BACKGROUND, from.customBackground)
             it[BUDGET_LOOK] = from.budgetLook.name
             it.put(from.look)
         }
@@ -323,6 +354,8 @@ class SettingsStore(context: Context) {
         val dressed = toSettings().wearing(saved)
         this[THEME] = dressed.theme.name
         this[ACCENT] = dressed.accent.name
+        put(CUSTOM_ACCENT, dressed.customAccent)
+        put(CUSTOM_BACKGROUND, dressed.customBackground)
         this[BUDGET_LOOK] = dressed.budgetLook.name
         put(dressed.look)
     }
@@ -387,6 +420,7 @@ class SettingsStore(context: Context) {
         this[STYLE] = look.style.name
         this[CLARITY] = look.clarity.name
         this[BEND] = look.bend.name
+        this[GROUND] = look.ground.name
     }
 
     private fun MutablePreferences.put(keys: SwipeKeys, swipes: Swipes) {
@@ -420,6 +454,7 @@ class SettingsStore(context: Context) {
             enumOr(this[STYLE], plain.style),
             enumOr(this[CLARITY], plain.clarity),
             enumOr(this[BEND], plain.bend),
+            enumOr(this[GROUND], plain.ground),
         )
     }
 
@@ -468,6 +503,8 @@ class SettingsStore(context: Context) {
             currency = this[CURRENCY] ?: defaults.currency,
             theme = enumOr(this[THEME], defaults.theme),
             accent = enumOr(this[ACCENT], defaults.accent),
+            customAccent = this[CUSTOM_ACCENT],
+            customBackground = this[CUSTOM_BACKGROUND],
             biometricLock = this[BIOMETRIC_LOCK] ?: defaults.biometricLock,
             lockDelay = enumOr(this[LOCK_DELAY], defaults.lockDelay),
             hideRecents = this[HIDE_RECENTS],

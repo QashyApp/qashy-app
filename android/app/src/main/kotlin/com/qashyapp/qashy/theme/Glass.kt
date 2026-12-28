@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.qashyapp.qashy.data.Bend
 import com.qashyapp.qashy.data.Clarity
+import com.qashyapp.qashy.data.Ground
 
 /** What glass is made of, in the colors of the day. */
 @Immutable
@@ -56,9 +57,18 @@ data class Glass(
     val sheet: Float,
     /** How solid a widget is over the wallpaper, which it can't blur. */
     val widget: Float,
+    /** What dark glass lies on, in the colors of [tones]. Null is the three [glows]. */
+    val ground: Ground?,
+    val tones: Tones,
 )
 
-internal fun glassFor(colors: QashyColors, clarity: Clarity, bend: Bend, glows: List<Color>): Glass {
+internal fun glassFor(
+    colors: QashyColors,
+    clarity: Clarity,
+    bend: Bend,
+    glows: List<Color>,
+    ground: Ground = Ground.Water,
+): Glass {
     val tinted = clarity == Clarity.Tinted
     // Only a little blur, or there is nothing left at the edge to see bending.
     val blur = if (tinted) 4.dp else 2.5.dp
@@ -77,6 +87,8 @@ internal fun glassFor(colors: QashyColors, clarity: Clarity, bend: Bend, glows: 
     return if (colors.isDark) {
         Glass(
             glows = glows,
+            ground = ground,
+            tones = colors.tones,
             glow = 0.55f,
             sheen = listOf(Color.White.copy(alpha = 0.05f), Color.Transparent, Color.White.copy(alpha = 0.02f)),
             rim = Color.White.copy(alpha = 0.42f),
@@ -96,6 +108,9 @@ internal fun glassFor(colors: QashyColors, clarity: Clarity, bend: Bend, glows: 
     } else {
         Glass(
             glows = glows,
+            // Light glass keeps its three soft lights.
+            ground = null,
+            tones = colors.tones,
             glow = 0.42f,
             sheen = listOf(Color.White.copy(alpha = 0.3f), Color.Transparent, Color.White.copy(alpha = 0.16f)),
             rim = Color.White,
@@ -139,7 +154,7 @@ internal fun QashyColors.onLightSheet(): QashyColors = copy(
     line = ink.copy(alpha = 0.12f),
 )
 
-/** What lies behind everything under glass: the background with three soft lights on it. */
+/** What lies behind everything under glass. */
 fun Modifier.ambient(background: Color, glass: Glass): Modifier = drawWithCache {
     val draw = lights(size, background, glass)
     onDrawBehind(draw)
@@ -148,26 +163,49 @@ fun Modifier.ambient(background: Color, glass: Glass): Modifier = drawWithCache 
 /** The same, for a picture of a page that has it behind it. */
 internal fun DrawScope.ambient(background: Color, glass: Glass) = lights(size, background, glass)()
 
+/** A soft round light: its color, how strong it is at the middle, where that is and how far it reaches. */
+private class Light(val color: Color, val strength: Float, val x: Float, val y: Float, val reach: Dp)
+
 private fun Density.lights(size: Size, background: Color, glass: Glass): DrawScope.() -> Unit {
-    val radius = 220.dp.toPx()
-    val spots = listOf(
-        Offset(size.width * 0.67f, size.height * 0.06f),
-        Offset(size.width * -0.05f, size.height * 0.49f),
-        Offset(size.width * 0.79f, size.height * 0.88f),
-    )
-    val strengths = floatArrayOf(1f, 0.7f, 0.8f)
-    val lights = glass.glows.mapIndexed { index, color ->
-        Brush.radialGradient(
-            listOf(color.copy(alpha = glass.glow * strengths[index]), color.copy(alpha = 0f)),
-            spots[index],
+    val tones = glass.tones
+    val main = glass.glows.firstOrNull() ?: tones.pale
+    if (glass.ground == Ground.Water) {
+        val water = Brush.verticalGradient(0f to tones.water[0], 0.38f to tones.water[1], 1f to tones.water[2], endY = size.height)
+        return { drawRect(water) }
+    }
+    val (under, spots) = when (glass.ground) {
+        Ground.Night -> tones.night to listOf(Light(tones.pale, 0.11f, 0.5f, 0f, 340.dp))
+        Ground.OneLight -> tones.dusk to listOf(
+            Light(main, 0.22f, 0.67f, 0f, 320.dp),
+            Light(main, 0.09f, 0.2f, 1f, 260.dp),
+        )
+        else -> background to glass.glows.mapIndexed { index, color ->
+            val spot = THREE[index]
+            Light(color, glass.glow * spot.strength, spot.x, spot.y, spot.reach)
+        }
+    }
+    val lit = spots.map { light ->
+        val center = Offset(size.width * light.x, size.height * light.y)
+        val radius = light.reach.toPx()
+        val brush = Brush.radialGradient(
+            listOf(light.color.copy(alpha = light.strength), light.color.copy(alpha = 0f)),
+            center,
             radius,
         )
+        Triple(brush, radius, center)
     }
     return {
-        drawRect(background)
-        lights.forEachIndexed { index, light -> drawCircle(light, radius, spots[index]) }
+        drawRect(under)
+        lit.forEach { (brush, radius, center) -> drawCircle(brush, radius, center) }
     }
 }
+
+/** Where light glass has its three lights, and how strong each is of [Glass.glow]. */
+private val THREE = listOf(
+    Light(Color.Unspecified, 1f, 0.67f, 0.06f, 220.dp),
+    Light(Color.Unspecified, 0.7f, -0.05f, 0.49f, 220.dp),
+    Light(Color.Unspecified, 0.8f, 0.79f, 0.88f, 220.dp),
+)
 
 /**
  * The fill of a card, a well or a button. Under glass it also has a little light on it, and a lit edge.

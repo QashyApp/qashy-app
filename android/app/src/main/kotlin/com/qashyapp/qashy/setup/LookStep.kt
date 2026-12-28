@@ -55,6 +55,7 @@ import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.ThemeMode
+import com.qashyapp.qashy.data.paints
 import com.qashyapp.qashy.settings.BarChoices
 import com.qashyapp.qashy.settings.ColorChoices
 import com.qashyapp.qashy.settings.Sample
@@ -182,7 +183,7 @@ private fun LookCard(
 /** A tiny phone wearing the look. */
 @Composable
 private fun LookPicture(settings: Settings, picture: Picture) {
-    val own = colorsFor(LocalContext.current, settings.theme, settings.accent)
+    val own = colorsFor(LocalContext.current, settings.theme, settings.paints)
     val ink = Qashy.colors.ink
     Box(
         Modifier
@@ -237,7 +238,8 @@ internal fun ChooseLook(settings: Settings, app: AppViewModel, onBack: () -> Uni
         if (app.beforeOwn != null) app.tryOn(change)
     }
     val setTheme: (ThemeMode) -> Unit = { theme -> tryOn { copy(theme = theme) } }
-    val setAccent: (Accent) -> Unit = { accent -> tryOn { copy(accent = accent) } }
+    val setAccent: (Accent, Int?) -> Unit = { accent, custom -> tryOn { copy(accent = accent, customAccent = custom) } }
+    val setBackground: (Int?) -> Unit = { custom -> tryOn { copy(customBackground = custom) } }
     val setBudgetLook: (BudgetLook) -> Unit = { drawn -> tryOn { copy(budgetLook = drawn) } }
     val setLook: ((Look) -> Look) -> Unit = { change -> tryOn { copy(look = change(look)) } }
     val scroll = rememberScrollState()
@@ -277,7 +279,7 @@ internal fun ChooseLook(settings: Settings, app: AppViewModel, onBack: () -> Uni
                 verticalArrangement = Arrangement.spacedBy(Qashy.room.between),
             ) {
                 Sample(settings.currency)
-                ColorChoices(settings, setTheme, setAccent, setLook)
+                ColorChoices(settings, setTheme, setAccent, setBackground, setLook)
                 BarChoices(settings.look, setLook)
                 ShapeChoices(settings, setBudgetLook, setLook)
             }

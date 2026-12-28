@@ -22,6 +22,18 @@
     <string name="accent_rose">Rose</string>
     <string name="accent_sand">Sand</string>
     <string name="accent_wallpaper">Material You</string>
+    <string name="custom_color">Your own color</string>
+    <string name="background">Background</string>
+    <string name="background_teal">Qashy teal</string>
+    <string name="background_graphite">Graphite</string>
+    <string name="background_plum">Plum</string>
+    <string name="background_forest">Forest</string>
+    <string name="background_ember">Ember</string>
+    <string name="background_wallpaper">From the wallpaper</string>
+    <string name="color_shade">How strong and how light</string>
+    <string name="color_hue">Hue</string>
+    <string name="color_code">Color code</string>
+    <string name="color_adjusted">Qashy adjusts this color a little so it stays easy to see.</string>
     <string name="wallpaper_note">Material You: the colors follow your wallpaper.</string>
 
     <string name="appearance">Appearance</string>
@@ -43,6 +55,11 @@
     <string name="clarity_clear">Clear</string>
     <string name="clarity_tinted">Tinted</string>
     <string name="bending">Bending</string>
+    <string name="glass_background">Glass background</string>
+    <string name="ground_water">Deep water</string>
+    <string name="ground_night">Night</string>
+    <string name="ground_one_light">One light</string>
+    <string name="ground_note">Shows in dark.</string>
     <string name="bend_low">Low</string>
     <string name="bend_medium">Medium</string>
     <string name="bend_high">High</string>

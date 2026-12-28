@@ -125,7 +125,8 @@ private sealed interface Route : NavKey {
 fun MainShell(
     settings: Settings,
     onTheme: (ThemeMode) -> Unit,
-    onAccent: (Accent) -> Unit,
+    onAccent: (Accent, Int?) -> Unit,
+    onBackground: (Int?) -> Unit,
     onLook: ((Look) -> Look) -> Unit,
     security: SecurityViewModel,
     biometrics: Biometrics,
@@ -329,6 +330,7 @@ fun MainShell(
                                     looks,
                                     onTheme,
                                     onAccent,
+                                    onBackground,
                                     budgets::setLook,
                                     onLook,
                                     onArrange = {
