@@ -98,7 +98,7 @@ fun BudgetScreen(model: BudgetViewModel, categories: CategoriesViewModel, look: 
             LazyColumn(
                 Modifier.fillMaxSize().statusBarsPadding().fadedTop(list),
                 list,
-                contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = Qashy.room.top, bottom = 96.dp + LocalFloating.current.bar),
+                contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = Qashy.room.top, bottom = 32.dp + LocalFloating.current.bar),
                 verticalArrangement = Arrangement.spacedBy(Qashy.room.gap),
             ) {
                 item(key = "header") {
@@ -131,8 +131,9 @@ fun BudgetScreen(model: BudgetViewModel, categories: CategoriesViewModel, look: 
 /** The budget sheet, while there is a budget being added or changed. */
 @Composable
 fun BudgetEditor(model: BudgetViewModel, categories: CategoriesViewModel) {
-    val draft = model.draft ?: return
+    // Read ahead of any sheet: it opens scrolled to the chosen category.
     val all by categories.categories.collectAsStateWithLifecycle(emptyList())
+    val draft = model.draft ?: return
     var making by rememberSaveable { mutableStateOf(false) }
     // What a delete will say was deleted: the name it had, whatever has been typed over it.
     val named = draft.editing?.let { budgetTitle(it, all) }.orEmpty()
@@ -300,7 +301,7 @@ private fun BudgetItem(
                         Modifier.alignByBaseline(),
                         style = QashyText.number,
                         fontSize = 17.sp,
-                        color = if (standing.left < 0) Qashy.colors.over else Qashy.colors.ink,
+                        color = if (left < 0) Qashy.colors.over else Qashy.colors.ink,
                         maxLines = 1,
                     )
                 }
@@ -343,7 +344,8 @@ private fun Bar(standing: Standing, fill: Color, striped: Boolean) {
 }
 
 private fun DrawScope.pill(width: Float, color: Color) {
-    drawRoundRect(color, size = Size(width, size.height), cornerRadius = CornerRadius(size.height / 2))
+    // Never narrower than its round ends.
+    drawRoundRect(color, size = Size(maxOf(width, size.height), size.height), cornerRadius = CornerRadius(size.height / 2))
 }
 
 /** Blocks of 7 with gaps of 3, cut off at [width]. */
