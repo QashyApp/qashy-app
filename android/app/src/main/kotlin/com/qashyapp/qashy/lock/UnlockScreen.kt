@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -159,7 +160,8 @@ private fun DeviceUnlock(gate: Gate, biometrics: Biometrics, onOpen: () -> Unit)
     val scope = rememberCoroutineScope()
     val title = stringResource(R.string.unlock_prompt)
     val accent = Qashy.colors.accent
-    val beat by rememberInfiniteTransition(label = "beat")
+    // Nothing beats behind the phone's own prompt.
+    val beat = if (!LocalWindowInfo.current.isWindowFocused) null else rememberInfiniteTransition(label = "beat")
         .animateFloat(0f, 1f, infiniteRepeatable(tween(2400), RepeatMode.Restart), label = "beat")
 
     suspend fun ask() {
@@ -181,7 +183,7 @@ private fun DeviceUnlock(gate: Gate, biometrics: Biometrics, onOpen: () -> Unit)
             .size(96.dp)
             .drawBehind {
                 // A ring grows out of the button and fades, then rests.
-                val t = beat * 2
+                val t = (beat ?: return@drawBehind).value * 2
                 if (t < 1f) {
                     val spread = 14.dp.toPx() * t
                     drawRoundRect(
