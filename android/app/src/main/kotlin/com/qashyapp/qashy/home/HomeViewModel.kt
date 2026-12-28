@@ -25,6 +25,7 @@ import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.rates.fillPending
 import com.qashyapp.qashy.ui.Notice
 import com.qashyapp.qashy.ui.Notices
+import com.qashyapp.qashy.ui.dropNotice
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -52,6 +53,8 @@ class MonthState(
     val spending: List<Pair<Category, Long>>,
     /** How the budgets stand for this month: those still running now, the monthly ones once it is over. */
     val budgets: List<Pair<Plan, Standing>>,
+    /** How many expenses the big figure leaves out, for want of any rate. */
+    val unpriced: Int,
 )
 
 /** How many categories "By category" shows. */
@@ -65,6 +68,15 @@ internal fun topCategories(expenses: List<Expense>, categories: List<Category>):
         .filter { it.second > 0 }
         .sortedWith(compareByDescending<Pair<Category, Long>> { it.second }.thenBy { it.first.position })
         .take(TOP_CATEGORIES)
+}
+
+/**
+ * How many of a month's [expenses] have no home amount yet, as there has never been a rate for them.
+ * Where the big figure is what a budget has [left], only those it counts.
+ */
+internal fun unpriced(expenses: List<Expense>, left: Standing?, only: Set<String>): Int = expenses.count {
+    it.ratePending && it.rate == null &&
+        (left == null || LocalDate.ofEpochDay(it.day) in left.period && (only.isEmpty() || it.categoryId in only))
 }
 
 class HomeViewModel(
@@ -134,8 +146,9 @@ class HomeViewModel(
             val spending = Spending(totals)
             // A budget that has ended says nothing about now, and still says how an earlier month went.
             val spoken = budgets.filterNot { month == YearMonth.from(today) && it.budget.isOver(today) }
+            val summary = summarize(month, today, weekStart, plan, spending)
             MonthState(
-                summary = summarize(month, today, weekStart, plan, spending),
+                summary = summary,
                 plan = plan,
                 days = expenses.groupBy { LocalDate.ofEpochDay(it.day) }.toList(),
                 categories = categories,
@@ -143,6 +156,11 @@ class HomeViewModel(
                 budgets = spoken.mapNotNull { budget ->
                     budget.standingFor(month, today, weekStart, spending)?.let { budget to it }
                 },
+                unpriced = unpriced(
+                    expenses,
+                    left = summary.standing.takeIf { month == YearMonth.from(today) },
+                    only = plan?.categories.orEmpty(),
+                ),
             )
         }
     }
@@ -153,6 +171,7 @@ class HomeViewModel(
     }
 
     fun edit(expense: Expense) {
+        today = LocalDate.now()
         draft = ExpenseDraft(expense, home, today)
     }
 
@@ -166,19 +185,28 @@ class HomeViewModel(
         viewModelScope.launch {
             val editing = draft.editing
             val expense = try {
-                draft.build(rates)?.also { ledger.save(it, draft.picture?.takeIf { picture -> picture.id == it.logo }) }
+                // The button lets nothing else through than an amount too large at a rate found only now.
+                val built = draft.build(rates) ?: return@launch notices.show(Notice(R.string.too_much))
+                ledger.save(built, draft.picture?.takeIf { it.id == built.logo })
+                built
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
                 // The sheet comes back with everything in it. A lock that closed the records clears it.
-                if (ledger.isOpen && this@HomeViewModel.draft == null) {
-                    this@HomeViewModel.draft = draft.apply { failures++ }
+                if (ledger.isOpen) {
+                    if (this@HomeViewModel.draft == null) {
+                        this@HomeViewModel.draft = draft.apply { failures++ }
+                    } else {
+                        // Another is being typed by now, and stays.
+                        notices.show(Notice(R.string.failed))
+                    }
                 }
-                null
-            } ?: return@launch
+                return@launch
+            }
             if (editing == null) {
                 added(expense, categoryName)
             } else {
+                dropNotice(expense.id)
                 shown = YearMonth.from(LocalDate.ofEpochDay(expense.day))
             }
             refreshRates()
@@ -209,7 +237,9 @@ class HomeViewModel(
         } else {
             formatMoney(expense.amountMinor, home)
         }
-        notices.show(Notice(R.string.added_to, amount, categoryName, undo = { ledger.delete(expense.id) }))
+        notices.show(
+            Notice(R.string.added_to, amount, categoryName, about = setOf(expense.id), undo = { ledger.delete(expense.id) }),
+        )
     }
 
     fun delete(expense: Expense, name: String) {

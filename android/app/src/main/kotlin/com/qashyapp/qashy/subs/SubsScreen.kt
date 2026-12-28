@@ -283,6 +283,14 @@ private fun Total(state: SubsState, yearly: Boolean, home: String, today: LocalD
             Text(stringResource(R.string.paid_in, formatRounded(state.paid, home), month), color = Qashy.colors.muted, fontSize = 13.sp)
             Text(stringResource(R.string.to_go, formatRounded(state.toPay, home)), color = Qashy.colors.muted, fontSize = 13.sp)
         }
+        if (state.unpriced > 0) {
+            Text(
+                pluralStringResource(R.plurals.not_counted, state.unpriced, state.unpriced),
+                Modifier.padding(top = 6.dp),
+                color = Qashy.colors.muted,
+                fontSize = 13.sp,
+            )
+        }
     }
 }
 

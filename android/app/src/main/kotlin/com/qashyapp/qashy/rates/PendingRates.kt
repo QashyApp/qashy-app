@@ -19,13 +19,17 @@ suspend fun Rates.fillPending(ledger: Ledger, home: String) {
 }
 
 private suspend fun Rates.fill(ledger: Ledger, home: String) {
-    ledger.pendingExpenses().forEach { expense ->
-        val found = rate(expense.currency, home, LocalDate.ofEpochDay(expense.day)) ?: return@forEach
-        val amount = convert(expense.originalMinor, expense.currency, home, found.rate)
+    // Asked once for each currency and day, however many expenses share them.
+    ledger.pendingExpenses().groupBy { it.currency to it.day }.forEach { (of, expenses) ->
+        val (currency, day) = of
+        val found = rate(currency, home, LocalDate.ofEpochDay(day)) ?: return@forEach
         val rate = found.rate.toPlainString()
-        if (amount > MOST_MINOR || (amount == expense.amountMinor && rate == expense.rate && !found.settled)) return@forEach
-        if (!ledger.isOpen) return
-        // The fetch may have taken a while: an expense edited, deleted or locked away since is left alone.
-        ledger.fillRate(expense, amount, rate, pending = !found.settled)
+        expenses.forEach { expense ->
+            val amount = convert(expense.originalMinor, currency, home, found.rate)
+            if (amount > MOST_MINOR || (amount == expense.amountMinor && rate == expense.rate && !found.settled)) return@forEach
+            if (!ledger.isOpen) return
+            // The fetch may have taken a while: an expense edited, deleted or locked away since is left alone.
+            ledger.fillRate(expense, amount, rate, pending = !found.settled)
+        }
     }
 }

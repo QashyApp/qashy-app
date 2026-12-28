@@ -102,8 +102,13 @@ class BudgetViewModel(
                 throw error
             } catch (_: Exception) {
                 // The sheet comes back with everything in it. A lock that closed the records clears it.
-                if (ledger.isOpen && this@BudgetViewModel.draft == null) {
-                    this@BudgetViewModel.draft = draft.apply { failures++ }
+                if (ledger.isOpen) {
+                    if (this@BudgetViewModel.draft == null) {
+                        this@BudgetViewModel.draft = draft.apply { failures++ }
+                    } else {
+                        // Another is being typed by now, and stays.
+                        notices.show(Notice(R.string.failed))
+                    }
                 }
             }
         }

@@ -141,10 +141,15 @@ fun SubSheet(
                 )
             },
             head = { CurrencyPills(home, draft.currency, draft::chooseCurrency, onMore = { currencies = true }) },
-        ) {
-            if (draft.currency != home) {
+        ) { short ->
+            if (draft.currency != home && draft.priceMinor > 0) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { AtTodaysRate(draft, home, today, rates) }
             }
+            val chips = @Composable {
+                CategoryChips(categories, setOfNotNull(draft.category), onPick = { draft.category = it }, onNew = onNewCategory)
+            }
+            // Where little fits, the categories come first, as for an expense.
+            if (short) chips()
             LogoAndName(
                 draft.logo ?: category?.logo,
                 draft.name,
@@ -178,7 +183,7 @@ fun SubSheet(
             }
             Reminder(draft, lock)
 
-            CategoryChips(categories, setOfNotNull(draft.category), onPick = { draft.category = it }, onNew = onNewCategory)
+            if (!short) chips()
             if (draft.editing != null) DeleteButton { close(onDelete) }
         }
     }
@@ -308,7 +313,7 @@ private fun Every(draft: SubDraft) {
         Text(stringResource(R.string.every), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
         Stepper(draft.every, 1..MAX_EVERY) { draft.every = it }
         Chip(
-            stringResource(if (draft.unit == WEEK) R.string.unit_weeks else R.string.unit_months),
+            pluralStringResource(if (draft.unit == WEEK) R.plurals.unit_weeks else R.plurals.unit_months, draft.every),
             selected = false,
             onClick = { draft.unit = if (draft.unit == WEEK) MONTH else WEEK },
         )

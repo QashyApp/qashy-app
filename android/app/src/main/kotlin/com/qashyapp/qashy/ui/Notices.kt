@@ -39,6 +39,7 @@ import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.rounded
+import java.lang.ref.WeakReference
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -49,8 +50,24 @@ private const val NOTICE_MILLIS = 7_000L
 
 private var said = 0L
 
-/** The line at the bottom after something happened, sometimes with a way back. */
-class Notice(@StringRes val text: Int, vararg val args: String, val undo: (suspend () -> Unit)? = null)
+/** Whoever spoke last, whose notice is the one on screen. */
+private var speaker = WeakReference<Notices>(null)
+
+/**
+ * The line at the bottom after something happened, sometimes with a way back. [about] is the ids of
+ * the records that [undo] would delete or put back as they were.
+ */
+class Notice(
+    @StringRes val text: Int,
+    vararg val args: String,
+    val about: Set<String> = emptySet(),
+    val undo: (suspend () -> Unit)? = null,
+)
+
+/** Takes down the notice about a record that has been edited since: its Undo would lose the edit. */
+fun dropNotice(id: String) {
+    speaker.get()?.takeIf { id in it.current?.about.orEmpty() }?.clear()
+}
 
 /** One notice at a time, for a few seconds. [onClosed] runs once its way back has gone. */
 class Notices(private val scope: CoroutineScope, private val onClosed: suspend () -> Unit) {
@@ -65,6 +82,7 @@ class Notices(private val scope: CoroutineScope, private val onClosed: suspend (
     fun show(notice: Notice) {
         job?.cancel()
         current = notice
+        speaker = WeakReference(this)
         stamp = ++said
         job = scope.launch {
             delay(NOTICE_MILLIS)
