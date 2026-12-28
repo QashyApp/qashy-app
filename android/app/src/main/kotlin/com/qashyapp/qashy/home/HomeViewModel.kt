@@ -71,14 +71,8 @@ internal fun topCategories(expenses: List<Expense>, categories: List<Category>):
         .take(TOP_CATEGORIES)
 }
 
-/**
- * How many of a month's [expenses] have no home amount yet, as there has never been a rate for them.
- * Where the big figure is what a budget has [left], only those it counts.
- */
-internal fun unpriced(expenses: List<Expense>, left: Standing?, only: Set<String>): Int = expenses.count {
-    it.ratePending && it.rate == null &&
-        (left == null || LocalDate.ofEpochDay(it.day) in left.period && (only.isEmpty() || it.categoryId in only))
-}
+/** How many of a month's [expenses] have no home amount yet, as there has never been a rate for them. */
+internal fun unpriced(expenses: List<Expense>): Int = expenses.count { it.ratePending && it.rate == null }
 
 class HomeViewModel(
     private val ledger: Ledger,
@@ -149,11 +143,7 @@ class HomeViewModel(
                 budgets = spoken.mapNotNull { budget ->
                     budget.standingFor(month, today, weekStart, spending)?.let { budget to it }
                 },
-                unpriced = unpriced(
-                    expenses,
-                    left = summary.standing.takeIf { month == YearMonth.from(today) },
-                    only = plan?.categories.orEmpty(),
-                ),
+                unpriced = unpriced(expenses),
             )
         }
     }

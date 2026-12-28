@@ -29,14 +29,11 @@ class SummaryTest {
         summarize(month, today, DayOfWeek.SUNDAY, plan, Spending(spent.toList()), ZoneOffset.UTC)
 
     @Test
-    fun aMonthlyBudgetShowsWhatIsLeftAndThePace() {
+    fun aMonthlyBudgetShowsWhatIsLeft() {
         val summary = summarize(december, plan(600_000, "month"), expense(324_400, today))
         val standing = summary.standing!!
         assertEquals(275_600, standing.left)
         assertEquals(13, standing.daysLeft)
-        assertEquals(21_200, standing.perDay)
-        // 18 of 31 days gone: an even pace would have left 251,613.
-        assertEquals(23_987, standing.ahead)
     }
 
     @Test
@@ -80,7 +77,6 @@ class SummaryTest {
         val standing = summary.standing!!
         assertEquals(59_500, standing.left)
         assertNull(standing.daysLeft)
-        assertNull(standing.elapsed)
     }
 
     @Test
@@ -114,17 +110,12 @@ class SummaryTest {
             spent(today, rate = "3.2"),
             spent(today, pending = false),
         )
-        assertEquals(3, unpriced(expenses, left = null, only = setOf("c")))
-        // What is left of a budget speaks for what the budget counts.
-        val week = summarize(december, plan(1_000, "week")).standing
-        assertEquals(2, unpriced(expenses, week, emptySet()))
-        assertEquals(1, unpriced(expenses, week, setOf("c")))
+        assertEquals(3, unpriced(expenses))
     }
 
     @Test
-    fun overBudgetHasNothingLeftPerDay() {
+    fun overBudgetLeavesLessThanNothing() {
         val standing = summarize(december, plan(1_000, "month"), expense(1_500, today)).standing!!
         assertEquals(-500, standing.left)
-        assertEquals(0, standing.perDay)
     }
 }

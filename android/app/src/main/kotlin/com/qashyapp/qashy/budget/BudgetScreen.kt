@@ -329,20 +329,15 @@ private fun SmallRing(share: Float, fill: Color, size: Dp) {
     }
 }
 
-/** How much is spent, along a line, with a mark where even spending would be. */
+/** How much is spent, along a line. */
 @Composable
 private fun Bar(standing: Standing, fill: Color, striped: Boolean) {
     val track = Qashy.colors.well
-    val ink = Qashy.colors.ink
     Canvas(Modifier.padding(top = 10.dp, bottom = 4.dp).fillMaxWidth().height(14.dp)) {
         val spent = size.width * standing.share.coerceIn(0f, 1f)
         fun draw(width: Float, color: Color) = if (striped) dashes(width, color) else pill(width, color)
         draw(size.width, track)
         if (spent > 0f) draw(spent, fill)
-        standing.elapsed?.takeIf { it > 0f }?.let { elapsed ->
-            val x = (size.width * elapsed).coerceIn(1.dp.toPx(), size.width - 1.dp.toPx())
-            drawLine(ink.copy(alpha = 0.65f), Offset(x, -3.dp.toPx()), Offset(x, size.height + 3.dp.toPx()), 2.dp.toPx())
-        }
     }
 }
 

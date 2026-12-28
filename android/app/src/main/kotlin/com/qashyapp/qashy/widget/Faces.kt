@@ -30,14 +30,13 @@ private const val WIDE = 240f
 /** How high the red stands in a tank that is over budget. */
 private const val SPILLED = 28f
 
-/** What a budget widget says, whichever way it is drawn. */
+/** What a budget widget says, whichever way it is drawn: what was spent, and out of how much. */
 internal class BudgetWords(resources: Resources, standing: Standing, currency: String, today: LocalDate) {
-    val figure = formatRounded(abs(standing.left), currency)
-    val word = resources.getString(if (standing.left < 0) R.string.hero_over else R.string.hero_left)
-    private val limit = formatRounded(standing.limit.coerceAtLeast(0), currency)
+    val figure = formatRounded(standing.spent, currency)
+    val word = resources.getString(R.string.hero_spent)
 
-    /** "left of ₪3,000" */
-    val of: String = resources.getString(if (standing.left < 0) R.string.widget_over_of else R.string.widget_left_of, limit)
+    /** "spent of ₪3,000" */
+    val of: String = resources.getString(R.string.widget_spent_of, formatRounded(standing.limit.coerceAtLeast(0), currency))
 
     /** The same, saying which stretch it is of. */
     val full: String = "$of " + when (standing.kind) {
@@ -49,11 +48,12 @@ internal class BudgetWords(resources: Resources, standing: Standing, currency: S
     private val daysLeft = standing.daysLeft
     private val running = daysLeft != null && standing.gone != 0
 
-    val pace: String = when {
+    /** What else there is to say of the budget, if anything. */
+    val note: String? = when {
         daysLeft == null -> resources.getString(R.string.finished)
         standing.gone == 0 -> resources.getString(R.string.not_started)
         standing.left < 0 -> resources.getString(R.string.widget_over_budget)
-        else -> resources.getString(R.string.widget_a_day, formatRounded(standing.perDay, currency))
+        else -> null
     }
 
     val days: String? = when {
@@ -62,8 +62,11 @@ internal class BudgetWords(resources: Resources, standing: Standing, currency: S
         else -> resources.getQuantityString(R.plurals.widget_days_left, daysLeft!!, daysLeft)
     }
 
+    /** [note] and [days] on one line. */
+    val line: String = listOfNotNull(note, days).joinToString(", ")
+
     /** For a screen reader, which can't see the picture. */
-    val spoken = "$figure $full. ${listOfNotNull(pace, days).joinToString(", ")}."
+    val spoken = "$figure $full. ${line.removeSuffix(".")}."
 }
 
 /** Draws the budget as [chart], on a card [filled] with the accent or not, and says where the add button ended up. */
@@ -112,7 +115,7 @@ internal fun Painter.budget(chart: WidgetChart, filled: Boolean, standing: Stand
                 val d = min(width, height) - 2 * pad
                 val cx = width / 2
                 val cy = height / 2
-                ring(cx, cy, d, standing.share, track, meter, standing.elapsed, ink)
+                ring(cx, cy, d, standing.share, track, meter)
                 val size = d * 0.2f
                 text(words.figure, cx, cy + size * 0.15f, size, number, ink, Paint.Align.CENTER, d * 0.68f)
                 text(words.word, cx, cy + size * 0.15f + 17 * textScale, 13f, label, muted, Paint.Align.CENTER, d * 0.6f)
@@ -123,7 +126,7 @@ internal fun Painter.budget(chart: WidgetChart, filled: Boolean, standing: Stand
             val d = minOf(height - 2 * pad, width * if (short) 0.32f else 0.4f, 150f)
             val cx = pad + d / 2
             val cy = height / 2
-            ring(cx, cy, d, standing.share, track, meter, standing.elapsed, ink)
+            ring(cx, cy, d, standing.share, track, meter)
             val size = d * 0.19f
             text("${(standing.share * 100).roundToInt()}%", cx, cy + size * 0.1f, size, number, ink, Paint.Align.CENTER, d * 0.65f)
             text(resources.getString(R.string.hero_spent), cx, cy + size * 0.1f + 17 * textScale, 13f, label, muted, Paint.Align.CENTER, d * 0.65f)
@@ -140,7 +143,7 @@ internal fun Painter.budget(chart: WidgetChart, filled: Boolean, standing: Stand
             } else {
                 text(words.of, x, top + 20 * textScale, 13f, label, muted, room = room)
                 val line = if (words.days != null) bottom - 18 * textScale else bottom
-                if (fits(words.pace, 13f, label, beside)) text(words.pace, x, line, 13f, label, ink, room = beside)
+                words.note?.takeIf { fits(it, 13f, label, beside) }?.let { text(it, x, line, 13f, label, ink, room = beside) }
                 words.days?.let { text(it, x, bottom, 13f, label, muted, room = beside) }
             }
             plus(width - pad, height - pad - button, button, accent, onAccent)
@@ -160,17 +163,17 @@ internal fun Painter.budget(chart: WidgetChart, filled: Boolean, standing: Stand
                 val tail = height >= 130 && bottom - below >= 17 * textScale
                 val floor = if (tail) bottom - 14 * textScale else height - pad
                 if (height >= 140 && floor - below >= 18) {
-                    bar(pad, (below + 2 + floor) / 2 - 7, pad + room, 14f, standing.share, track, meter, standing.elapsed, ink)
+                    bar(pad, (below + 2 + floor) / 2 - 7, pad + room, 14f, standing.share, track, meter)
                 }
                 if (tail) {
-                    text(listOfNotNull(words.pace, words.days).joinToString(", "), pad, bottom, 13f, label, muted, room = room)
+                    text(words.line, pad, bottom, 13f, label, muted, room = room)
                 }
             } else {
                 val over = height - pad - across
                 if (height >= 140 && over - below >= 16) {
-                    bar(pad, (below + 4 + over) / 2 - 6, width - pad, 12f, standing.share, track, meter, standing.elapsed, ink)
+                    bar(pad, (below + 4 + over) / 2 - 6, width - pad, 12f, standing.share, track, meter)
                 }
-                foot(words.pace, below, muted, width - 2 * pad - size - 8)
+                (words.note ?: words.days)?.let { foot(it, below, muted, width - 2 * pad - size - 8) }
             }
             plus(width - pad, height - pad - size, size, accent, onAccent)
             return Add.Bottom
@@ -199,21 +202,6 @@ internal fun Painter.budget(chart: WidgetChart, filled: Boolean, standing: Stand
             write(writing, quiet)
             // Early in a period the liquid stands behind the words.
             if (liquid != null && !red && !filled) within(liquid) { write(onAccent, onAccent) }
-            // Over budget, the red would stand above the line and read as money to spare.
-            val elapsed = standing.elapsed?.takeIf { !red }
-            if (elapsed != null) {
-                val line = height - (1 - elapsed) * full
-                // The line starts after the words where it would strike them through.
-                val through = line > top + 4 && line < below + 5
-                val from = if (through) pad + min(measure(of, 13f, label), width - 2 * pad) + 8 else 0f
-                dashes(line, (if (filled) on else colors.ink).copy(alpha = 0.6f).toArgb(), from)
-                val at = height - max(level + 16, (1 - elapsed) * full + 6)
-                if (wide && at > top + 36) {
-                    // Beside the button where it would run into it.
-                    val right = if (at > height - pad - across - 4) width - pad - across - 10 else width - pad
-                    text(resources.getString(R.string.even_pace), right, at, 13f, label, ink, Paint.Align.RIGHT)
-                }
-            }
             // The button stands in the liquid, so it takes the liquid's colors turned about; over budget, the words'.
             val (face, sign) = when {
                 filled -> accent to onAccent
@@ -231,7 +219,7 @@ internal fun Painter.budget(chart: WidgetChart, filled: Boolean, standing: Stand
             figureAndWord(if (wide) 28f else 24f, pad + rise(26f), room, ink, muted)
             var from = pad + button + 8
             if (wide && height >= 140) {
-                text(listOfNotNull(words.pace, words.days).joinToString(", "), pad, pad + rise(26f) + 19 * textScale, 13f, label, muted, room = room)
+                text(words.line, pad, pad + rise(26f) + 19 * textScale, 13f, label, muted, room = room)
                 from = max(from, pad + rise(26f) + 30 * textScale)
             }
             val to = height - pad - 16
@@ -241,17 +229,13 @@ internal fun Painter.budget(chart: WidgetChart, filled: Boolean, standing: Stand
             val each = (width - 2 * pad - gap * (bars.size - 1)) / bars.size
             bars.forEachIndexed { i, bar ->
                 val x = pad + i * (each + gap)
-                val outline = bar.state == DayState.Ahead && each >= 6f
                 val color = when (bar.state) {
                     DayState.Past -> if (filled) on.copy(alpha = 0.55f).toArgb() else meter
                     DayState.Today -> ink
-                    DayState.Ahead -> when {
-                        filled -> on.copy(alpha = if (outline) 0.7f else 0.3f).toArgb()
-                        outline -> muted
-                        else -> colors.muted.copy(alpha = 0.4f).toArgb()
-                    }
+                    // A day to come is a stub.
+                    DayState.Ahead -> if (filled) on.copy(alpha = 0.3f).toArgb() else colors.muted.copy(alpha = 0.4f).toArgb()
                 }
-                if (to > from) dayBar(x, to - (to - from) * bar.height, x + each, to, color, outline)
+                if (to > from) dayBar(x, to - (to - from) * bar.height, x + each, to, color)
             }
             text(shortDate(standing.period.first, today), pad, bottom + 1, 11f, label, muted)
             text(shortDate(standing.period.last, today), width - pad, bottom + 1, 11f, label, muted, Paint.Align.RIGHT)
