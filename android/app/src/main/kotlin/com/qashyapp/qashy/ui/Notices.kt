@@ -136,7 +136,7 @@ private fun Toast(notice: Notice, onUndo: () -> Unit, behind: Backdrop?) {
     val shape = rounded(18.dp)
     val surface = if (glass != null && behind != null) {
         // Frosted more than the bar, so that the words stand clear.
-        Modifier.frosted(behind, glass, { shape }, tint = Qashy.colors.sheet.copy(alpha = 0.72f), bend = 22.dp, edge = 18.dp, blur = 26.dp)
+        Modifier.frosted(behind, glass, { shape }, tint = Qashy.colors.sheet.copy(alpha = 0.72f), bend = 22.dp, edge = 18.dp, deep = false, blur = 26.dp)
     } else {
         Modifier.background(Qashy.colors.ink, shape)
     }

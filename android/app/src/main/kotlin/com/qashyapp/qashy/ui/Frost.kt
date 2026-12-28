@@ -56,9 +56,10 @@ internal fun Modifier.frosted(
     tint: Color = glass.tint,
     /** Words sit on it, so what shows through is held back. */
     words: Boolean = true,
-    /** How wide the bent edge is, and how far it bends. */
-    edge: Dp = 20.dp,
-    bend: Dp = 30.dp,
+    /** How wide the bent edge is, how far it bends, and whether it bends as a lens does. */
+    edge: Dp = glass.edge,
+    bend: Dp = glass.bend,
+    deep: Boolean = glass.deep,
     blur: Dp = glass.blur,
     /** Where to leave a picture of this glass, for glass above it to look through. */
     into: LayerBackdrop? = null,
@@ -80,7 +81,7 @@ internal fun Modifier.frosted(
                     setFloatUniform("dark", if (dark) 1f else 0f)
                 }
             }
-            lens(edge.toPx(), bend.toPx())
+            lens(edge.toPx(), bend.toPx(), depthEffect = deep)
         },
         highlight = { Highlight.Default },
         shadow = { Shadow(radius = 20.dp, offset = DpOffset(0.dp, 8.dp), color = glass.shade) },
