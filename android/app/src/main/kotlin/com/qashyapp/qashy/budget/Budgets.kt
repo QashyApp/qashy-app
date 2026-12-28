@@ -117,7 +117,7 @@ data class Standing(
     val elapsed: Float? get() = gone?.let { it.toFloat() / period.count }
 
     /** How much is left beyond an even pace. Negative is over the pace. */
-    val ahead: Long get() = left - Math.round(limit * (1.0 - (elapsed ?: 1f)))
+    val ahead: Long get() = if (limit <= 0) left else left - Math.round(limit * (1.0 - (elapsed ?: 1f)))
 
     /** What can still be spent on each remaining day. */
     val perDay: Long get() = (left / maxOf(1, daysLeft ?: 1)).coerceAtLeast(0)

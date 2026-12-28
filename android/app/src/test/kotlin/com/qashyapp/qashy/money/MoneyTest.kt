@@ -39,6 +39,14 @@ class MoneyTest {
     }
 
     @Test
+    fun aLittleIsNeverRoundedToNothing() {
+        assertEquals("₪0.30", formatRounded(30, "ILS"))
+        assertEquals("₪1", formatRounded(50, "ILS"))
+        assertEquals("₪0", formatRounded(0, "ILS"))
+        assertEquals("¥1", formatRounded(1, "JPY"))
+    }
+
+    @Test
     fun pastTheMostItStopsRatherThanThrows() {
         assertEquals(MOST_MINOR, toMinor(BigDecimal("10000000000000"), "ILS"))
         for (huge in listOf("10000000000000.01", "1e30", "1e999999999")) {

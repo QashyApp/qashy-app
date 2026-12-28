@@ -18,13 +18,23 @@ private const val LOWEST = 4f / 118f
 fun dayBars(standing: Standing, today: LocalDate, headroom: Float): List<DayBar> {
     val count = standing.period.count
     val each = (count + MOST_BARS - 1) / MOST_BARS
-    val top = maxOf(1f, standing.limit.toFloat() / count * headroom * each)
+    // Overspending before can leave no limit at all: the period's own amount then sets the scale.
+    val even = (if (standing.limit > 0) standing.limit else standing.amount).toFloat() / count
     return standing.period.all.toList().withIndex().chunked(each).map { days ->
-        val value = days.sumOf { (i, day) -> if (day.isAfter(today)) standing.perDay else standing.daily[i] }
+        val now = days.any { it.value == today }
+        val value = days.sumOf { (i, day) ->
+            when {
+                !day.isAfter(today) -> standing.daily[i]
+                // Today's bar says what was spent, not what the days after it in the same bar can take.
+                now -> 0L
+                else -> standing.perDay
+            }
+        }
+        val top = maxOf(1f, even * headroom * days.size)
         DayBar(
             (value / top).coerceIn(LOWEST, 1f),
             when {
-                days.any { it.value == today } -> DayState.Today
+                now -> DayState.Today
                 days.first().value.isAfter(today) -> DayState.Ahead
                 else -> DayState.Past
             },
