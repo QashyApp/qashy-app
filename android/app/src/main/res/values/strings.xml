@@ -6,6 +6,8 @@
     <string name="tab_budget">Budget</string>
     <string name="tab_subs">Subs</string>
     <string name="tab_settings">Settings</string>
+    <string name="open_on">Open Qashy on</string>
+    <string name="open_on_note">Back from another tab goes to %1$s first, then closes Qashy.</string>
 
     <string name="theme">Theme</string>
     <string name="theme_light">Light</string>

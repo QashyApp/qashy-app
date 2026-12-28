@@ -14,6 +14,7 @@ import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.data.SavedLook
 import com.qashyapp.qashy.data.Spacing
+import com.qashyapp.qashy.data.StartTab
 import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.Swipe
 import com.qashyapp.qashy.data.Swipes
@@ -80,6 +81,8 @@ data class BackupSettings(
     /** Colors picked by hand. Null is none, which a restore puts back too, as it does the accent. */
     val customAccent: Int? = null,
     val customBackground: Int? = null,
+    /** The tab to open on. Null leaves the phone's own. */
+    val startTab: StartTab? = null,
 )
 
 /** The lock chosen in first setup, for a restore made there. */

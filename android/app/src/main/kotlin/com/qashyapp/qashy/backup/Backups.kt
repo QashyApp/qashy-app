@@ -112,7 +112,7 @@ class Backups(
 }
 
 private fun Settings.carried() =
-    BackupSettings(currency, theme, accent, budgetLook, homeBudget, preserveHistory, look.carried(), savedLooks, customAccent, customBackground)
+    BackupSettings(currency, theme, accent, budgetLook, homeBudget, preserveHistory, look.carried(), savedLooks, customAccent, customBackground, startTab)
 
 private fun Look.carried() = BackupLook(
     corners, spacing, bar, plus, names,
