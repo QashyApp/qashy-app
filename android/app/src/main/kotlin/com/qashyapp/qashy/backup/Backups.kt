@@ -1,6 +1,7 @@
 package com.qashyapp.qashy.backup
 
 import android.util.Log
+import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
 import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.data.Ledger
@@ -34,6 +35,8 @@ class Backups(
      * that could not be restored is never saved.
      */
     suspend fun export(password: CharSequence?): ByteArray {
+        // A record in a category that is gone could not be restored.
+        ledger.clean()
         // A function of its own, so that the records are let go before the file is read back.
         val bytes = written(password)
         if (bytes.size > MOST_BACKUP_BYTES) throw BackupTooLarge()
@@ -47,9 +50,12 @@ class Backups(
     }
 
     suspend fun spreadsheetExport(): ByteArray {
-        val tables = locker.database().backup().read()
+        val database = locker.database()
+        val (expenses, categories) = database.withReadTransaction {
+            database.backup().expenses() to database.backup().categories()
+        }
         val currency = settings.settings.first().currency
-        return withContext(Dispatchers.Default) { spreadsheet(tables.expenses, tables.categories, currency) }
+        return withContext(Dispatchers.Default) { spreadsheet(expenses, categories, currency) }
     }
 
     fun isProtected(bytes: ByteArray) = file.isProtected(bytes)
@@ -85,14 +91,8 @@ class Backups(
             database.backup().keep(PendingRestore(0, Restoring(from, lock).toJson()))
         }
         finishRestore(database, settings)
-        try {
-            // What was replaced is deleted, so it must not linger in the write-ahead log.
-            ledger.clean()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            // The next opening cleans up.
-        }
+        // What was replaced is deleted, so it must not linger in the write-ahead log.
+        ledger.clean()
     }
 
     private suspend fun gather(): Backup {

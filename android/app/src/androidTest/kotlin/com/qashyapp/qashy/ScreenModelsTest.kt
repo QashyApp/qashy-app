@@ -19,6 +19,7 @@ import com.qashyapp.qashy.subs.ReminderCopy
 import com.qashyapp.qashy.subs.Reminders
 import com.qashyapp.qashy.subs.SubsViewModel
 import java.time.LocalDate
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -62,7 +63,11 @@ class ScreenModelsTest {
     fun aSaveThatFailsBringsTheSheetBackWithWhatWasTyped() = runBlocking {
         val food = categories().getValue("Food")
         // Reading a rate fails, which stands for any failure on the way to saving.
-        val rates = Rates({ error("The disk is full") })
+        val gate = CompletableDeferred<Unit>()
+        val rates = Rates({
+            gate.await()
+            error("The disk is full")
+        })
         val model = HomeViewModel(ledger, rates, settings, flowOf(true), "ILS")
         model.add()
         val draft = model.draft!!
@@ -73,6 +78,7 @@ class ScreenModelsTest {
 
         model.save(draft, "Food")
         assertNull(model.draft)
+        gate.complete(Unit)
 
         withTimeout(20_000) { while (model.draft == null) kotlinx.coroutines.delay(50) }
         assertEquals(draft, model.draft)

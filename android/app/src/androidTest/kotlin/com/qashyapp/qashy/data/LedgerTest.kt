@@ -83,6 +83,40 @@ class LedgerTest {
     }
 
     @Test
+    fun whatUndoBringsBackFollowsItsDeletedCategory() = runBlocking {
+        ledger.open(listOf("Food" to "a", "Fun" to "b", "Home" to "c"))
+        val ids = ledger.allCategories().associate { it.name to it.id }
+        val lost = expense("e").copy(categoryId = ids.getValue("Fun"))
+        ledger.save(lost)
+        ledger.delete("e")
+        ledger.deleteCategory(ids.getValue("Fun"), moveTo = ids.getValue("Home"))
+
+        // Undo, and the clean-up that follows it.
+        ledger.save(lost)
+        ledger.clean()
+        assertEquals(ids["Home"], ledger.expense("e")?.categoryId)
+
+        // After a restart nothing says where it went, so it goes to the first.
+        ledger.save(lost)
+        Ledger(locker).clean()
+        assertEquals(ids["Food"], ledger.expense("e")?.categoryId)
+    }
+
+    @Test
+    fun deletingASubscriptionSaysWhichExpensesItPaid() = runBlocking {
+        val sub = Subscription("s", "food", "Music", null, "ILS", 2000, "month", 1, 20_000, 0, false, null, null, 1, 1)
+        ledger.saveSubscription(sub)
+        ledger.save(expense("e").copy(subscriptionId = "s"))
+
+        val payments = ledger.deleteSubscription("s")
+        assertEquals(listOf("e"), payments)
+        assertEquals("", ledger.expense("e")?.subscriptionId)
+
+        ledger.restoreSubscription(sub, payments)
+        assertEquals("s", ledger.expense("e")?.subscriptionId)
+    }
+
+    @Test
     fun aNewPictureSurvivesACleanUpAtTheSameTime() = runBlocking {
         val database = locker.database()
         coroutineScope {

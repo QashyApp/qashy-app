@@ -6,6 +6,7 @@ import java.math.BigDecimal
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
+import kotlinx.coroutines.CancellationException
 
 /** A rate to use. Not [settled] means the day's own may still turn up. */
 data class Found(val rate: BigDecimal, val settled: Boolean)
@@ -35,15 +36,21 @@ class Rates(
         val kept = rates.find(currency, home, day.toEpochDay())
         if (kept?.settled == true) return kept.found()
 
+        // Read before asking, as locking may shut the records in the meantime.
+        val last = kept ?: rates.latest(currency, home)
         val published = fetch(currency, home, day)
-        if (published != null) {
-            val settled = isFinal(day, published.date)
-            val rate = Rate(currency, home, day.toEpochDay(), published.rate.toPlainString(), settled)
+            // Offline: the last one there was.
+            ?: return last?.let { Found(it.rate.toBigDecimal(), settled = false) }
+        val settled = isFinal(day, published.date)
+        val rate = Rate(currency, home, day.toEpochDay(), published.rate.toPlainString(), settled)
+        try {
             rates.save(rate)
-            return rate.found()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // No less right for not being kept: it is asked for again another time.
         }
-        // Offline: the last one there was.
-        return (kept ?: rates.latest(currency, home))?.let { Found(it.rate.toBigDecimal(), settled = false) }
+        return rate.found()
     }
 
     /**
