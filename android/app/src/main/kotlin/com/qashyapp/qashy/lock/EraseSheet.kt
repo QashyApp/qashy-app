@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -29,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Sheet
 
 /** Starting over, which the person has to spell out. */
@@ -51,7 +51,7 @@ fun EraseSheet(onDismiss: () -> Unit, onErase: () -> Unit) {
                 Box(
                     Modifier
                         .heightIn(min = 56.dp)
-                        .background(Qashy.colors.card, RoundedCornerShape(18.dp))
+                        .background(Qashy.colors.card, rounded(18.dp))
                         .padding(horizontal = 18.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
@@ -67,7 +67,7 @@ fun EraseSheet(onDismiss: () -> Unit, onErase: () -> Unit) {
                     .heightIn(min = 56.dp)
                     .alpha(if (ready) 1f else 0.4f)
                     .clickable(enabled = ready, role = Role.Button, onClick = onErase)
-                    .background(Qashy.colors.over, RoundedCornerShape(28.dp)),
+                    .background(Qashy.colors.over, rounded(28.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(stringResource(R.string.erase_button), color = Qashy.colors.background, fontWeight = FontWeight.Bold, fontSize = 17.sp)

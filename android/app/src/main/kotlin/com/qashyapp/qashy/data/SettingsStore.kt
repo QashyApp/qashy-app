@@ -2,6 +2,7 @@ package com.qashyapp.qashy.data
 
 import android.content.Context
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -65,6 +66,7 @@ data class Settings(
     val instantSync: Boolean = false,
     /** Set when a restore of the whole phone left its sync group behind, until it joins one again. */
     val pairAgain: Boolean = false,
+    val look: Look = Look(),
 ) {
     fun widgetLook(id: Int): WidgetLook = widgetLooks[id] ?: when (budgetLook) {
         BudgetLook.Ring -> WidgetLook.Ring
@@ -96,6 +98,8 @@ private val BACKGROUND_SYNC = booleanPreferencesKey("background_sync")
 private val INSTANT_SYNC = booleanPreferencesKey("instant_sync")
 private val REMINDED = stringSetPreferencesKey("reminded")
 private val PAIR_AGAIN = booleanPreferencesKey("pair_again")
+private val CORNERS = stringPreferencesKey("corners")
+private val SPACING = stringPreferencesKey("spacing")
 private const val WIDGET_LOOK = "widget_look_"
 
 private fun widgetLook(id: Int) = stringPreferencesKey("$WIDGET_LOOK$id")
@@ -197,6 +201,7 @@ class SettingsStore(context: Context) {
             it[BUDGET_LOOK] = backup.budgetLook.name
             if (backup.homeBudget == null) it.remove(HOME_BUDGET) else it[HOME_BUDGET] = backup.homeBudget
             it[PRESERVE_HISTORY] = backup.preserveHistory
+            it.put(backup.look.over(it.look()))
             from.lock?.let { lock ->
                 it[BIOMETRIC_LOCK] = lock.biometricLock
                 it[LOCKED_REMINDERS] = lock.lockedReminders
@@ -223,6 +228,7 @@ class SettingsStore(context: Context) {
         homeBudget = from.settings.homeBudget,
         preserveHistory = from.settings.preserveHistory,
         biometricLock = from.lock?.biometricLock ?: biometricLock,
+        look = from.settings.look.over(look),
     )
 
     suspend fun setTheme(theme: ThemeMode) {
@@ -235,6 +241,21 @@ class SettingsStore(context: Context) {
 
     suspend fun setBudgetLook(look: BudgetLook) {
         store.edit { it[BUDGET_LOOK] = look.name }
+    }
+
+    /** [change] is made to the look as it is when written, so that two quick choices both hold. */
+    suspend fun setLook(change: (Look) -> Look) {
+        store.edit { it.put(change(it.look())) }
+    }
+
+    private fun MutablePreferences.put(look: Look) {
+        this[CORNERS] = look.corners.name
+        this[SPACING] = look.spacing.name
+    }
+
+    private fun Preferences.look(): Look {
+        val plain = Look()
+        return Look(enumOr(this[CORNERS], plain.corners), enumOr(this[SPACING], plain.spacing))
     }
 
     suspend fun setHomeBudget(id: String?) {
@@ -296,6 +317,7 @@ class SettingsStore(context: Context) {
             backgroundSync = this[BACKGROUND_SYNC] ?: defaults.backgroundSync,
             instantSync = this[INSTANT_SYNC] ?: defaults.instantSync,
             pairAgain = this[PAIR_AGAIN] ?: defaults.pairAgain,
+            look = look(),
             widgetLooks = asMap().entries.mapNotNull { (key, value) ->
                 val id = key.name.removePrefix(WIDGET_LOOK).takeIf { it != key.name }?.toIntOrNull()
                 val look = WidgetLook.entries.firstOrNull { it.name == value }

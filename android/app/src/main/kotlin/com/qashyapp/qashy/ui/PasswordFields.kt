@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.rounded
 
 @Composable
 fun PasswordField(
@@ -74,8 +75,8 @@ fun PasswordField(
                 Modifier
                     // Grows for a hint that large text wraps onto a second line.
                     .heightIn(min = 56.dp)
-                    .background(Qashy.colors.card, RoundedCornerShape(18.dp))
-                    .border(2.dp, ring, RoundedCornerShape(18.dp))
+                    .background(Qashy.colors.card, rounded(18.dp))
+                    .border(2.dp, ring, rounded(18.dp))
                     .padding(horizontal = 18.dp, vertical = 6.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -130,7 +131,7 @@ fun NoResetWarning() {
         },
         Modifier
             .fillMaxWidth()
-            .background(Qashy.colors.well, RoundedCornerShape(22.dp))
+            .background(Qashy.colors.well, rounded(22.dp))
             .padding(horizontal = 18.dp, vertical = 14.dp),
         style = MaterialTheme.typography.bodyMedium,
     )

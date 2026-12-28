@@ -62,7 +62,7 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
         LocalArt provides container.art,
         LocalRecentCurrencies provides container.ledger.recentCurrencies,
     ) {
-    QashyTheme(settings.theme, settings.accent) {
+    QashyTheme(settings.theme, settings.accent, settings.look) {
         Surface(Modifier.fillMaxSize()) {
             // Keeps the chosen tab through a lock.
             val kept = rememberSaveableStateHolder()
@@ -135,6 +135,7 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                                 settings,
                                 app::setTheme,
                                 app::setAccent,
+                                app::setLook,
                                 viewModel { SecurityViewModel(container.locker, container.settings) },
                                 biometrics,
                                 container,

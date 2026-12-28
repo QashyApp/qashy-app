@@ -3,6 +3,7 @@ package com.qashyapp.qashy
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.qashyapp.qashy.data.Accent
+import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.data.ThemeMode
@@ -66,6 +67,10 @@ class AppViewModel(
 
     fun setAccent(accent: Accent) {
         viewModelScope.launch { store.setAccent(accent) }
+    }
+
+    fun setLook(change: (Look) -> Look) {
+        viewModelScope.launch { store.setLook(change) }
     }
 
     override fun onCleared() = screens.clear()

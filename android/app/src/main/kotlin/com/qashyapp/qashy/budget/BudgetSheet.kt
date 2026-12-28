@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.budget
 
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.bleed
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -184,9 +184,9 @@ private fun DateField(label: Int, day: LocalDate, today: LocalDate, modifier: Mo
     Column(
         modifier
             .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(rounded(16.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .background(Qashy.colors.well, RoundedCornerShape(16.dp))
+            .background(Qashy.colors.well, rounded(16.dp))
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.Center,
     ) {

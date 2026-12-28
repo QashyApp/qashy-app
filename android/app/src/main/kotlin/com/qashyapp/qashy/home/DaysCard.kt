@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.budget.Standing
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -58,14 +58,15 @@ fun DaysCard(standing: Standing, today: LocalDate, past: Boolean, line: String, 
     Column(
         Modifier
             .fillMaxWidth()
-            .height(196.dp)
-            .background(Qashy.colors.well, RoundedCornerShape(32.dp))
+            .height(Qashy.room.card)
+            .background(Qashy.colors.well, rounded(32.dp))
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)
             .clearAndSetSemantics { contentDescription = spoken },
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(line, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Canvas(Modifier.fillMaxWidth().height(118.dp)) {
+        // Shorter rather than push the dates out, when large text takes more lines.
+        Canvas(Modifier.weight(1f, fill = false).fillMaxWidth().height(Qashy.room.card - 78.dp)) {
             val gap = if (bars.size > 40) 1.dp.toPx() else 3.dp.toPx()
             val width = (size.width - gap * (bars.size - 1)) / bars.size
             val top = CornerRadius(4.dp.toPx())

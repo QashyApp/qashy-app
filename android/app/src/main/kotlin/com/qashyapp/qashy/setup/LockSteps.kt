@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.lock.MIN_PASSWORD
 import com.qashyapp.qashy.lock.passwordStrength
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.NoResetWarning
 import com.qashyapp.qashy.ui.PasswordField
 import com.qashyapp.qashy.ui.StrengthMeter
@@ -151,7 +151,7 @@ private fun LockCard(
 ) {
     val ring by animateColorAsState(if (selected) Qashy.colors.accent else Color.Transparent, label = "ring")
     val tile by animateColorAsState(if (selected) Qashy.colors.accent else Qashy.colors.well, label = "tile")
-    val shape = RoundedCornerShape(28.dp)
+    val shape = rounded(28.dp)
     Column(
         Modifier
             .fillMaxWidth()
@@ -167,7 +167,7 @@ private fun LockCard(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(
-                Modifier.size(44.dp).background(tile, RoundedCornerShape(16.dp)),
+                Modifier.size(44.dp).background(tile, rounded(16.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(icon, contentDescription = null, tint = if (selected) Qashy.colors.onAccent else Qashy.colors.ink)
@@ -211,7 +211,7 @@ internal fun PasswordStep(setup: SetupViewModel, onNext: () -> Unit) {
                 modifier = Modifier.widthIn(min = 88.dp).width(IntrinsicSize.Max),
             )
         }
-        Box(Modifier.background(Qashy.colors.card, RoundedCornerShape(22.dp)).padding(horizontal = 18.dp)) {
+        Box(Modifier.background(Qashy.colors.card, rounded(22.dp)).padding(horizontal = 18.dp)) {
             SwitchRow(
                 title = stringResource(R.string.biometric_unlock),
                 detail = stringResource(R.string.biometric_unlock_detail),

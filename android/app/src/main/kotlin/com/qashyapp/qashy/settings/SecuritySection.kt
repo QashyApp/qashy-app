@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +32,7 @@ import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.lock.LockDelay
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.Segmented
 import com.qashyapp.qashy.ui.SwitchRow
@@ -56,14 +56,14 @@ fun SecuritySection(settings: Settings, security: SecurityViewModel, biometrics:
         stringResource(R.string.security),
         color = Qashy.colors.muted,
         fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = 4.dp, top = 22.dp, bottom = 8.dp).semantics { heading() },
+        modifier = Modifier.padding(start = 4.dp, top = Qashy.room.section, bottom = Qashy.room.gap).semantics { heading() },
     )
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Qashy.colors.card, RoundedCornerShape(28.dp))
+            .background(Qashy.colors.card, rounded(28.dp))
             .animateContentSize()
-            .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 6.dp),
+            .padding(start = Qashy.room.inside, end = Qashy.room.inside, top = Qashy.room.inside, bottom = 6.dp),
     ) {
         Text(stringResource(R.string.lock), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
         Segmented(

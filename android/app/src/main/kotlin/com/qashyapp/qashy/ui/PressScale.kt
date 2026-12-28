@@ -12,10 +12,14 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.unit.dp
+import com.qashyapp.qashy.theme.LocalCorners
+import com.qashyapp.qashy.theme.corner
 import kotlinx.coroutines.launch
 
 /** The app's touch feedback: whatever is pressed dips and springs back. */
@@ -25,7 +29,10 @@ object PressScale : IndicationNodeFactory {
     override fun hashCode(): Int = -1
 }
 
-private class PressScaleNode(private val source: InteractionSource) : Modifier.Node(), DrawModifierNode {
+private class PressScaleNode(private val source: InteractionSource) :
+    Modifier.Node(),
+    DrawModifierNode,
+    CompositionLocalConsumerModifierNode {
     private val zoom = Animatable(1f)
     private var focused = false
 
@@ -51,6 +58,9 @@ private class PressScaleNode(private val source: InteractionSource) : Modifier.N
     override fun ContentDrawScope.draw() {
         scale(zoom.value) { this@draw.drawContent() }
         // Keyboard focus needs to stay visible.
-        if (focused) drawRoundRect(Color.Gray.copy(alpha = 0.24f), cornerRadius = CornerRadius(16.dp.toPx()))
+        if (focused) {
+            val radius = corner(16.dp, currentValueOf(LocalCorners)).toPx()
+            drawRoundRect(Color.Gray.copy(alpha = 0.24f), cornerRadius = CornerRadius(radius))
+        }
     }
 }

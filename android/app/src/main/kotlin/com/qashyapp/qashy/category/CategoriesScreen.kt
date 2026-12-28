@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +38,7 @@ import com.qashyapp.qashy.R
 import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.NoticeBar
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.fadedEdges
@@ -62,13 +62,13 @@ fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .fadedEdges(list, Qashy.colors.background, bottom = false)
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = Qashy.room.side),
                 list,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(Qashy.room.gap),
             ) {
                 item {
                     Row(
-                        Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 10.dp),
+                        Modifier.fillMaxWidth().padding(top = Qashy.room.top, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -85,15 +85,15 @@ fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
                         Modifier
                             .animateItem()
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
+                            .clip(rounded(22.dp))
                             .clickable(role = Role.Button) { editing = category.id }
-                            .background(Qashy.colors.card, RoundedCornerShape(22.dp))
-                            .heightIn(min = 68.dp)
-                            .padding(horizontal = 16.dp),
+                            .background(Qashy.colors.card, rounded(22.dp))
+                            .heightIn(min = Qashy.room.row)
+                            .padding(horizontal = Qashy.room.rowSide),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        LogoTile(category.logo, category.name, 42.dp, radius = 15.dp)
+                        LogoTile(category.logo, category.name, Qashy.room.logo, radius = 15.dp)
                         Column {
                             Text(category.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(

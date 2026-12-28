@@ -2,6 +2,9 @@ package com.qashyapp.qashy.theme
 
 import android.content.Context
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -17,6 +20,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,7 +43,10 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import com.qashyapp.qashy.data.Accent
+import com.qashyapp.qashy.data.Look
+import com.qashyapp.qashy.data.Spacing
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.ui.PressScale
 import kotlin.coroutines.cancellation.CancellationException
@@ -228,13 +235,42 @@ private fun Changing(to: QashyColors, content: @Composable (QashyColors) -> Unit
 
 private val LocalColors = staticCompositionLocalOf<QashyColors> { error("QashyTheme is missing") }
 
+/** Where the corners are between Round, Soft and Sharp: see [corner]. */
+internal val LocalCorners = compositionLocalOf { 0f }
+
+private val LocalRoom = compositionLocalOf { Room(0f) }
+
 object Qashy {
     val colors: QashyColors
         @Composable @ReadOnlyComposable get() = LocalColors.current
+
+    val room: Room
+        @Composable @ReadOnlyComposable get() = LocalRoom.current
+
+    /** A corner that is [round] under round corners, as the chosen look has it. */
+    @Composable
+    @ReadOnlyComposable
+    fun corner(round: Dp): Dp = corner(round, LocalCorners.current)
+}
+
+/**
+ * Hands the look to everything drawn, gliding to a new one. Only what reads it is drawn again on the
+ * way there.
+ */
+@Composable
+private fun Shaped(look: Look, content: @Composable () -> Unit) {
+    val glide = spring<Float>(stiffness = Spring.StiffnessMediumLow)
+    val corners by animateFloatAsState(look.corners.ordinal.toFloat(), glide, label = "corners")
+    val compact by animateFloatAsState(if (look.spacing == Spacing.Compact) 1f else 0f, glide, label = "spacing")
+    CompositionLocalProvider(
+        LocalCorners provides corners,
+        LocalRoom provides remember(compact) { Room(compact) },
+        content = content,
+    )
 }
 
 @Composable
-fun QashyTheme(theme: ThemeMode, accent: Accent, content: @Composable () -> Unit) {
+fun QashyTheme(theme: ThemeMode, accent: Accent, look: Look, content: @Composable () -> Unit) {
     val context = LocalContext.current
     // Read so that a change to the phone's dark theme or wallpaper is drawn.
     LocalConfiguration.current
@@ -258,12 +294,13 @@ fun QashyTheme(theme: ThemeMode, accent: Accent, content: @Composable () -> Unit
             outlineVariant = colors.line,
             error = colors.over,
         )
-        MaterialTheme(colorScheme = scheme, typography = QashyTypography) {
+        MaterialTheme(colorScheme = scheme, shapes = materialShapes(look.corners), typography = QashyTypography) {
             CompositionLocalProvider(
                 LocalColors provides colors,
                 LocalIndication provides PressScale,
-                content = content,
-            )
+            ) {
+                Shaped(look, content)
+            }
         }
     }
 }

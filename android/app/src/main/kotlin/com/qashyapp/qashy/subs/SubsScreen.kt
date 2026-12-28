@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
@@ -45,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,6 +76,7 @@ import com.qashyapp.qashy.money.formatRounded
 import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.AddButton
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.NoticeBar
@@ -91,7 +93,8 @@ import kotlin.math.abs
 
 private val monthName = DateTimeFormatter.ofPattern("LLLL", Locale.ENGLISH)
 private val monthShort = DateTimeFormatter.ofPattern("LLL", Locale.ENGLISH)
-private val CARD = RoundedCornerShape(22.dp)
+private val CARD: Shape
+    @Composable get() = rounded(22.dp)
 
 /** What subscriptions come to, then each charge down a line of dates, soonest first. */
 @Composable
@@ -116,7 +119,7 @@ fun SubsScreen(model: SubsViewModel, categories: CategoriesViewModel, rates: Rat
             LazyColumn(
                 Modifier.fillMaxSize().statusBarsPadding().fadedEdges(list, Qashy.colors.background, bottom = false),
                 list,
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 104.dp),
+                contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = Qashy.room.top, bottom = 104.dp),
             ) {
                 item(key = "header") { Header(yearly) { yearly = it } }
                 if (shown.items.isNotEmpty() || shown.months.any { it.second != 0L }) {
@@ -206,7 +209,7 @@ private fun Header(yearly: Boolean, onChoose: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.tab_subs), Modifier.weight(1f).semantics { heading() }, style = QashyText.title)
         Row(
-            Modifier.background(Qashy.colors.well, RoundedCornerShape(18.dp)).padding(3.dp).selectableGroup(),
+            Modifier.background(Qashy.colors.well, rounded(18.dp)).padding(3.dp).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             listOf(false, true).forEach { year ->
@@ -214,9 +217,9 @@ private fun Header(yearly: Boolean, onChoose: (Boolean) -> Unit) {
                 Box(
                     Modifier
                         .height(34.dp)
-                        .clip(RoundedCornerShape(15.dp))
+                        .clip(rounded(15.dp))
                         .selectable(on, role = Role.RadioButton) { onChoose(year) }
-                        .background(if (on) Qashy.colors.accent else Color.Transparent, RoundedCornerShape(15.dp))
+                        .background(if (on) Qashy.colors.accent else Color.Transparent, rounded(15.dp))
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -240,7 +243,8 @@ private fun Total(state: SubsState, yearly: Boolean, home: String, today: LocalD
             // Switching between a month and a year shows the other figure at once.
             val total = key(yearly) { rolling(if (yearly) state.yearly else state.monthly) }
             val figure = formatRounded(total, home)
-            Text(figure, Modifier.alignByBaseline(), style = QashyText.number, fontSize = 46.sp, lineHeight = 50.sp)
+            val size = Qashy.room.total
+            Text(figure, Modifier.alignByBaseline(), style = QashyText.number, fontSize = size, lineHeight = size * (50f / 46f))
             Text(
                 stringResource(if (yearly) R.string.a_year else R.string.a_month),
                 Modifier.alignByBaseline(),
@@ -275,10 +279,10 @@ private fun Months(months: List<Pair<YearMonth, Long>>, back: Int, home: String,
     val top = months.maxOf { it.second }.coerceAtLeast(1)
     Column(
         Modifier
-            .padding(top = 14.dp)
+            .padding(top = Qashy.room.between + 2.dp)
             .fillMaxWidth()
             .background(Qashy.colors.card, CARD)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = Qashy.room.between),
     ) {
         Row(
             Modifier.fillMaxWidth().selectableGroup(),
@@ -313,7 +317,7 @@ private fun Months(months: List<Pair<YearMonth, Long>>, back: Int, home: String,
                         maxLines = 1,
                         autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = 11.sp),
                     )
-                    val shape = RoundedCornerShape(8.dp)
+                    val shape = rounded(8.dp)
                     Box(Modifier.fillMaxWidth().height(52.dp), contentAlignment = Alignment.BottomCenter) {
                         Box(
                             Modifier
@@ -363,7 +367,7 @@ private fun Months(months: List<Pair<YearMonth, Long>>, back: Int, home: String,
 private fun Heading(text: String) {
     Text(
         text,
-        Modifier.padding(start = 4.dp, end = 4.dp, top = 18.dp, bottom = 6.dp).semantics { heading() },
+        Modifier.padding(start = 4.dp, end = 4.dp, top = Qashy.room.section - 4.dp, bottom = 6.dp).semantics { heading() },
         color = Qashy.colors.muted,
         fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
@@ -386,6 +390,9 @@ private fun Timeline(day: LocalDate, filled: Boolean, modifier: Modifier, conten
     val line = Qashy.colors.line
     val accent = Qashy.colors.accent
     val hollow = Qashy.colors.background
+    val room = Qashy.room
+    // The dot sits level with the middle of a card's first line.
+    val level = lerp(29.dp, 23.dp, room.compact)
     // Wider for large text, so that a date never stacks up letter by letter.
     val date = 38.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.4f)
     Row(
@@ -394,17 +401,17 @@ private fun Timeline(day: LocalDate, filled: Boolean, modifier: Modifier, conten
             val from = (date + 14.dp).toPx()
             val x = if (layoutDirection == LayoutDirection.Rtl) size.width - from else from
             drawLine(line, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
-            val dot = Offset(x, 29.dp.toPx())
+            val dot = Offset(x, level.toPx())
             drawCircle(if (filled) accent else hollow, 4.dp.toPx(), dot)
             drawCircle(accent, 4.dp.toPx(), dot, style = Stroke(2.dp.toPx()))
         },
     ) {
-        Column(Modifier.width(date).padding(top = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.width(date).padding(top = level - 15.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("${day.dayOfMonth}", style = QashyText.number, fontSize = 20.sp, lineHeight = 22.sp, softWrap = false)
             Text(day.format(monthShort), color = Qashy.colors.muted, fontSize = 11.sp, softWrap = false)
         }
         Spacer(Modifier.width(28.dp))
-        Box(Modifier.weight(1f).padding(bottom = 8.dp)) { content() }
+        Box(Modifier.weight(1f).padding(bottom = room.gap)) { content() }
     }
 }
 
@@ -424,7 +431,7 @@ private fun DueEntry(model: SubsViewModel, item: SubItem, category: Category?, m
                     .fillMaxWidth()
                     .background(Qashy.colors.card, CARD)
                     .border(1.5.dp, Qashy.colors.accent, CARD)
-                    .padding(12.dp),
+                    .padding(Qashy.room.rowSide - 4.dp),
             ) {
                 Row(
                     Modifier
@@ -433,7 +440,7 @@ private fun DueEntry(model: SubsViewModel, item: SubItem, category: Category?, m
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    LogoTile(sub.logo ?: category?.logo, title, 42.dp, radius = 15.dp)
+                    LogoTile(sub.logo ?: category?.logo, title, Qashy.room.logo, radius = 15.dp)
                     val amount = @Composable { Text(item.amount(model.home), style = QashyText.number, fontSize = 19.sp, maxLines = 1) }
                     if (largeText()) {
                         Column(Modifier.weight(1f)) {
@@ -485,13 +492,13 @@ private fun SubRow(model: SubsViewModel, item: SubItem, category: Category?, tod
                     .clip(CARD)
                     .clickable(role = Role.Button, onClickLabel = stringResource(R.string.edit)) { model.edit(sub) }
                     .background(Qashy.colors.card, CARD)
-                    .heightIn(min = 68.dp)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .heightIn(min = Qashy.room.row)
+                    .padding(horizontal = Qashy.room.rowSide - 4.dp, vertical = Qashy.room.rowPad),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 val dim = Modifier.alpha(if (sub.paused) 0.45f else 1f)
-                LogoTile(sub.logo ?: category?.logo, title, 42.dp, dim, radius = 15.dp)
+                LogoTile(sub.logo ?: category?.logo, title, Qashy.room.logo, dim, radius = 15.dp)
                 val amount = @Composable {
                     Text(item.amount(model.home), style = QashyText.number, fontSize = 18.sp, maxLines = 1)
                     if (original != null) Text(original, color = Qashy.colors.muted, fontSize = 12.sp, maxLines = 1)
@@ -510,12 +517,12 @@ private fun SubRow(model: SubsViewModel, item: SubItem, category: Category?, tod
                     Box(
                         Modifier
                             .size(40.dp)
-                            .clip(CircleShape)
+                            .clip(rounded(20.dp))
                             .clickable(role = Role.Button) {
                                 confirm()
                                 model.pay(sub, title)
                             }
-                            .border(1.5.dp, Qashy.colors.line, CircleShape),
+                            .border(1.5.dp, Qashy.colors.line, rounded(20.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Icons.check, contentDescription = pay, Modifier.size(18.dp), tint = Qashy.colors.accentInk)

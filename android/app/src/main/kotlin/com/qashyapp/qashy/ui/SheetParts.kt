@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -72,6 +71,7 @@ import androidx.lifecycle.withResumed
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.rounded
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -123,7 +123,7 @@ fun SheetField(
             Box(
                 Modifier
                     .heightIn(min = 48.dp)
-                    .background(Qashy.colors.well, RoundedCornerShape(16.dp))
+                    .background(Qashy.colors.well, rounded(16.dp))
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -150,7 +150,7 @@ fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.4f)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .background(Qashy.colors.over, RoundedCornerShape(28.dp))
+            .background(Qashy.colors.over, rounded(28.dp))
             .padding(horizontal = 20.dp, vertical = 17.dp),
         color = Qashy.colors.background,
         fontWeight = FontWeight.Bold,
@@ -175,7 +175,7 @@ fun SheetButton(
             // The main button says what's missing while it's off, so it has to stay readable.
             .alpha(if (enabled || filled) 1f else 0.4f)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .background(if (filled && enabled) Qashy.colors.accent else Qashy.colors.well, RoundedCornerShape(28.dp))
+            .background(if (filled && enabled) Qashy.colors.accent else Qashy.colors.well, rounded(28.dp))
             .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {

@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.rounded
 
 val LocalArt = staticCompositionLocalOf<Art> { error("No art provided") }
 
@@ -59,7 +59,7 @@ fun LogoTile(
     val loaded = id == null || ready != null || late != null
     val (tile, mark) = tileColors(drawing, plain, ink, darkPage = Qashy.colors.background.luminance() < 0.3f)
 
-    Box(modifier.size(size).clip(RoundedCornerShape(radius)).background(tile), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).clip(rounded(radius)).background(tile), contentAlignment = Alignment.Center) {
         when (val shown = drawing) {
             is Drawing.Shapes -> Canvas(Modifier.size(size * 0.54f)) {
                 val scale = this.size.minDimension / maxOf(shown.width, shown.height)

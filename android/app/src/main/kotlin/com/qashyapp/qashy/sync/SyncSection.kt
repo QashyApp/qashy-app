@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -53,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.backup.BackupViewModel
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.DangerButton
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.Notice
@@ -76,7 +76,7 @@ fun SyncSection(
         stringResource(R.string.sync_group),
         color = Qashy.colors.muted,
         fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = 4.dp, top = 22.dp, bottom = 8.dp).semantics { heading() },
+        modifier = Modifier.padding(start = 4.dp, top = Qashy.room.section, bottom = Qashy.room.gap).semantics { heading() },
     )
     if (Build.VERSION.SDK_INT >= SYNC_ANDROID && sync != null) {
         Group(sync, backup, background, instant, locked, pairAgain)
@@ -285,8 +285,8 @@ private fun Card(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Qashy.colors.card, RoundedCornerShape(28.dp))
-            .padding(horizontal = 18.dp, vertical = 4.dp),
+            .background(Qashy.colors.card, rounded(28.dp))
+            .padding(horizontal = Qashy.room.inside, vertical = 4.dp),
         content = content,
     )
 }
@@ -310,7 +310,7 @@ private fun Line(
         Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .heightIn(min = 68.dp),
+            .heightIn(min = Qashy.room.row),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {

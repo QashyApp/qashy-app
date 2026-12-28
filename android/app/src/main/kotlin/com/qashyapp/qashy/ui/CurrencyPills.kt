@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.money.currencySymbol
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.rounded
 
 /** The currencies an amount is most often typed in, and the way to the rest. */
 @Composable
@@ -61,7 +61,7 @@ private fun Pill(text: String, fill: Color, ink: Color, modifier: Modifier) {
         modifier
             .widthIn(min = 56.dp)
             .heightIn(min = 40.dp)
-            .background(fill, RoundedCornerShape(20.dp))
+            .background(fill, rounded(20.dp))
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +34,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -57,6 +58,7 @@ import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.money.formatRounded
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.NoticeBar
 import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.SwipeAction
@@ -68,7 +70,8 @@ import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
 import kotlin.math.abs
 
-private val CARD = RoundedCornerShape(24.dp)
+private val CARD: Shape
+    @Composable get() = rounded(24.dp)
 
 /** Every budget, how it stands now, and the way to change them. */
 @Composable
@@ -92,11 +95,11 @@ fun BudgetScreen(model: BudgetViewModel, categories: CategoriesViewModel, look: 
             LazyColumn(
                 Modifier.fillMaxSize().statusBarsPadding().fadedEdges(list, Qashy.colors.background, bottom = false),
                 list,
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = Qashy.room.top, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(Qashy.room.gap),
             ) {
                 item(key = "header") {
-                    Column(Modifier.padding(bottom = 12.dp)) {
+                    Column(Modifier.padding(bottom = Qashy.room.between)) {
                         Text(
                             stringResource(R.string.tab_budget),
                             style = QashyText.title,
@@ -212,6 +215,7 @@ private fun BudgetItem(
         else -> null
     }
 
+    val room = Qashy.room
     val delete = stringResource(R.string.delete)
     val home = stringResource(R.string.show_on_home)
     SwipeRow(
@@ -227,13 +231,13 @@ private fun BudgetItem(
                 .clip(CARD)
                 .clickable(role = Role.Button, onClickLabel = stringResource(R.string.edit)) { model.edit(row) }
                 .background(Qashy.colors.card, CARD)
-                .heightIn(min = 96.dp)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .heightIn(min = room.row + 28.dp)
+                .padding(horizontal = room.rowSide, vertical = room.rowPad + 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             val fill = if (standing.left < 0) Qashy.colors.over else Qashy.colors.accent
-            if (look == BudgetLook.Ring) SmallRing(standing.share, fill)
+            if (look == BudgetLook.Ring) SmallRing(standing.share, fill, room.logo + 10.dp)
             Column(Modifier.weight(1f)) {
                 // Where the name won't fit beside the amount, the amount goes under it.
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -273,11 +277,11 @@ private fun BudgetItem(
 }
 
 @Composable
-private fun SmallRing(share: Float, fill: Color) {
+private fun SmallRing(share: Float, fill: Color, size: Dp) {
     val track = Qashy.colors.line
-    Canvas(Modifier.size(52.dp)) {
+    Canvas(Modifier.size(size)) {
         // Drawn on a grid of 44.
-        val unit = size.width / 44f
+        val unit = this.size.width / 44f
         val box = Size(36 * unit, 36 * unit)
         val corner = Offset(4 * unit, 4 * unit)
         drawArc(track, 0f, 360f, false, corner, box, style = Stroke(7 * unit))

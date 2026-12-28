@@ -41,6 +41,7 @@ import com.qashyapp.qashy.R
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.bleed
 
@@ -71,7 +72,7 @@ fun CategoryChips(
     ) {
         itemsIndexed(categories, key = { _, category -> category.id }) { _, category ->
             val on = category.id in selected
-            val corner by animateDpAsState(if (on) 18.dp else 26.dp, spring(dampingRatio = 0.4f), label = "corner")
+            val corner by animateDpAsState(Qashy.corner(if (on) 18.dp else 26.dp), spring(dampingRatio = 0.4f), label = "corner")
             val fill by animateColorAsState(if (on) Qashy.colors.accent else Qashy.colors.well, label = "chip")
             val ink = if (on) Qashy.colors.onAccent else Qashy.colors.ink
             Column(
@@ -107,9 +108,9 @@ fun CategoryChips(
                 Modifier
                     .width(82.dp)
                     .height(88.dp)
-                    .clip(RoundedCornerShape(26.dp))
+                    .clip(rounded(26.dp))
                     .clickable(role = Role.Button, onClick = onNew)
-                    .border(1.5.dp, line, RoundedCornerShape(26.dp)),
+                    .border(1.5.dp, line, rounded(26.dp)),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
             ) {

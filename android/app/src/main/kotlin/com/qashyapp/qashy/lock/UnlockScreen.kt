@@ -144,6 +144,7 @@ private fun DeviceUnlock(biometrics: Biometrics, onOpen: () -> Unit) {
         if (biometrics.hasScreenLock && biometrics.confirm(title)) onOpen()
     }
 
+    val corner = Qashy.corner(34.dp)
     Box(
         Modifier
             .size(96.dp)
@@ -156,7 +157,7 @@ private fun DeviceUnlock(biometrics: Biometrics, onOpen: () -> Unit) {
                         color = accent.copy(alpha = 0.45f * (1 - t)),
                         topLeft = Offset(-spread, -spread),
                         size = Size(size.width + 2 * spread, size.height + 2 * spread),
-                        cornerRadius = CornerRadius(34.dp.toPx() + spread),
+                        cornerRadius = CornerRadius(corner.toPx() + spread),
                     )
                 }
             }
@@ -164,7 +165,7 @@ private fun DeviceUnlock(biometrics: Biometrics, onOpen: () -> Unit) {
                 // With no screen lock on the phone there is nothing to ask for.
                 if (!biometrics.hasScreenLock) onOpen() else scope.launch { if (biometrics.confirm(title)) onOpen() }
             }
-            .background(accent, RoundedCornerShape(34.dp)),
+            .background(accent, RoundedCornerShape(corner)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -20,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.SheetField
 
@@ -31,7 +31,7 @@ fun LogoAndName(logo: String?, name: TextFieldState, hint: String, onPickLogo: (
         Box(
             Modifier
                 .size(48.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(rounded(16.dp))
                 .clickable(role = Role.Button, onClick = onPickLogo)
                 // Named even when a logo fills it.
                 .semantics { contentDescription = choose },

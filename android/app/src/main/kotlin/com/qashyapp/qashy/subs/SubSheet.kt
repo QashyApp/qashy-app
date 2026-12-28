@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -59,6 +57,7 @@ import com.qashyapp.qashy.money.fractionDigits
 import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.AmountSheetBody
 import com.qashyapp.qashy.ui.CurrencyPills
 import com.qashyapp.qashy.ui.CurrencySheet
@@ -257,9 +256,9 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .heightIn(min = 40.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(rounded(20.dp))
             .selectable(selected, role = Role.Button, onClick = onClick)
-            .background(if (selected) Qashy.colors.accent else Qashy.colors.well, RoundedCornerShape(20.dp))
+            .background(if (selected) Qashy.colors.accent else Qashy.colors.well, rounded(20.dp))
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -293,9 +292,9 @@ private fun Step(sign: String, label: String, enabled: Boolean, onClick: () -> U
     Box(
         Modifier
             .size(40.dp)
-            .clip(CircleShape)
+            .clip(rounded(20.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .background(Qashy.colors.well, CircleShape)
+            .background(Qashy.colors.well, rounded(20.dp))
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
