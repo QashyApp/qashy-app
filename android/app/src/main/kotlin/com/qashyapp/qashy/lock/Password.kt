@@ -14,6 +14,8 @@ fun passwordStrength(password: CharSequence): Int {
         password.any { !it.isLetterOrDigit() },
     ).count { it }
     return when {
+        // The same few characters over and over are soon guessed, however many.
+        password.toSet().size < 5 -> 1
         password.length >= 14 || (password.length >= 12 && kinds >= 3) -> 3
         password.length >= 10 || kinds >= 3 -> 2
         else -> 1

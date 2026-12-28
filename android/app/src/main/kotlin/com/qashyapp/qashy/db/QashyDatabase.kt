@@ -370,11 +370,13 @@ interface SubscriptionDao {
         save(previous)
     }
 
-    /** The expenses it paid stay, no longer saying which subscription it was. */
+    /** The expenses it paid stay, no longer saying which subscription it was. Returns their ids. */
     @Transaction
-    suspend fun delete(id: String) {
+    suspend fun delete(id: String): List<String> {
+        val payments = paymentIds(id)
         forgetPayments(id)
         deleteRow(id)
+        return payments
     }
 
     @Transaction

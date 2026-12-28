@@ -227,10 +227,18 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
             .forEach { dao.forget(it.kind, it.id) }
     }
 
+    /**
+     * The same repair for what this phone did, as when Undo brings back an expense whose category has
+     * gone since. [moved] says where deleted categories' records went, which only a group notes.
+     */
+    suspend fun mend(moved: Map<String, String>) = database.withWriteTransaction {
+        if (database.categories().count() > 0) repair(moved)
+    }
+
     /** Nothing is left pointing at what another phone deleted. Every phone settles it the same way. */
-    private suspend fun repair() {
+    private suspend fun repair(moved: Map<String, String> = emptyMap()) {
         dao.missingCategories().forEach { missing ->
-            val to = destination(missing)
+            val to = destination(missing, moved)
             dao.recategorizeExpenses(missing, to)
             dao.recategorizeSubscriptions(missing, to)
         }
@@ -239,12 +247,13 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
     }
 
     /** Where a deleted category's records were sent, following the trail; failing that, the first. */
-    private suspend fun destination(id: String): String {
+    private suspend fun destination(id: String, moved: Map<String, String>): String {
+        suspend fun after(gone: String) = dao.change("category", gone)?.movedTo ?: moved[gone]
         val tried = mutableSetOf(id)
-        var next = dao.change("category", id)?.movedTo
+        var next = after(id)
         while (next != null && tried.add(next)) {
             if (database.categories().find(next) != null) return next
-            next = dao.change("category", next)?.movedTo
+            next = after(next)
         }
         database.categories().all().firstOrNull()?.let { return it.id }
         val other = Category("other", fallbackCategory, "icon:more_horiz", 0, 0, 0)

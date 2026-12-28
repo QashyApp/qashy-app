@@ -15,6 +15,7 @@ class RatesTest {
 
     private class Kept : RateDao {
         val rates = mutableListOf<Rate>()
+        var closed = false
 
         override suspend fun find(currency: String, home: String, day: Long) =
             rates.lastOrNull { it.currency == currency && it.home == home && it.day == day }
@@ -23,6 +24,7 @@ class RatesTest {
             rates.filter { it.currency == currency && it.home == home }.maxByOrNull { it.day }
 
         override suspend fun save(rate: Rate) {
+            check(!closed)
             rates.removeAll { it.currency == rate.currency && it.home == rate.home && it.day == rate.day }
             rates.add(rate)
         }
@@ -81,6 +83,14 @@ class RatesTest {
         online = false
         assertEquals(Found(BigDecimal("3.2"), settled = false), rate(today))
         assertNull(rate(today, "GBP"))
+    }
+
+    @Test
+    fun aRateThatCanNotBeKeptIsStillUsed() {
+        // Qashy locked while it was on its way.
+        kept.closed = true
+        assertEquals(Found(BigDecimal("3.2"), settled = true), rate(today))
+        assertEquals(emptyList<Rate>(), kept.rates)
     }
 
     @Test

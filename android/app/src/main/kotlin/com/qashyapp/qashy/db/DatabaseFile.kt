@@ -60,8 +60,18 @@ class DatabaseFile(private val context: Context, name: String = "qashy.db") {
      */
     fun rekey(from: ByteArray?, to: ByteArray?) {
         if (!file.exists()) return
-        val next = nextFile()
         deleteNext()
+        try {
+            replace(from, to)
+        } catch (error: Exception) {
+            // What there is of the new one may be unencrypted.
+            deleteNext()
+            throw error
+        }
+    }
+
+    private fun replace(from: ByteArray?, to: ByteArray?) {
+        val next = nextFile()
         // Without CREATE_IF_NECESSARY the new file can't be attached.
         val flags = SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.CREATE_IF_NECESSARY
         val database = SQLiteDatabase.openDatabase(file.path, passphrase(from), null, flags, keepTheFile, WipeDeleted)

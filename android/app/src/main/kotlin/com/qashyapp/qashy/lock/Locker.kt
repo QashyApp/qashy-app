@@ -141,6 +141,7 @@ class Locker(
         found.fill(0)
         vaultFile.delete()
         forgetShortcut()
+        ready(file.open(null))
         true
     }
 
