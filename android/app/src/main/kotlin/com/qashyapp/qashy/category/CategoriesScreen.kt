@@ -48,12 +48,13 @@ fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
     val counts by model.counts.collectAsStateWithLifecycle(null)
     val categories = stored.orEmpty()
     val used = counts.orEmpty().associate { it.categoryId to it.count }
-    val subscribed by model.subscriptionCounts.collectAsStateWithLifecycle(emptyMap())
+    val subscriptions by model.subscriptionCounts.collectAsStateWithLifecycle(null)
+    val subscribed = subscriptions.orEmpty()
     // The id of the category being changed, or "" for a new one.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
 
     Box(Modifier.fillMaxSize()) {
-        if (stored != null && counts != null) {
+        if (stored != null && counts != null && subscriptions != null) {
             val list = rememberLazyListState()
             LazyColumn(
                 Modifier
@@ -80,6 +81,7 @@ fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
                 }
                 items(categories, key = { it.id }) { category ->
                     val count = used[category.id] ?: 0
+                    val subs = subscribed[category.id] ?: 0
                     Row(
                         Modifier
                             .animateItem()
@@ -88,7 +90,7 @@ fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
                             .clickable(role = Role.Button) { editing = category.id }
                             .pane(Qashy.colors.card, rounded(22.dp))
                             .heightIn(min = Qashy.room.row)
-                            .padding(horizontal = Qashy.room.rowSide),
+                            .padding(horizontal = Qashy.room.rowSide, vertical = Qashy.room.rowPad),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
@@ -96,10 +98,10 @@ fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
                         Column {
                             Text(category.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                if (count == 0) {
-                                    stringResource(R.string.expenses_none)
-                                } else {
-                                    pluralStringResource(R.plurals.expenses, count, count)
+                                when {
+                                    count > 0 -> pluralStringResource(R.plurals.expenses, count, count)
+                                    subs > 0 -> pluralStringResource(R.plurals.pair_subs, subs, subs)
+                                    else -> stringResource(R.string.expenses_none)
                                 },
                                 color = Qashy.colors.muted,
                                 fontSize = 13.sp,
