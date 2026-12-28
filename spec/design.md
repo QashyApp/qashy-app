@@ -27,7 +27,7 @@ The app's shape is the owner's to choose, under Settings, Appearance, with the t
 - Corners: Round (default), Soft or Sharp.
 - Spacing: Roomy (default) or Compact, for the screens. Sheets stay as they are.
 - Bar: Dock (default), fixed to the bottom edge, or Pill, floating above it while the screen scrolls underneath.
-- + button: Corner (default), Beside the pill, or Middle, in the bar. Wherever it sits, only Home and Subs have it: it adds an expense on Home and a subscription on Subs. Budget has its own New budget button. Under Appearance a Beside or Middle + stays, to show where it sits. The tabs stay where they are with or without it. Beside needs the pill, so a dock shows it in the corner.
+- + button: Corner (default), Beside the pill, or Middle, in the bar. Wherever it sits, only Home and Subs have it: it adds an expense on Home and a subscription on Subs. Budget has its own New budget button. Under Appearance a Beside or Middle + stays, to show where it sits. On a tab without it the bar is a plain one: the pill takes the whole width and a middle + leaves no gap, and the change glides. Beside needs the pill, so a dock shows it in the corner.
 - Names under the bar's icons: shown (default) or hidden. With large text they shrink a little to fit, and are left out only where they cannot.
 - Swipes: what each way does, set for expenses, budgets and subscriptions separately (see Gestures).
 
