@@ -4,6 +4,7 @@ import com.qashyapp.qashy.theme.held
 import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.DialogButton
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -54,6 +54,7 @@ import com.qashyapp.qashy.ui.AmountSheetBody
 import com.qashyapp.qashy.ui.DeleteButton
 import com.qashyapp.qashy.ui.SheetButton
 import com.qashyapp.qashy.ui.SheetField
+import com.qashyapp.qashy.ui.lastOf
 import com.qashyapp.qashy.ui.openingFocus
 import com.qashyapp.qashy.ui.rememberConfirm
 import com.qashyapp.qashy.ui.WindowSheet
@@ -132,13 +133,12 @@ fun ExpenseSheet(
             keys = { keyHeight -> Keypad(fractionDigits(draft.currency), onKey = draft::press, keyHeight = keyHeight) },
             head = { CurrencyPills(draft.home, draft.currency, draft::chooseCurrency, onMore = { currencies = true }) },
         ) { short ->
-            AmountDetails(draft, today, onDate = { dating = true }, onCorrect = { correcting = true })
-
             val chips = @Composable {
                 CategoryChips(categories, setOfNotNull(draft.category), onPick = { draft.category = it }, onNew = onNewCategory)
             }
             // Where little fits, the categories come first: one has to be picked, a name doesn't.
             if (short) chips()
+            AmountDetails(draft, today, onDate = { dating = true }, onCorrect = { correcting = true })
             LogoAndName(
                 draft.logo ?: category?.logo,
                 draft.name,
@@ -198,20 +198,23 @@ fun ExpenseSheet(
 @Composable
 private fun AmountDetails(draft: ExpenseDraft, today: LocalDate, onDate: () -> Unit, onCorrect: () -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (draft.currency != draft.home && draft.originalMinor > 0) {
-            val conversion = draft.conversion()
-            val figure = formatMoney(conversion.amount.coerceAtLeast(0), draft.home)
-            val text = when {
-                conversion.source == Source.Waiting -> stringResource(R.string.rate_waiting)
-                conversion.source == Source.Typed -> stringResource(R.string.rate_typed, figure)
-                conversion.pending -> stringResource(R.string.rate_old, figure)
+        val conversion = draft.conversion().takeIf { draft.currency != draft.home && draft.originalMinor > 0 }
+        val text = conversion?.let {
+            val figure = formatMoney(it.amount.coerceAtLeast(0), draft.home)
+            when {
+                it.source == Source.Waiting -> stringResource(R.string.rate_waiting)
+                it.source == Source.Typed -> stringResource(R.string.rate_typed, figure)
+                it.pending -> stringResource(R.string.rate_old, figure)
                 else -> stringResource(R.string.rate_about, figure)
             }
+        }
+        val shown = lastOf(text)
+        AnimatedVisibility(text != null) {
             Text(
-                text,
+                shown.orEmpty(),
                 Modifier
-                    .clip(rounded(12.dp))
-                    .clickable(role = Role.Button, onClick = onCorrect)
+                    .held(rounded(12.dp))
+                    .clickable(enabled = text != null, role = Role.Button, onClick = onCorrect)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 color = Qashy.colors.muted,
                 fontSize = 14.sp,
