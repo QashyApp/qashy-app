@@ -85,7 +85,7 @@ fun DueCard(
             Modifier
                 .fillMaxWidth()
                 .pane(Qashy.colors.card, CARD)
-                .border(1.5.dp, Qashy.colors.accent, CARD)
+                .border(1.5.dp, Qashy.colors.mark, CARD)
                 .heightIn(min = room.row + 4.dp)
                 .padding(start = room.rowSide - 2.dp, end = 10.dp, top = room.rowPad, bottom = room.rowPad),
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),

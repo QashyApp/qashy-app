@@ -115,9 +115,9 @@ private sealed interface Route : NavKey {
     @Serializable
     data object Appearance : Route
 
-    /** A month's expenses, as 2026-12. */
+    /** A month's expenses, as 2026-12, or those of one [category] in it. With no month, a search of them all. */
     @Serializable
-    data class Expenses(val month: String) : Route
+    data class Expenses(val month: String?, val category: String? = null) : Route
 }
 
 /** The four tabs. Back from any of them returns to Home. */
@@ -303,7 +303,8 @@ fun MainShell(
                                         settings.look.expenses,
                                         settings.look.home,
                                         onLayout = { layout -> onLook { it.copy(home = layout) } },
-                                        onSeeAll = { month -> open(Route.Expenses(month.toString())) },
+                                        onSeeAll = { month, category -> open(Route.Expenses(month.toString(), category)) },
+                                        onSearch = { open(Route.Expenses(null)) },
                                     ) {
                                         container.addFirstExpense.also { container.addFirstExpense = false }
                                     }
@@ -340,7 +341,9 @@ fun MainShell(
                                 ) { backStack.remove(Route.Appearance) }
                             }
                             entry<Route.Expenses> { route ->
-                                AllExpensesScreen(home, YearMonth.parse(route.month), settings.look.expenses) { backStack.remove(route) }
+                                AllExpensesScreen(home, route.month?.let(YearMonth::parse), route.category, settings.look.expenses) {
+                                    backStack.remove(route)
+                                }
                             }
                         },
                     )

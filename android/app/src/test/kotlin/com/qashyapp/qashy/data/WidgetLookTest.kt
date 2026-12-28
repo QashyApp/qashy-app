@@ -12,6 +12,7 @@ class WidgetLookTest {
             WidgetLook(WidgetChart.Days, filled = true),
             WidgetLook(WidgetChart.Tank, own = OwnLook(Style.Glass, 0)),
             WidgetLook(WidgetChart.Bar, own = OwnLook(Style.Flat, 64, accent = 0, background = 0xFFFFFF)),
+            WidgetLook(WidgetChart.Ring, filled = true, kept = OwnLook(Style.Glass, 40, accent = 0x123456)),
         )
         looks.forEach { assertEquals(it, readWidgetLook(it.stored())) }
     }

@@ -178,6 +178,7 @@ private val ripple = CubicBezierEasing(0.2f, 0.6f, 0.4f, 1f)
 @Composable
 private fun Radar() {
     val accent = Qashy.colors.accent
+    val mark = Qashy.colors.mark
     val time by rememberInfiniteTransition(label = "radar").animateFloat(
         0f,
         1f,
@@ -189,7 +190,7 @@ private fun Radar() {
             repeat(3) { ring ->
                 val out = ripple.transform((time + ring / 3f) % 1f)
                 drawCircle(
-                    accent,
+                    mark,
                     radius = (size.minDimension / 2 - 2.dp.toPx()) * (0.35f + 0.65f * out),
                     alpha = 0.8f * (1 - out),
                     style = Stroke(3.dp.toPx()),
@@ -276,7 +277,7 @@ private fun Side(name: String, records: Standing, on: Boolean, onPick: () -> Uni
             .clip(shape)
             .selectable(on, role = Role.RadioButton, onClick = onPick)
             .background(Qashy.colors.well, shape)
-            .then(if (ring > 0.dp) Modifier.border(ring, Qashy.colors.accent, shape) else Modifier)
+            .then(if (ring > 0.dp) Modifier.border(ring, Qashy.colors.mark, shape) else Modifier)
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Text(name, fontWeight = FontWeight.Bold)
@@ -329,7 +330,7 @@ fun listed(names: List<String>): String = ListFormatter.getInstance(Locale.UK).f
 private fun Filling() {
     val fill = remember { Animatable(0.04f) }
     LaunchedEffect(Unit) { fill.animateTo(0.92f, tween(2200, easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f))) }
-    val accent = Qashy.colors.accent
+    val accent = Qashy.colors.mark
     val well = Qashy.colors.well
     Canvas(Modifier.fillMaxWidth().padding(vertical = 18.dp).height(14.dp)) {
         val round = CornerRadius(size.height / 2)

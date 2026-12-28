@@ -111,7 +111,7 @@ internal fun BudgetStep(setup: SetupViewModel, onNext: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            setup.period.presets.forEach { preset ->
+            setup.presets.forEach { preset ->
                 val on = setup.amount == preset
                 Box(
                     Modifier

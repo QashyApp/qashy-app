@@ -74,7 +74,7 @@ fun PasswordField(
         ),
         onKeyboardAction = onDone?.let { done -> KeyboardActionHandler { done() } },
         textObfuscationMode = if (show) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
-        cursorBrush = SolidColor(Qashy.colors.accent),
+        cursorBrush = SolidColor(Qashy.colors.mark),
         decorator = { field ->
             Box(
                 Modifier
@@ -108,7 +108,7 @@ fun StrengthMeter(strength: Int, empty: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (segment in 1..3) {
             val color by animateColorAsState(
-                if (segment <= strength) Qashy.colors.accent else Qashy.colors.line,
+                if (segment <= strength) Qashy.colors.mark else Qashy.colors.line,
                 label = "strength",
             )
             Box(Modifier.weight(1f).height(6.dp).background(color, RoundedCornerShape(3.dp)))

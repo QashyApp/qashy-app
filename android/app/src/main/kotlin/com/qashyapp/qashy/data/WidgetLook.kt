@@ -18,16 +18,26 @@ data class WidgetLook(
     val filled: Boolean = false,
     /** Null follows the app's look. */
     val own: OwnLook? = null,
+    /** The own look set aside while the widget follows the app's, to come back to. */
+    val kept: OwnLook? = null,
 )
 
 internal fun WidgetLook.stored(): String {
     val json = JSONObject().put("chart", chart.name).put("filled", filled)
-    own?.let {
-        json.put("style", it.style.name).put("opacity", it.opacity)
-        it.accent?.let { color -> json.put("accent", hexColor(color)) }
-        it.background?.let { color -> json.put("background", hexColor(color)) }
-    }
+    own?.into(json)
+    kept?.let { json.put("kept", JSONObject().also(it::into)) }
     return json.toString()
+}
+
+private fun OwnLook.into(json: JSONObject) {
+    json.put("style", style.name).put("opacity", opacity)
+    accent?.let { json.put("accent", hexColor(it)) }
+    background?.let { json.put("background", hexColor(it)) }
+}
+
+private fun readOwnLook(json: JSONObject): OwnLook? {
+    val style = Style.entries.firstOrNull { it.name == json.optString("style") } ?: return null
+    return OwnLook(style, json.optInt("opacity", 100).coerceIn(0, 100), readColor(json.opt("accent")), readColor(json.opt("background")))
 }
 
 /** What [stored] wrote, or the name of a look from when a widget was picked from a list of five. */
@@ -40,12 +50,10 @@ internal fun readWidgetLook(stored: String): WidgetLook? {
         "Days" -> return WidgetLook(WidgetChart.Days)
     }
     val json = runCatching { JSONObject(stored) }.getOrNull() ?: return null
-    val style = Style.entries.firstOrNull { it.name == json.optString("style") }
     return WidgetLook(
         chart = enumOr(json.optString("chart"), WidgetChart.Ring),
         filled = json.optBoolean("filled"),
-        own = style?.let {
-            OwnLook(it, json.optInt("opacity", 100).coerceIn(0, 100), readColor(json.opt("accent")), readColor(json.opt("background")))
-        },
+        own = readOwnLook(json),
+        kept = json.optJSONObject("kept")?.let(::readOwnLook),
     )
 }

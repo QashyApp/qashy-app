@@ -136,6 +136,14 @@ internal fun LookChoices(settings: Settings, model: LooksViewModel, onLook: ((Lo
                 }
             }
         }
+        if (saved.isNotEmpty()) {
+            Text(
+                stringResource(R.string.looks_hold_hint),
+                Modifier.padding(horizontal = inside),
+                color = Qashy.colors.muted,
+                fontSize = 13.sp,
+            )
+        }
         Row(
             Modifier.fillMaxWidth().padding(start = inside, top = 4.dp, end = inside),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

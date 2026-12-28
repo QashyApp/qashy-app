@@ -44,6 +44,9 @@ class BudgetViewModel(
 
     val notices = Notices(viewModelScope) { ledger.clean() }
 
+    /** Whether any budget is still running, so that a new one would have another to take Home from. */
+    val anyRunning: Flow<Boolean> = ledger.budgets.map { plans -> plans.any { !it.budget.isOver(LocalDate.now()) } }
+
     /** Whether any budget still remembers an amount it no longer has. */
     val hasHistory: Flow<Boolean> = ledger.budgets.map { plans -> plans.any { it.limits.isNotEmpty() } }
 

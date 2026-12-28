@@ -122,7 +122,7 @@ fun SheetField(
             capitalization = KeyboardCapitalization.Sentences,
             keyboardType = keyboard,
         ),
-        cursorBrush = SolidColor(Qashy.colors.accent),
+        cursorBrush = SolidColor(Qashy.colors.mark),
         decorator = { field ->
             Box(
                 Modifier

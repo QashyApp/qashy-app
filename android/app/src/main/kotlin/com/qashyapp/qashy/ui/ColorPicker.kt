@@ -312,7 +312,7 @@ private fun CodeField(color: Color, modifier: Modifier, onColor: (Color) -> Unit
         lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = Qashy.colors.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
-        cursorBrush = SolidColor(Qashy.colors.accent),
+        cursorBrush = SolidColor(Qashy.colors.mark),
         decorator = { field ->
             Box(
                 Modifier.height(48.dp).pane(Qashy.colors.well, rounded(16.dp)).padding(horizontal = 16.dp),

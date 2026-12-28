@@ -438,7 +438,8 @@ private fun Tabs(
             Tab.entries.forEachIndexed { index, tab ->
                 if (index == Tab.entries.size / 2 && gap > 0f) Spacer(Modifier.weight(gap))
                 val chosen = tab == selected
-                val color = if (chosen && glass != null) Qashy.colors.accentInk else Qashy.colors.ink
+                // The icon takes the accent under glass. The name doesn't: small letters are lost in it there.
+                val tint = if (chosen && glass != null) Qashy.colors.accentInk else Qashy.colors.ink
                 Column(
                     Modifier
                         .weight(1f)
@@ -448,12 +449,12 @@ private fun Tabs(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(0.dp, BiasAlignment.Vertical(bias)),
                 ) {
-                    Icon(tab.icon, contentDescription = names[index].takeUnless { named }, tint = color)
+                    Icon(tab.icon, contentDescription = names[index].takeUnless { named }, tint = tint)
                     AnimatedVisibility(named) {
                         Text(
                             names[index],
                             Modifier.padding(top = between),
-                            color = color,
+                            color = Qashy.colors.ink,
                             style = style,
                             fontSize = style.fontSize * fit.scale,
                             fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,

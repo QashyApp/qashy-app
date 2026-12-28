@@ -99,9 +99,9 @@ internal fun UpcomingRow(
     )
 }
 
-/** The categories that took the most this month, each against the largest. */
+/** The categories that took the most this month, each against the largest. A tap lists its expenses. */
 @Composable
-internal fun CategoryCard(spending: List<Pair<Category, Long>>, home: String) {
+internal fun CategoryCard(spending: List<Pair<Category, Long>>, home: String, onCategory: (String) -> Unit) {
     val amounts = spending.map { formatRounded(it.second, home) }
     val largest = spending.first().second.toFloat()
     val measurer = rememberTextMeasurer()
@@ -119,12 +119,16 @@ internal fun CategoryCard(spending: List<Pair<Category, Long>>, home: String) {
         Modifier
             .fillMaxWidth()
             .pane(Qashy.colors.card, rounded(24.dp))
-            .padding(horizontal = Qashy.room.rowSide + 2.dp, vertical = Qashy.room.inside - 2.dp),
-        verticalArrangement = Arrangement.spacedBy(Qashy.room.gap),
+            // Each row takes half the space between two, so that all of it can be tapped.
+            .padding(horizontal = Qashy.room.rowSide + 2.dp, vertical = Qashy.room.inside - 2.dp - Qashy.room.gap / 2),
     ) {
+        val open = stringResource(R.string.see_expenses)
         spending.forEachIndexed { index, (category, amount) ->
             Row(
-                Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button, onClickLabel = open) { onCategory(category.id) }
+                    .padding(vertical = Qashy.room.gap / 2),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -134,7 +138,7 @@ internal fun CategoryCard(spending: List<Pair<Category, Long>>, home: String) {
                         Modifier
                             .fillMaxWidth((amount / largest).coerceAtLeast(0.04f))
                             .height(8.dp)
-                            .background(Qashy.colors.accent, rounded(4.dp)),
+                            .background(Qashy.colors.mark, rounded(4.dp)),
                     )
                 }
                 Box(Modifier.width(figures), contentAlignment = Alignment.CenterEnd) {
@@ -172,8 +176,8 @@ private fun BudgetTile(standing: Standing, title: String, home: String, modifier
     val left = standing.left
     val margin = formatRounded(abs(left), home)
     val word = stringResource(if (left >= 0) R.string.tile_left else R.string.tile_over)
-    val track = Qashy.colors.line
-    val fill = if (left < 0) Qashy.colors.over else Qashy.colors.accent
+    val track = Qashy.colors.track
+    val fill = if (left < 0) Qashy.colors.over else Qashy.colors.mark
     val edit = stringResource(R.string.edit)
     val shape = rounded(22.dp)
     Row(

@@ -26,10 +26,21 @@ class SecurityViewModel(private val locker: Locker, private val store: SettingsS
 
     var problem by mutableStateOf<SecurityProblem?>(null)
 
-    fun setPassword(password: CharSequence, done: () -> Unit) = run {
+    /** With [fingerprint], it is asked for next, to unlock with from then on. */
+    fun setPassword(password: CharSequence, fingerprint: Biometrics?, title: String, dismiss: String, done: () -> Unit) = run {
         locker.setPassword(password)
         // The password takes the place of the Standard lock.
         store.setBiometricLock(false)
+        if (fingerprint != null) {
+            // The password is set by now: a shortcut that is called off or can't be made is only left off.
+            try {
+                fingerprint.unlock(title, dismiss, locker.newShortcutCipher())?.let { locker.saveShortcut(it) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // The switch in Settings shows it off, and tries again.
+            }
+        }
         done()
     }
 

@@ -78,7 +78,7 @@ internal fun Painter.budget(chart: WidgetChart, filled: Boolean, standing: Stand
     val muted = (if (filled) on else colors.muted).toArgb()
     val accent = (if (filled) on else colors.accent).toArgb()
     val onAccent = if (filled) back else colors.onAccent.toArgb()
-    val meter = if (filled) on.toArgb() else if (over) colors.over.toArgb() else accent
+    val meter = (if (filled) on else if (over) colors.over else colors.mark).toArgb()
     val track = (if (filled) on.copy(alpha = 0.18f) else colors.well).toArgb()
     fun card() = if (filled) background(back, filled = true) else background(colors.card.toArgb())
     val leftShare = if (standing.limit <= 0) 0f else (standing.left.toFloat() / standing.limit).coerceIn(0f, 1f)
@@ -186,7 +186,8 @@ internal fun Painter.budget(chart: WidgetChart, filled: Boolean, standing: Stand
             // Over budget, a little red is left standing.
             val level = if (red) min(SPILLED, full) else leftShare * full
             // Solid, as the wave and the body under it overlap by a line that would show twice.
-            val liquid = tank(level, if (filled) lerp(Color(back), on, 0.22f).toArgb() else meter)
+            // Water is wide enough to be seen in the accent as it is.
+            val liquid = tank(level, if (filled) lerp(Color(back), on, 0.22f).toArgb() else back)
             val top = pad + rise(30f)
             val size = if (wide) 34f else 28f
             val of = if (wide) words.of else words.word

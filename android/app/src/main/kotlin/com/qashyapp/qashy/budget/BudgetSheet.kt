@@ -64,6 +64,7 @@ fun BudgetSheet(
     draft: BudgetDraft,
     categories: List<Category>,
     today: LocalDate,
+    offerHome: Boolean,
     onNewCategory: () -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit,
@@ -134,7 +135,7 @@ fun BudgetSheet(
                     }
                 }
                 val finished = draft.editing?.budget?.isOver(today) == true
-                if (draft.editing != null && !finished) {
+                if (offerHome && !finished) {
                     SwitchRow(
                         stringResource(R.string.show_on_home),
                         "",

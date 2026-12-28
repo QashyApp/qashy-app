@@ -157,7 +157,7 @@ private fun LockCard(
     onClick: () -> Unit,
     extra: @Composable () -> Unit = {},
 ) {
-    val ring by animateColorAsState(if (selected) Qashy.colors.accent else Color.Transparent, label = "ring")
+    val ring by animateColorAsState(if (selected) Qashy.colors.mark else Color.Transparent, label = "ring")
     val tile by animateColorAsState(if (selected) Qashy.colors.accent else Qashy.colors.well, label = "tile")
     val shape = rounded(28.dp)
     Column(

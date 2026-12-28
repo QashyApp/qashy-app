@@ -138,7 +138,7 @@ private fun LookCard(
 ) {
     val shape = rounded(24.dp)
     val ring by animateColorAsState(
-        if (selected) Qashy.colors.accent else Qashy.colors.accent.copy(alpha = 0f),
+        if (selected) Qashy.colors.mark else Qashy.colors.mark.copy(alpha = 0f),
         label = "chosen",
     )
     Row(
@@ -167,7 +167,7 @@ private fun LookCard(
         if (opens) {
             Icon(Icons.forward, contentDescription = null, Modifier.size(20.dp), tint = Qashy.colors.muted)
         } else {
-            val accent = Qashy.colors.accent
+            val accent = Qashy.colors.mark
             val muted = Qashy.colors.muted
             Box(
                 Modifier.size(22.dp).drawBehind {

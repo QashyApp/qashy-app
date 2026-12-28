@@ -132,6 +132,8 @@ class HomeViewModel(
 
     val categories = ledger.categories
     val firstDay = ledger.firstDay.map(::FirstDay)
+    /** Every expense, newest first: what a search looks through. */
+    val everything = ledger.expenses(Long.MIN_VALUE, Long.MAX_VALUE)
 
     fun month(month: YearMonth, today: LocalDate, weekStart: DayOfWeek): Flow<MonthState> {
         val days = month.days()

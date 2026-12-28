@@ -106,6 +106,18 @@ data class QashyColors(
             val contrast = (maxOf(accent.luminance(), under) + 0.05f) / (minOf(accent.luminance(), under) + 0.05f)
             return if (contrast >= 3f) accent else ink
         }
+
+    /**
+     * The accent as rings, bars, outlines and the cursor are drawn. In Light it goes down its own
+     * hue until it shows, where a pale one would be lost. Filled buttons keep the bright one.
+     */
+    val mark: Color by lazy { if (isDark) accent else seen(accent, well.compositeOver(background)) }
+
+    /** What a ring or a bar has still to fill, on a card or on the page. */
+    val track: Color get() = if (isDark) line else well
+
+    /** The same on a well, where a well would not show. */
+    val trackOnWell: Color get() = if (isDark) line else card
 }
 
 val Accent.color: Color

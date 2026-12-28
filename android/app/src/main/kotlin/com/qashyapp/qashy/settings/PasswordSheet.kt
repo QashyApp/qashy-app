@@ -1,10 +1,10 @@
 package com.qashyapp.qashy.settings
 
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.lock.MIN_PASSWORD
 import com.qashyapp.qashy.lock.passwordStrength
 import com.qashyapp.qashy.theme.Qashy
@@ -30,6 +31,7 @@ import com.qashyapp.qashy.ui.Problem
 import com.qashyapp.qashy.ui.QuietButton
 import com.qashyapp.qashy.ui.Sheet
 import com.qashyapp.qashy.ui.StrengthMeter
+import com.qashyapp.qashy.ui.SwitchRow
 import com.qashyapp.qashy.ui.Warning
 import kotlinx.coroutines.flow.drop
 
@@ -41,7 +43,7 @@ enum class PasswordChange(val title: Int, val action: Int, val asksCurrent: Bool
 }
 
 @Composable
-fun PasswordSheet(change: PasswordChange, security: SecurityViewModel, onDismiss: () -> Unit) {
+fun PasswordSheet(change: PasswordChange, security: SecurityViewModel, biometrics: Biometrics, onDismiss: () -> Unit) {
     // Closed halfway, it would look called off, and the change would still go through.
     Sheet(stringResource(change.title), onDismiss, held = security.busy) {
         // Plain remembered state, so locking the app or closing the sheet forgets what was typed.
@@ -49,6 +51,9 @@ fun PasswordSheet(change: PasswordChange, security: SecurityViewModel, onDismiss
         val new = remember { TextFieldState() }
         val repeated = remember { TextFieldState() }
         var show by remember { mutableStateOf(false) }
+        var fingerprint by remember { mutableStateOf(false) }
+        val unlockTitle = stringResource(R.string.unlock_prompt)
+        val cancel = stringResource(R.string.cancel)
         val matches = new.text.length >= MIN_PASSWORD && new.text.contentEquals(repeated.text)
         val ready = !security.busy &&
             (!change.asksCurrent || current.text.isNotEmpty()) &&
@@ -60,7 +65,8 @@ fun PasswordSheet(change: PasswordChange, security: SecurityViewModel, onDismiss
         fun submit() {
             if (!ready) return
             when (change) {
-                PasswordChange.Add -> security.setPassword(new.text, onDismiss)
+                PasswordChange.Add ->
+                    security.setPassword(new.text, biometrics.takeIf { fingerprint }, unlockTitle, cancel, onDismiss)
                 PasswordChange.Change -> security.changePassword(current.text, new.text, onDismiss)
                 PasswordChange.Remove -> security.removePassword(current.text, onDismiss)
             }
@@ -98,6 +104,14 @@ fun PasswordSheet(change: PasswordChange, security: SecurityViewModel, onDismiss
             )
         }
         if (change == PasswordChange.Add) {
+            if (biometrics.hasBiometrics) {
+                SwitchRow(
+                    title = stringResource(R.string.biometric_unlock),
+                    detail = stringResource(R.string.biometric_unlock_detail),
+                    checked = fingerprint,
+                    onChange = { fingerprint = it },
+                )
+            }
             NoResetWarning()
             Warning(stringResource(R.string.kept_outside_offer))
         }

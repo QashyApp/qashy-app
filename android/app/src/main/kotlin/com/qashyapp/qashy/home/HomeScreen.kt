@@ -127,7 +127,9 @@ fun HomeScreen(
     swipes: Swipes,
     layout: HomeLayout,
     onLayout: (HomeLayout) -> Unit,
-    onSeeAll: (YearMonth) -> Unit,
+    /** Opens a month's expenses, or one category's. */
+    onSeeAll: (YearMonth, String?) -> Unit,
+    onSearch: () -> Unit,
     addFirst: () -> Boolean,
 ) {
     LifecycleResumeEffect(Unit) {
@@ -192,7 +194,8 @@ fun HomeScreen(
                     due = if (page == 0) subscriptions?.due(today) else emptyList(),
                     upcoming = if (page == 0) subscriptions?.upcoming(today) else emptyList(),
                     subs = subs,
-                    onSeeAll = { onSeeAll(month) },
+                    onSeeAll = { category -> onSeeAll(month, category) },
+                    onSearch = onSearch,
                     onNewBudget = budgets::add,
                     onBudget = { plan, standing, onHome -> budgets.edit(BudgetRow(plan, standing, onHome)) },
                     older = if (page < back) ({ go(page + 1) }) else null,
@@ -223,7 +226,8 @@ private fun MonthPage(
     due: List<SubItem>?,
     upcoming: List<SubItem>?,
     subs: SubsViewModel,
-    onSeeAll: () -> Unit,
+    onSeeAll: (category: String?) -> Unit,
+    onSearch: () -> Unit,
     onNewBudget: () -> Unit,
     onBudget: (Plan, Standing, onHome: Boolean) -> Unit,
     older: (() -> Unit)?,
@@ -290,6 +294,7 @@ private fun MonthPage(
                             Text(stringResource(R.string.this_month), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     }
+                    RoundButton(Icons.search, stringResource(R.string.search_expenses), onSearch.takeUnless { model.arranging })
                     RoundButton(
                         Icons.pencil,
                         stringResource(R.string.arrange_home),
@@ -379,7 +384,7 @@ private fun MonthPage(
                 HomeBlock.Categories -> item(key = "categories") {
                     Column(Modifier.animateItem()) {
                         Heading(stringResource(R.string.by_category))
-                        CategoryCard(shown.spending, model.home)
+                        CategoryCard(shown.spending, model.home, onSeeAll)
                     }
                 }
 
@@ -414,7 +419,7 @@ private fun MonthPage(
                     dayItems(model, days, shown.categories, today, swipes)
                     if (days.size < shown.days.size) {
                         item(key = "all") {
-                            SeeAllRow(onSeeAll, Modifier.animateItem().padding(top = if (away) Qashy.room.section else 0.dp))
+                            SeeAllRow({ onSeeAll(null) }, Modifier.animateItem().padding(top = if (away) Qashy.room.section else 0.dp))
                         }
                     }
                 }
@@ -423,13 +428,14 @@ private fun MonthPage(
     }
 }
 
-/** The expenses, under the day each was on. */
+/** The expenses, under the day each was on. A list that spans [months] names the month with the day. */
 internal fun LazyListScope.dayItems(
     model: HomeViewModel,
     days: List<Pair<LocalDate, List<Expense>>>,
     categories: List<Category>,
     today: LocalDate,
     swipes: Swipes,
+    months: Boolean = false,
 ) {
     days.forEach { (day, expenses) ->
         item(key = "day${day.toEpochDay()}") {
@@ -437,7 +443,7 @@ internal fun LazyListScope.dayItems(
                 when (day) {
                     today -> stringResource(R.string.today)
                     today.minusDays(1) -> stringResource(R.string.yesterday)
-                    else -> day.format(weekday)
+                    else -> if (months) shortDate(day, today) else day.format(weekday)
                 },
                 Modifier.animateItem(),
             )

@@ -62,7 +62,7 @@ fun DaysCard(standing: Standing, today: LocalDate, past: Boolean, line: String, 
             }
         }
     }
-    val spent = Qashy.colors.accent
+    val spent = if (standing.left < 0) Qashy.colors.over else Qashy.colors.mark
     val ink = Qashy.colors.ink
     val muted = Qashy.colors.muted
 

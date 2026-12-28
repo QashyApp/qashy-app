@@ -265,9 +265,9 @@ private fun Total(state: SubsState, yearly: Boolean, home: String, today: LocalD
                 .fillMaxWidth()
                 .height(8.dp)
                 .clip(RoundedCornerShape(4.dp))
-                .background(Qashy.colors.pill),
+                .background(if (Qashy.colors.isDark) Qashy.colors.pill else Qashy.colors.well),
         ) {
-            Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).fillMaxHeight().background(Qashy.colors.accent, RoundedCornerShape(4.dp)))
+            Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).fillMaxHeight().background(Qashy.colors.mark, RoundedCornerShape(4.dp)))
         }
         // One under the other where large text leaves no room side by side.
         FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -337,7 +337,7 @@ private fun Months(months: List<Pair<YearMonth, Long>>, back: Int, home: String,
                             Modifier
                                 .fillMaxWidth()
                                 .height(height)
-                                .background(if (current) Qashy.colors.accent else Qashy.colors.pill, shape)
+                                .background(if (current) Qashy.colors.mark else Qashy.colors.pill, shape)
                                 .then(if (picked) Modifier.border(2.dp, Qashy.colors.ink, shape) else Modifier),
                         )
                     }
@@ -407,7 +407,7 @@ private fun groupName(group: Group, today: LocalDate): String = when (group) {
 @Composable
 private fun Timeline(day: LocalDate, filled: Boolean, modifier: Modifier, content: @Composable () -> Unit) {
     val line = Qashy.colors.line
-    val accent = Qashy.colors.accent
+    val accent = Qashy.colors.mark
     val hollow = Qashy.colors.background
     val room = Qashy.room
     // The dot sits level with the middle of a card's first line.
@@ -449,7 +449,7 @@ private fun DueEntry(model: SubsViewModel, item: SubItem, category: Category?, m
                 Modifier
                     .fillMaxWidth()
                     .pane(Qashy.colors.card, CARD)
-                    .border(1.5.dp, Qashy.colors.accent, CARD)
+                    .border(1.5.dp, Qashy.colors.mark, CARD)
                     .padding(horizontal = Qashy.room.rowSide - 4.dp, vertical = Qashy.room.rowSide - 4.dp + cardPad() / 2),
             ) {
                 Row(

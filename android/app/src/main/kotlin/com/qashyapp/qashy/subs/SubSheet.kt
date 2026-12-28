@@ -4,6 +4,7 @@ import com.qashyapp.qashy.theme.held
 import com.qashyapp.qashy.theme.pane
 import androidx.compose.animation.AnimatedVisibility
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -382,7 +383,14 @@ private fun Reminder(draft: SubDraft, lock: LockedReminders) {
             enabled = !off,
         )
         AnimatedVisibility(off) { Warning(stringResource(R.string.remind_locked), apart, Icons.bellOff) }
-        AnimatedVisibility(blocked && !off) { Warning(stringResource(R.string.remind_blocked), apart, Icons.bellOff) }
+        AnimatedVisibility(blocked && !off) {
+            Warning(stringResource(R.string.remind_blocked), apart, Icons.bellOff, onClick = {
+                context.startActivity(
+                    Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName),
+                )
+            })
+        }
         AnimatedVisibility(on) {
             Column(apart, verticalArrangement = Arrangement.spacedBy(10.dp)) { ReminderTimes(draft, lock) }
         }

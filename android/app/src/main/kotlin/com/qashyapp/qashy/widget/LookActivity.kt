@@ -163,8 +163,6 @@ private enum class Picking { Accent, Card }
 private fun Dress(settings: Settings, kept: WidgetLook, budget: Boolean, onDone: (WidgetLook) -> Unit) {
     // Kept as text, so that a turn of the phone, or to dark, keeps what is being tried.
     var trying by rememberSaveable { mutableStateOf(kept.stored()) }
-    // The widget's own look stays at hand while it follows the app's, to come back to.
-    var aside by rememberSaveable { mutableStateOf(kept.takeIf { it.own != null }?.stored()) }
     var picking by rememberSaveable { mutableStateOf<Picking?>(null) }
     val look = remember(trying) { readWidgetLook(trying) ?: WidgetLook() }
 
@@ -178,7 +176,6 @@ private fun Dress(settings: Settings, kept: WidgetLook, budget: Boolean, onDone:
 
     fun dress(next: WidgetLook) {
         trying = next.stored()
-        if (next.own != null) aside = trying
     }
     fun own(change: (OwnLook) -> OwnLook) {
         look.own?.let { dress(look.copy(own = change(it))) }
@@ -242,8 +239,11 @@ private fun Dress(settings: Settings, kept: WidgetLook, budget: Boolean, onDone:
                         stringResource(R.string.widget_sync),
                         stringResource(if (synced) R.string.widget_sync_on else R.string.widget_sync_off),
                         synced,
+                        // Its own look is put by while it follows the app's, and comes back with it off.
                         { on ->
-                            dress(look.copy(own = if (on) null else aside?.let(::readWidgetLook)?.own ?: follows))
+                            dress(
+                                if (on) look.copy(own = null, kept = look.own) else look.copy(own = look.kept ?: follows, kept = null),
+                            )
                         },
                     )
                 }

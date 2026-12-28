@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.budget.beforeBudget
+import com.qashyapp.qashy.budget.budgetTitle
 import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
@@ -50,6 +52,7 @@ fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
     val used = counts.orEmpty().associate { it.categoryId to it.count }
     val subscriptions by model.subscriptionCounts.collectAsStateWithLifecycle(null)
     val subscribed = subscriptions.orEmpty()
+    val budgets by model.budgets.collectAsStateWithLifecycle(emptyList())
     // The id of the category being changed, or "" for a new one.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -125,11 +128,15 @@ fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
         val category = categories.firstOrNull { it.id == id }
         // Still loading, or deleted a moment ago.
         if (id.isNotEmpty() && category == null) return@let
+        // A budget that counts only this one is left counting nothing in particular, which is everything.
+        val widens = budgets.filter { it.categories == setOf(id) }
+            .map { budgetTitle(it, categories).beforeBudget() }
         CategorySheet(
             category = category,
             others = categories.filter { it.id != id },
             expenses = used[id] ?: 0,
             subscriptions = subscribed[id] ?: 0,
+            widens = widens,
             onSave = { name, logo, picture ->
                 model.save(category, name, logo, picture)
                 editing = null

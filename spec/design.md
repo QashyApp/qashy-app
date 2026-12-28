@@ -43,7 +43,7 @@ At the top of Appearance are whole looks to put on in one tap: Flat and Glass, a
 
 ### Glass
 
-Three soft lights lie behind the screens, and cards, keys and buttons are see-through with a thin lit edge. Only what floats bends or blurs what is under it: the bar, the + on it or in the corner, the Undo line and sheets. Sheets are frosted: the screen behind one blurs. The bar and the + blur only a little, so that the bending at their edges shows, and Bending sets how far it goes.
+In Light, three soft lights lie behind the screens. In Dark, Appearance picks what lies there: Deep water (default), a plain deep color; Night, nearly black with a faint light at the top; or One light, a single light in the accent. Cards, keys and buttons are see-through with a thin lit edge. Only what floats bends or blurs what is under it: the bar, the + on it or in the corner, the Undo line and sheets. Sheets are frosted: the screen behind one blurs. The bar and the + blur only a little, so that the bending at their edges shows, and Bending sets how far it goes.
 
 - The drop that marks a tab can be held and drawn along the bar; it lifts into a lens and lands on the tab it is let go on. The drop behind a pick-one row can be drawn across it the same way.
 - Whatever is pressed swells a little, lights up under the finger and bends what is there, then wobbles back. A switch's thumb lifts into a lens while it is held or moving.
@@ -70,7 +70,9 @@ Accents, with the color drawn on top of each:
 | Rose | `#FF92C2` | `#3A0620` |
 | Sand | `#E4C9A0` | `#2B1F0A` |
 
-The last choice is Material You: the whole app and the widgets take their surfaces, text and accent from the phone's wallpaper colors, and follow a change of wallpaper. Over budget stays red.
+Then comes Material You: the whole app and the widgets take their surfaces, text and accent from the phone's wallpaper colors, and follow a change of wallpaper. Over budget stays red.
+
+Last is a color picker for any accent. The background can be tinted the same way, with a few ready colors or any other. A color too faint to see on what is behind it is drawn a step lighter or darker, and in Light the accent's rings, bars and outlines are drawn darker than its buttons.
 
 | Token | Dark | Light |
 | --- | --- | --- |
@@ -100,7 +102,7 @@ Shown on first launch (screens `12` to `18` in [`design/`](design/)).
 2. Home currency: shekel, dollar, euro, pound or another. Totals show in it.
 3. Lock: Standard or Password lock.
 4. Password, only for Password lock.
-5. First budget: week or month, with preset amounts. It can be skipped.
+5. First budget: week or month, with preset amounts, larger for currencies such as yen. It can be skipped.
 6. Choose your look (below).
 7. A summary and a button to add the first expense.
 
@@ -118,7 +120,7 @@ Restoring a backup from Welcome skips the currency, the first budget and the loo
 The choice belongs to one device. It is made in first setup and can be changed in Settings.
 
 - **Standard** (default): the device's own encryption, with an optional biometric lock in front of the app.
-- **Password lock**: a second encryption that only the password opens. The password is at least 8 characters, typed twice, with a strength meter. Biometric unlock is optional. There is no reset. Reminders and widgets can reach past it, each behind its own switch.
+- **Password lock**: a second encryption that only the password opens. The password is at least 8 characters, typed twice, with a strength meter. Biometric unlock is optional, and is offered while the password is set. There is no reset. Reminders and widgets can reach past it, each behind its own switch.
 
 With either lock on:
 
@@ -151,6 +153,9 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 - By category: the four categories that took the most.
 - All budgets: each running budget and what is left of it. A tap edits it.
 - With the expenses hidden, "See all expenses" opens the month's on their own screen.
+- The magnifier at the top searches every expense, by its name or its category.
+- A tap on a row under By category lists that month's expenses in it.
+- Over budget, the day bars turn red.
 - Tapping the budget card opens that budget.
 - In the day bars look, today's date sits under today's bar.
 - Over budget, the tank turns red, with a little red liquid left in it and no even-pace line. The accent widget turns red too.
@@ -178,8 +183,8 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 ## Budgets
 
 - Periods: week, month, or custom (start and end dates, optionally repeating).
-- A budget counts all spending unless it is limited to some categories. A deleted category drops out of it, and with none left it counts everything.
-- Tapping a budget edits it. Unless changed (see Gestures), swiping it right shows it on Home, and the edit sheet can do the same.
+- A budget counts all spending unless it is limited to some categories. A deleted category drops out of it, and with none left it counts everything. Deleting one says so first.
+- Tapping a budget edits it. Unless changed (see Gestures), swiping it right shows it on Home, and the edit sheet can do the same, as can the sheet for a new one once there is another.
 - Carry-over is a switch on each budget, off to start with. What is left, or overspent, moves to the next period, counted from when it was switched on. A one-off budget has nowhere to carry to.
 - "Preserve budget limit history", a setting that starts on: a finished period keeps the amount it had. Switched off, older amounts are deleted, and past periods and carry-over use the current amount.
 - Changing how often a budget comes round starts its history and carry-over again.
@@ -198,6 +203,7 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 ### Reminders
 
 - A notification, chosen per subscription and off to start with. It goes out a set number of days before the charge (1 to 30), and again on the due day if still unpaid. It shows the name and amount.
+- Where the phone blocks Qashy's notifications the sheet says so, and a tap opens the phone's settings for them.
 - "Repeat Alert" sends it again in between: daily, every 2 or 3 days, or weekly, offering only what is shorter than the number of days. Repeats stop on the due day.
 - A charge left unpaid doesn't hold back the next one's reminders.
 - Sent at about 9:00.
@@ -208,11 +214,12 @@ Two switches work with or without a lock: hide Qashy's preview among recent apps
 ## Widgets
 
 - Two widgets: the budget Home shows, with an add button, and upcoming subscriptions.
-- Each budget widget has its own look, picked by long-pressing it: ring, number, filled with the accent, tank or day bars. A new one follows the budget look picked for Home.
+- Long-pressing a widget opens its own choices. A budget widget shows a ring, a bar, a tank or day bars, on a plain card or one filled with the accent. A new one follows the budget look picked for Home.
+- "Sync with settings" is on to start with: the widget looks like the app. Off, it has its own style (Flat or Glass), opacity, and accent and card colors, which it keeps for the next time.
 - They go on the home screen, and on the lock screen of phones that allow it.
 - Its bar and ring fill with what is spent, with a mark at an even pace: past the mark is spending too fast.
 - The budget widget opens Home, its add button a new expense, and the subscriptions widget Subs.
-- They use the app's theme, accent, style and fonts (see Glass).
+- Synced, they use the app's theme, accent, style and fonts (see Glass).
 - Where a widget is too small, or the text too large, for everything, a line or a word is left out. Nothing overlaps or shrinks past reading. The subscriptions widget then writes a date short, or marks a late charge red.
 - Without Password lock they show amounts, with or without the biometric lock.
 - With Password lock, "Widgets while locked" (off to start with) keeps a copy of what widgets show outside the password: the budget's amounts and totals per day, and the next charges with their name, price, date and logo. The copy is encrypted with a key that stays in the phone's security hardware and is left out of backups. Anyone holding the phone can then read those amounts on the widgets. Switched off, the copy is deleted and widgets only say that Qashy is locked.
@@ -271,6 +278,7 @@ Settings, under Your data.
 - About 4,300 with a color, from [Simple Icons](https://simpleicons.org) (CC0) and SVG Logos by gilbarbara (CC0).
 - About 14,600 plain ones, mostly Arcticons line icons (CC BY-SA 4.0), with gaps filled from Font Awesome Brands (CC BY 4.0), CoreUI Brands (CC0) and Boxicons (MIT). Many of these are ordinary apps.
 - Counts are by name and approximate. The bundle adds about 7.4 MB.
+- Settings ends with the app's version.
 - A credits screen in Settings names these licences. The logos remain their owners' trademarks.
 - Anything missing can use your own image, kept as a small copy inside the database.
 

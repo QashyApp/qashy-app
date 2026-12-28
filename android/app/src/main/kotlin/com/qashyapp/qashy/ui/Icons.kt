@@ -26,6 +26,7 @@ object Icons {
 
     val backspace = line("M9 5h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-7-7zM12.5 9.5l5 5M17.5 9.5l-5 5", width = 2f)
     val plus = line("M12 5v14M5 12h14", width = 2.6f)
+    val search = line("M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 0 1 0-13zM15.5 15.5L20 20", width = 2.2f)
     val calendar = line("M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4", width = 2f)
     val image = line("M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 16l5-5 4 4 3-3 6 6M15.5 9h.01", width = 2f)
 

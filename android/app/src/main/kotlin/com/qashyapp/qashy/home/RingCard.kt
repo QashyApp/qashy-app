@@ -71,8 +71,8 @@ fun RingCard(standing: Standing, title: String, note: String, spoken: String) {
         horizontalArrangement = Arrangement.spacedBy(22.dp),
     ) {
         Box(Modifier.size(Qashy.room.ring), contentAlignment = Alignment.Center) {
-            val track = Qashy.colors.line
-            val fill = if (standing.left < 0) Qashy.colors.over else Qashy.colors.accent
+            val track = Qashy.colors.trackOnWell
+            val fill = if (standing.left < 0) Qashy.colors.over else Qashy.colors.mark
             val ink = Qashy.colors.ink
             // Under glass the filled part gives off a little light.
             val glows = Qashy.glass != null

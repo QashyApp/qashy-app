@@ -186,5 +186,5 @@ fun SecuritySection(settings: Settings, security: SecurityViewModel, biometrics:
         )
     }
 
-    sheet?.let { change -> PasswordSheet(change, security, onDismiss = { sheet = null }) }
+    sheet?.let { change -> PasswordSheet(change, security, biometrics, onDismiss = { sheet = null }) }
 }

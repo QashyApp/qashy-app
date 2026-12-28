@@ -5,7 +5,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -154,17 +153,36 @@ class SetupViewModel(
 
     var period by mutableStateOf(BudgetPeriod.Month)
         private set
-    var amount by mutableIntStateOf(BudgetPeriod.Month.start)
+    /** The amount as picked, and the currency it was picked in: in another it means something else. */
+    private var picked by mutableStateOf<Pair<String, Int>?>(null)
+    var amount: Int
+        get() = picked?.takeIf { it.first == currency }?.second ?: (period.start * scale)
+        set(value) {
+            picked = currency to value
+        }
+
+    /** The amounts setup offers for [period], large enough for the currency. */
+    val presets: List<Int> get() = period.presets.map { it * scale }
+
+    private val scale: Int
+        get() = when (currency) {
+            "JPY" -> 100
+            "KRW" -> 1_000
+            "IDR", "VND" -> 10_000
+            else -> 1
+        }
+
     var hasBudget by mutableStateOf(false)
 
     fun choosePeriod(value: BudgetPeriod) {
         if (value == period) return
         period = value
-        amount = value.start
+        picked = null
     }
 
     fun step(direction: Int) {
-        amount = (amount + direction * period.step).coerceIn(period.step, 999_999_999)
+        val step = period.step * scale
+        amount = (amount + direction * step).coerceIn(step, 999_999_999)
     }
 
     var saving by mutableStateOf(false)

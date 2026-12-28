@@ -46,7 +46,7 @@ fun EraseSheet(onDismiss: () -> Unit, onErase: () -> Unit) {
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = Qashy.colors.ink, fontSize = 17.sp),
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
             lineLimits = TextFieldLineLimits.SingleLine,
-            cursorBrush = SolidColor(Qashy.colors.accent),
+            cursorBrush = SolidColor(Qashy.colors.mark),
             decorator = { field ->
                 Box(
                     Modifier

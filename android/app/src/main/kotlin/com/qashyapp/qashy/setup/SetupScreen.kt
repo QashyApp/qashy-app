@@ -236,7 +236,7 @@ private fun Header(progress: Int, onBack: (() -> Unit)?) {
         ) {
             for (segment in 1..4) {
                 val color by animateColorAsState(
-                    if (segment <= progress) Qashy.colors.accent else Qashy.colors.line,
+                    if (segment <= progress) Qashy.colors.mark else Qashy.colors.line,
                     label = "progress",
                 )
                 Box(Modifier.weight(1f).height(6.dp).background(color, RoundedCornerShape(3.dp)))

@@ -133,6 +133,7 @@ fun BudgetScreen(model: BudgetViewModel, categories: CategoriesViewModel, look: 
 fun BudgetEditor(model: BudgetViewModel, categories: CategoriesViewModel) {
     // Read ahead of any sheet: it opens scrolled to the chosen category.
     val all by categories.categories.collectAsStateWithLifecycle(emptyList())
+    val running by model.anyRunning.collectAsStateWithLifecycle(false)
     val draft = model.draft ?: return
     var making by rememberSaveable { mutableStateOf(false) }
     // What a delete will say was deleted: the name it had, whatever has been typed over it.
@@ -143,6 +144,8 @@ fun BudgetEditor(model: BudgetViewModel, categories: CategoriesViewModel) {
             draft,
             all,
             model.today,
+            // A first budget is on Home whatever is chosen here.
+            offerHome = draft.editing != null || running,
             onNewCategory = { making = true },
             onSave = { model.save(draft) },
             onDelete = {
@@ -272,7 +275,7 @@ private fun BudgetItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            val fill = if (standing.left < 0) Qashy.colors.over else Qashy.colors.accent
+            val fill = if (standing.left < 0) Qashy.colors.over else Qashy.colors.mark
             if (look == BudgetLook.Ring) SmallRing(standing.share, fill, room.logo + 10.dp)
             Column(Modifier.weight(1f)) {
                 // Where the name won't fit beside the amount, the amount goes under it.
@@ -314,7 +317,7 @@ private fun BudgetItem(
 
 @Composable
 private fun SmallRing(share: Float, fill: Color, size: Dp) {
-    val track = Qashy.colors.line
+    val track = Qashy.colors.track
     Canvas(Modifier.size(size)) {
         // Drawn on a grid of 44.
         val unit = this.size.width / 44f
