@@ -294,7 +294,10 @@ private fun MonthPage(
                             Text(stringResource(R.string.this_month), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     }
-                    RoundButton(Icons.search, stringResource(R.string.search_expenses), onSearch.takeUnless { model.arranging })
+                    // On a past month the way back takes its place: both don't fit a narrow phone.
+                    if (thisMonth == null) {
+                        RoundButton(Icons.search, stringResource(R.string.search_expenses), onSearch.takeUnless { model.arranging })
+                    }
                     RoundButton(
                         Icons.pencil,
                         stringResource(R.string.arrange_home),

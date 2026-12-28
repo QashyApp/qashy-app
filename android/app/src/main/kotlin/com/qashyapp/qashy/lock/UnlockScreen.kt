@@ -161,6 +161,7 @@ private fun DeviceUnlock(gate: Gate, biometrics: Biometrics, onOpen: () -> Unit)
     val scope = rememberCoroutineScope()
     val title = stringResource(R.string.unlock_prompt)
     val accent = Qashy.colors.accent
+    val ring = Qashy.colors.mark
     // Nothing beats behind the phone's own prompt.
     val beat = if (!LocalWindowInfo.current.isWindowFocused) null else rememberInfiniteTransition(label = "beat")
         .animateFloat(0f, 1f, infiniteRepeatable(tween(2400), RepeatMode.Restart), label = "beat")
@@ -188,7 +189,7 @@ private fun DeviceUnlock(gate: Gate, biometrics: Biometrics, onOpen: () -> Unit)
                 if (t < 1f) {
                     val spread = 14.dp.toPx() * t
                     drawRoundRect(
-                        color = accent.copy(alpha = 0.45f * (1 - t)),
+                        color = ring.copy(alpha = 0.45f * (1 - t)),
                         topLeft = Offset(-spread, -spread),
                         size = Size(size.width + 2 * spread, size.height + 2 * spread),
                         cornerRadius = CornerRadius(corner.toPx() + spread),

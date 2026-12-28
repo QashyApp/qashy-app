@@ -1,9 +1,5 @@
 package com.qashyapp.qashy.shell
 
-import com.qashyapp.qashy.data.Look
-import com.qashyapp.qashy.settings.AppearanceScreen
-import com.qashyapp.qashy.settings.LooksViewModel
-import com.qashyapp.qashy.ui.centered
 import android.os.Build
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
@@ -21,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -39,6 +36,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.lifecycle.Lifecycle
@@ -55,14 +53,15 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.qashyapp.qashy.AppContainer
 import com.qashyapp.qashy.AppRequest
-import com.qashyapp.qashy.backup.BackupViewModel
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.backup.BackupViewModel
 import com.qashyapp.qashy.budget.BudgetScreen
 import com.qashyapp.qashy.budget.BudgetViewModel
 import com.qashyapp.qashy.category.CategoriesScreen
 import com.qashyapp.qashy.category.CategoriesViewModel
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.BarStyle
+import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.ThemeMode
@@ -71,22 +70,25 @@ import com.qashyapp.qashy.home.ExpenseEditor
 import com.qashyapp.qashy.home.HomeScreen
 import com.qashyapp.qashy.home.HomeViewModel
 import com.qashyapp.qashy.lock.Biometrics
+import com.qashyapp.qashy.settings.AppearanceScreen
+import com.qashyapp.qashy.settings.LooksViewModel
 import com.qashyapp.qashy.settings.SecurityViewModel
 import com.qashyapp.qashy.settings.SettingsScreen
 import com.qashyapp.qashy.subs.SubEditor
 import com.qashyapp.qashy.subs.SubsScreen
 import com.qashyapp.qashy.subs.SubsViewModel
-import com.qashyapp.qashy.ui.CoveredBySheet
-import com.qashyapp.qashy.ui.LocalSheetHost
-import com.qashyapp.qashy.ui.SheetHost
-import com.qashyapp.qashy.theme.Qashy
-import com.qashyapp.qashy.theme.ambient
 import com.qashyapp.qashy.sync.SYNC_ANDROID
 import com.qashyapp.qashy.sync.SyncViewModel
+import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.ambient
+import com.qashyapp.qashy.ui.CoveredBySheet
 import com.qashyapp.qashy.ui.Floating
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.LocalFloating
+import com.qashyapp.qashy.ui.LocalSheetHost
 import com.qashyapp.qashy.ui.NoticeBar
+import com.qashyapp.qashy.ui.SheetHost
+import com.qashyapp.qashy.ui.centered
 import com.qashyapp.qashy.ui.millisUntilTomorrow
 import java.time.YearMonth
 import java.time.ZonedDateTime
@@ -355,16 +357,19 @@ fun MainShell(
             val newest = listOf(home.notices, budgets.notices, subs.notices, backup.notices, categories.notices, looks.notices)
                 .maxBy { it.stamp }
             val besidePlus = up && corner && add != null
+            // A keyboard that stays up, as on a search, would otherwise cover the Undo.
+            val keyboard = WindowInsets.ime
+            val rest = glide((if (up) barTop else inset) + if (besidePlus) 24.dp else 16.dp)
             NoticeBar(
                 newest,
                 Modifier
                     .align(Alignment.BottomCenter)
                     .centered()
-                    .padding(
-                        start = 16.dp,
-                        end = glide(if (besidePlus) 100.dp else 16.dp),
-                        bottom = glide((if (up) barTop else inset) + if (besidePlus) 24.dp else 16.dp),
-                    ),
+                    .offset {
+                        val lift = keyboard.getBottom(this) + 16.dp.roundToPx() - rest.roundToPx()
+                        IntOffset(0, -lift.coerceAtLeast(0))
+                    }
+                    .padding(start = 16.dp, end = glide(if (besidePlus) 100.dp else 16.dp), bottom = rest),
                 behind,
             )
 

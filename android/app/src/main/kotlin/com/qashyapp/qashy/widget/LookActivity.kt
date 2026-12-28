@@ -266,7 +266,7 @@ private fun Dress(settings: Settings, kept: WidgetLook, budget: Boolean, onDone:
                     val name = stringResource(R.string.widget_opacity)
                     val colors = SliderDefaults.colors(
                         thumbColor = Qashy.colors.ink,
-                        activeTrackColor = Qashy.colors.accent,
+                        activeTrackColor = Qashy.colors.mark,
                         inactiveTrackColor = Qashy.colors.well,
                     )
                     val state = remember { SliderState(shown.opacity.toFloat(), trackRange = 0f..100f) }

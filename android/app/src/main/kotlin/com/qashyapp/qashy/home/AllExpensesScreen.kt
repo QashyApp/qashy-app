@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.recalculateWindowInsets
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -96,7 +97,10 @@ private fun Month(model: HomeViewModel, month: YearMonth, category: String?, swi
             }
         }
         if (days.isEmpty()) {
-            item(key = "empty") { Nothing(stringResource(R.string.empty_past, name)) }
+            item(key = "empty") {
+                // A category with nothing left in it says nothing about the rest of the month.
+                Nothing(if (only == null) stringResource(R.string.empty_past, name) else stringResource(R.string.expenses_none))
+            }
         }
         dayItems(model, days, shown.categories, today, swipes)
     }
@@ -106,12 +110,13 @@ private fun Month(model: HomeViewModel, month: YearMonth, category: String?, swi
 private fun Search(model: HomeViewModel, swipes: Swipes, onBack: () -> Unit) {
     val expenses by model.everything.collectAsStateWithLifecycle(null)
     val categories by model.categories.collectAsStateWithLifecycle(emptyList())
+    // Nothing is drawn until they are read, so that coming back finds the same place.
+    val all = expenses ?: return
     val field = rememberTextFieldState()
     val query = field.text.toString().trim()
-    val days = remember(expenses, categories, query) {
+    val days = remember(all, categories, query) {
         val named = categories.filter { it.name.contains(query, ignoreCase = true) }.mapTo(HashSet()) { it.id }
-        expenses.orEmpty()
-            .filter { query.isEmpty() || it.categoryId in named || it.name.contains(query, ignoreCase = true) }
+        all.filter { query.isEmpty() || it.categoryId in named || it.name.contains(query, ignoreCase = true) }
             .groupBy { LocalDate.ofEpochDay(it.day) }
             .toList()
     }
@@ -119,24 +124,31 @@ private fun Search(model: HomeViewModel, swipes: Swipes, onBack: () -> Unit) {
     // The keyboard is asked for once: coming back to the results must not raise it again.
     val focus = remember { FocusRequester() }
     var asked by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (!asked) focus.requestFocus()
-        asked = true
-    }
     // Looking through what was found puts the keyboard out of the way.
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(list.isScrollInProgress) { if (list.isScrollInProgress) keyboard?.hide() }
     // What is typed changes what is listed, which starts at the newest again.
-    LaunchedEffect(query) { list.scrollToItem(0) }
+    var listed by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(query) {
+        if (query == listed) return@LaunchedEffect
+        listed = query
+        list.scrollToItem(0)
+    }
 
-    Listed(list, Modifier.imePadding()) {
+    // The screen may stop short of the bottom, above a docked bar: only what the keyboard covers is left.
+    Listed(list, Modifier.recalculateWindowInsets().imePadding()) {
         item(key = "header") {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 RoundButton(Icons.back, stringResource(R.string.back), onClick = onBack)
                 SheetField(field, stringResource(R.string.search_hint), Modifier.weight(1f).focusRequester(focus))
+                // Asked here, once there is a field to take it.
+                LaunchedEffect(Unit) {
+                    if (!asked) focus.requestFocus()
+                    asked = true
+                }
             }
         }
-        if (expenses != null && days.isEmpty()) {
+        if (days.isEmpty()) {
             item(key = "empty") {
                 Nothing(stringResource(if (query.isEmpty()) R.string.expenses_none else R.string.search_nothing))
             }
@@ -148,7 +160,8 @@ private fun Search(model: HomeViewModel, swipes: Swipes, onBack: () -> Unit) {
 @Composable
 private fun Listed(list: LazyListState, modifier: Modifier = Modifier, content: LazyListScope.() -> Unit) {
     LazyColumn(
-        modifier.fillMaxSize().statusBarsPadding().fadedTop(list),
+        // The size is settled first: recalculating insets needs it fixed.
+        Modifier.fillMaxSize().then(modifier).statusBarsPadding().fadedTop(list),
         list,
         contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = Qashy.room.top, bottom = LocalFloating.current.listEnd),
         content = content,
