@@ -167,7 +167,7 @@ internal fun Painter.budget(look: WidgetLook, standing: Standing, words: BudgetW
             val back = if (red) colors.over.toArgb() else accent
             val on = if (red) colors.onOver else colors.onAccent
             val front = on.toArgb()
-            background(back)
+            background(back, filled = true)
             val size = if (wide) 56f else across
             val room = if (wide) width - 2 * pad - size - 12 else width - 2 * pad
             val top = pad + rise(if (wide) 46f else 34f)

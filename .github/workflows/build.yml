@@ -30,7 +30,7 @@ jobs:
           java-version: 21
           cache: gradle
 
-      # Quick tests only. The ones that need a virtual phone are run before a pull request is opened.
+      # Quick tests only. The ones that need a virtual phone run on pull requests (device-tests.yml).
       # They run before the signing key is loaded, so test code never sees it.
       - name: Test
         working-directory: android

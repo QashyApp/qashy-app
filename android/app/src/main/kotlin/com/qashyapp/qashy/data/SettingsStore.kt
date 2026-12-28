@@ -67,6 +67,8 @@ data class Settings(
     /** Set when a restore of the whole phone left its sync group behind, until it joins one again. */
     val pairAgain: Boolean = false,
     val look: Look = Look(),
+    /** Whether this phone has been asked to choose its look, in setup or once after updating. */
+    val lookOffered: Boolean = false,
 ) {
     fun widgetLook(id: Int): WidgetLook = widgetLooks[id] ?: when (budgetLook) {
         BudgetLook.Ring -> WidgetLook.Ring
@@ -110,6 +112,7 @@ private val HOME_ORDER = stringPreferencesKey("home_order")
 private val HOME_HIDDEN = stringSetPreferencesKey("home_hidden")
 private val STYLE = stringPreferencesKey("style")
 private val CLARITY = stringPreferencesKey("clarity")
+private val LOOK_OFFERED = booleanPreferencesKey("look_offered")
 private const val WIDGET_LOOK = "widget_look_"
 
 private fun widgetLook(id: Int) = stringPreferencesKey("$WIDGET_LOOK$id")
@@ -159,6 +162,7 @@ class SettingsStore(context: Context) {
             it[BIOMETRIC_LOCK] = biometricLock
             it[LOCKED_REMINDERS] = lockedReminders
             it[LOCKED_WIDGETS] = lockedWidgets
+            it[LOOK_OFFERED] = true
             it[SETUP_DONE] = true
         }
         noteSetUp()
@@ -173,6 +177,7 @@ class SettingsStore(context: Context) {
             // Off until chosen again: each keeps a copy outside the password.
             it[LOCKED_REMINDERS] = false
             it[LOCKED_WIDGETS] = false
+            it[LOOK_OFFERED] = true
             it[SETUP_DONE] = true
         }
         noteSetUp()
@@ -221,6 +226,8 @@ class SettingsStore(context: Context) {
                 it[BIOMETRIC_LOCK] = lock.biometricLock
                 it[LOCKED_REMINDERS] = lock.lockedReminders
                 it[LOCKED_WIDGETS] = lock.lockedWidgets
+                // A backup brings its look, so setup doesn't ask for one.
+                it[LOOK_OFFERED] = true
                 it[SETUP_DONE] = true
             }
         }
@@ -236,6 +243,7 @@ class SettingsStore(context: Context) {
 
     private fun Settings.with(from: Restoring) = copy(
         setupDone = setupDone || from.lock != null,
+        lookOffered = lookOffered || from.lock != null,
         currency = from.settings.currency,
         theme = from.settings.theme,
         accent = from.settings.accent,
@@ -261,6 +269,20 @@ class SettingsStore(context: Context) {
     /** [change] is made to the look as it is when written, so that two quick choices both hold. */
     suspend fun setLook(change: (Look) -> Look) {
         store.edit { it.put(change(it.look())) }
+    }
+
+    /** Theme, accent, budget drawing and look put back as [from] had them, in one step. */
+    suspend fun setAppearance(from: Settings) {
+        store.edit {
+            it[THEME] = from.theme.name
+            it[ACCENT] = from.accent.name
+            it[BUDGET_LOOK] = from.budgetLook.name
+            it.put(from.look)
+        }
+    }
+
+    suspend fun setLookOffered() {
+        store.edit { it[LOOK_OFFERED] = true }
     }
 
     private fun MutablePreferences.put(look: Look) {
@@ -371,6 +393,7 @@ class SettingsStore(context: Context) {
             instantSync = this[INSTANT_SYNC] ?: defaults.instantSync,
             pairAgain = this[PAIR_AGAIN] ?: defaults.pairAgain,
             look = look(),
+            lookOffered = this[LOOK_OFFERED] ?: defaults.lookOffered,
             widgetLooks = asMap().entries.mapNotNull { (key, value) ->
                 val id = key.name.removePrefix(WIDGET_LOOK).takeIf { it != key.name }?.toIntOrNull()
                 val look = WidgetLook.entries.firstOrNull { it.name == value }

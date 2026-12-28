@@ -1,7 +1,5 @@
 package com.qashyapp.qashy.setup
 
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
@@ -13,11 +11,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.input.TextObfuscationMode
@@ -44,14 +44,15 @@ import androidx.compose.ui.unit.dp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.lock.MIN_PASSWORD
 import com.qashyapp.qashy.lock.passwordStrength
+import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rounded
+import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.NoResetWarning
 import com.qashyapp.qashy.ui.PasswordField
-import com.qashyapp.qashy.ui.StrengthMeter
-import com.qashyapp.qashy.theme.Qashy
-import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.QuietButton
+import com.qashyapp.qashy.ui.StrengthMeter
 import com.qashyapp.qashy.ui.SwitchRow
 import com.qashyapp.qashy.ui.Warning
 
@@ -155,7 +156,7 @@ private fun LockCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Qashy.colors.card, shape)
+            .pane(Qashy.colors.card, shape)
             .border(2.dp, ring, shape)
             .padding(horizontal = 18.dp),
     ) {
@@ -211,7 +212,7 @@ internal fun PasswordStep(setup: SetupViewModel, onNext: () -> Unit) {
                 modifier = Modifier.widthIn(min = 88.dp).width(IntrinsicSize.Max),
             )
         }
-        Box(Modifier.background(Qashy.colors.card, rounded(22.dp)).padding(horizontal = 18.dp)) {
+        Box(Modifier.pane(Qashy.colors.card, rounded(22.dp)).padding(horizontal = 18.dp)) {
             SwitchRow(
                 title = stringResource(R.string.biometric_unlock),
                 detail = stringResource(R.string.biometric_unlock_detail),

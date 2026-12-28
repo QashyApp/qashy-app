@@ -3,7 +3,9 @@ package com.qashyapp.qashy.widget
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
@@ -11,6 +13,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
@@ -20,12 +23,20 @@ import androidx.compose.ui.graphics.toArgb
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.logo.Drawing
 import com.qashyapp.qashy.logo.tileColors
+import com.qashyapp.qashy.theme.DropRim
+import com.qashyapp.qashy.theme.DropRimFaint
+import com.qashyapp.qashy.theme.DropSheen
+import com.qashyapp.qashy.theme.Glass
 import com.qashyapp.qashy.theme.QashyColors
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+
+/** How solid a drop of colored glass is on a widget: what is written on it must still read. */
+private const val DROP = 0.88f
+private const val SHADOW = 0x66000000
 
 /** The most a line is squeezed to fit, as a share of its size, before it is left out. */
 private const val SQUEEZE = 0.75f
@@ -42,6 +53,8 @@ internal class Painter(
     density: Float,
     /** The dark one of a pair that follows the phone. */
     val night: Boolean = false,
+    /** Under the Glass style, what it is made of: the wallpaper shows through, unblurred. */
+    private val glass: Glass? = null,
 ) {
     val bitmap: Bitmap = Bitmap.createBitmap(
         max(1, (width * density).roundToInt()),
@@ -71,9 +84,46 @@ internal class Painter(
 
     private fun card() = Path().apply { addRoundRect(0f, 0f, width, height, radius, radius, Path.Direction.CW) }
 
-    fun background(color: Int) {
+    /**
+     * The card everything is drawn on. Under glass it lets the wallpaper through and has a lit edge,
+     * and a [filled] one, in the accent, is a drop of colored glass.
+     */
+    fun background(color: Int, filled: Boolean = false) {
+        if (glass == null) {
+            fill.color = color
+            canvas.drawPath(card(), fill)
+            return
+        }
+        glassy(RectF(0f, 0f, width, height), radius, color, if (filled) DROP else glass.widget, filled)
+    }
+
+    /** A rounded piece of glass: its color as solid as [solid], the light on it and its thin lit edge. */
+    private fun glassy(area: RectF, corner: Float, color: Int, solid: Float, filled: Boolean) {
+        val glass = glass ?: return
         fill.color = color
-        canvas.drawPath(card(), fill)
+        fill.alpha = (fill.alpha * solid).roundToInt()
+        canvas.drawRoundRect(area, corner, corner, fill)
+        fill.alpha = 255
+
+        val sheen = if (filled) DropSheen else glass.sheen
+        fill.shader = LinearGradient(
+            area.left, area.top, area.left + area.width() * 0.27f, area.bottom,
+            IntArray(3) { sheen[it].toArgb() }, floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP,
+        )
+        canvas.drawRoundRect(area, corner, corner, fill)
+        fill.shader = null
+
+        val edge = if (filled) DropRim else glass.rim
+        val faint = (if (filled) DropRimFaint else glass.rimFaint).toArgb()
+        val rim = stroke(1f, Color.WHITE)
+        rim.shader = LinearGradient(
+            area.left, area.top, area.right, area.bottom,
+            intArrayOf(edge.toArgb(), faint, faint, edge.copy(alpha = edge.alpha * 0.7f).toArgb()),
+            floatArrayOf(0f, 0.28f, 0.68f, 1f), Shader.TileMode.CLAMP,
+        )
+        val inside = RectF(area).apply { inset(0.5f, 0.5f) }
+        canvas.drawRoundRect(inside, corner - 0.5f, corner - 0.5f, rim)
+        rim.shader = null
     }
 
     /** Draws [value] from [x], or up to or around it, shrunk if need be to fit [room]. Returns its width. */
@@ -113,6 +163,12 @@ internal class Painter(
         text.textSize = size * textScale
         text.color = color
         text.fontFeatureSettings = "tnum"
+        // Over a wallpaper, light words get a soft shadow to stand on.
+        if (glass != null && Color.luminance(color) > 0.3f) {
+            text.setShadowLayer(3f, 0f, 1f, SHADOW)
+        } else {
+            text.clearShadowLayer()
+        }
     }
 
     /** Whether [value] would still be readable squeezed into [room]. A line that wouldn't be is left out. */
@@ -232,7 +288,11 @@ internal class Painter(
 
     /** The add button: a rounded square [across] wide with its right edge and top at the given point. */
     fun plus(right: Float, top: Float, across: Float, back: Int, sign: Int) {
-        box(right - across, top, right, top + across, across * 0.38f, back)
+        if (glass == null) {
+            box(right - across, top, right, top + across, across * 0.38f, back)
+        } else {
+            glassy(RectF(right - across, top, right, top + across), across * 0.38f, back, DROP, filled = true)
+        }
         val cx = right - across / 2
         val cy = top + across / 2
         val arm = across * 0.21f

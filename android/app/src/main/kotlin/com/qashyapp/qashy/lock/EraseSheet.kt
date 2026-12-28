@@ -1,6 +1,5 @@
 package com.qashyapp.qashy.lock
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Sheet
 
@@ -51,7 +51,7 @@ fun EraseSheet(onDismiss: () -> Unit, onErase: () -> Unit) {
                 Box(
                     Modifier
                         .heightIn(min = 56.dp)
-                        .background(Qashy.colors.card, rounded(18.dp))
+                        .pane(Qashy.colors.card, rounded(18.dp))
                         .padding(horizontal = 18.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
@@ -67,7 +67,7 @@ fun EraseSheet(onDismiss: () -> Unit, onErase: () -> Unit) {
                     .heightIn(min = 56.dp)
                     .alpha(if (ready) 1f else 0.4f)
                     .clickable(enabled = ready, role = Role.Button, onClick = onErase)
-                    .background(Qashy.colors.over, rounded(28.dp)),
+                    .pane(Qashy.colors.over, rounded(28.dp), filled = true),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(stringResource(R.string.erase_button), color = Qashy.colors.background, fontWeight = FontWeight.Bold, fontSize = 17.sp)

@@ -49,7 +49,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.qashyapp.qashy.AppViewModel
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.data.Look
+import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.backup.OpenBackupSheet
 import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.sync.PairingSheet
@@ -68,7 +71,7 @@ private fun slide(direction: Int): ContentTransform =
         fadeOut(tween(120))
 
 @Composable
-fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics) {
+fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics, settings: Settings, app: AppViewModel) {
     val backStack = setup.steps
     val current = backStack.last()
     val go = setup::go
@@ -104,13 +107,19 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { setup.opener.picked(it) }
     // A backup that has just been opened takes setup straight to the lock: it brings the rest.
     LaunchedEffect(setup.restored) {
-        if (setup.restored != null && backStack.last() == Step.Welcome) go(Step.Lock)
+        if (setup.restored == null) return@LaunchedEffect
+        // The backup brings its own look, so one tried on the way here is over.
+        app.dropTried()
+        if (backStack.last() == Step.Welcome) go(Step.Lock)
     }
 
     Box(Modifier.fillMaxSize()) {
         NavDisplay(
             backStack = backStack,
-            onBack = { backStack.removeLastOrNull() },
+            onBack = {
+                if (backStack.last() == Step.Custom) app.leaveOwn()
+                backStack.removeLastOrNull()
+            },
             transitionSpec = { slide(1) },
             popTransitionSpec = back,
             predictivePopTransitionSpec = { back() },
@@ -135,15 +144,54 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics) {
                             go(
                                 when {
                                     setup.lock == LockChoice.Password -> Step.Password
-                                    setup.restored != null || setup.copied != null -> Step.Done
+                                    // A backup brings its look. A copy from another phone doesn't.
+                                    setup.restored != null -> Step.Done
+                                    setup.copied != null -> Step.Look
                                     else -> Step.Budget
                                 },
                             )
                         })
                         Step.Password -> PasswordStep(setup, onNext = {
-                            go(if (setup.restored != null || setup.copied != null) Step.Done else Step.Budget)
+                            go(
+                                when {
+                                    setup.restored != null -> Step.Done
+                                    setup.copied != null -> Step.Look
+                                    else -> Step.Budget
+                                },
+                            )
                         })
-                        Step.Budget -> BudgetStep(setup, onNext = { go(Step.Done) })
+                        Step.Budget -> BudgetStep(setup, onNext = { go(Step.Look) })
+                        Step.Look -> LookStep(
+                            settings,
+                            start = Look(),
+                            onPick = { change -> app.tryOn { copy(look = change(look)) } },
+                            onCustom = {
+                                app.openOwn()
+                                go(Step.Custom)
+                            },
+                            onNext = {
+                                app.keepLook()
+                                go(Step.Done)
+                            },
+                        )
+                        // The page stays up while it slides away, so a second tap must do nothing.
+                        Step.Custom -> ChooseLook(
+                            settings,
+                            app,
+                            onBack = {
+                                if (backStack.last() == Step.Custom) {
+                                    app.leaveOwn()
+                                    backStack.removeLastOrNull()
+                                }
+                            },
+                            onSave = {
+                                if (backStack.last() == Step.Custom) {
+                                    app.keepLook()
+                                    backStack.removeLastOrNull()
+                                    go(Step.Done)
+                                }
+                            },
+                        )
                         Step.Done -> DoneStep(setup, biometrics)
                     }
                 }
@@ -160,7 +208,7 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics) {
     }
 }
 
-/** Back button and three progress segments, staying put while the steps slide. */
+/** Back button and four progress segments, staying put while the steps slide. */
 @Composable
 private fun Header(progress: Int, onBack: (() -> Unit)?) {
     val backLabel = stringResource(R.string.back)
@@ -187,7 +235,7 @@ private fun Header(progress: Int, onBack: (() -> Unit)?) {
             Modifier.weight(1f).semantics { contentDescription = progressLabel },
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            for (segment in 1..3) {
+            for (segment in 1..4) {
                 val color by animateColorAsState(
                     if (segment <= progress) Qashy.colors.accent else Qashy.colors.line,
                     label = "progress",

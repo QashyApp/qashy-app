@@ -45,6 +45,8 @@ data class Glass(
     val mark: Color,
     /** How solid a sheet is over the blurred screen behind it. */
     val sheet: Float,
+    /** How solid a widget is over the wallpaper, which it can't blur. */
+    val widget: Float,
 )
 
 internal fun glassFor(dark: Boolean, clarity: Clarity, glows: List<Color>): Glass {
@@ -62,6 +64,7 @@ internal fun glassFor(dark: Boolean, clarity: Clarity, glows: List<Color>): Glas
             shade = Color(0xFF000810).copy(alpha = 0.45f),
             mark = Color(0xFFAAD2EB).copy(alpha = 0.14f),
             sheet = if (tinted) 0.86f else 0.72f,
+            widget = if (tinted) 0.9f else 0.78f,
         )
     } else {
         Glass(
@@ -76,6 +79,7 @@ internal fun glassFor(dark: Boolean, clarity: Clarity, glows: List<Color>): Glas
             shade = Color(0xFF143C55).copy(alpha = 0.18f),
             mark = Color(0xFF0C2430).copy(alpha = 0.08f),
             sheet = if (tinted) 0.92f else 0.82f,
+            widget = if (tinted) 0.88f else 0.74f,
         )
     }
 }
@@ -149,9 +153,9 @@ fun Modifier.cast(color: Color, shape: Shape): Modifier {
 @Composable
 fun Modifier.held(shape: Shape): Modifier = if (Qashy.glass == null) clip(shape) else this
 
-private val DropSheen = listOf(Color.White.copy(alpha = 0.22f), Color.Transparent, Color.White.copy(alpha = 0.16f))
-private val DropRim = Color.White.copy(alpha = 0.55f)
-private val DropRimFaint = Color.White.copy(alpha = 0.08f)
+internal val DropSheen = listOf(Color.White.copy(alpha = 0.22f), Color.Transparent, Color.White.copy(alpha = 0.16f))
+internal val DropRim = Color.White.copy(alpha = 0.55f)
+internal val DropRimFaint = Color.White.copy(alpha = 0.08f)
 
 /** The light on a piece of glass, and the thin line around it. */
 fun Modifier.lit(shape: Shape, glass: Glass): Modifier = lit(shape, glass.sheen, glass.rim, glass.rimFaint)

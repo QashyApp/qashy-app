@@ -1,15 +1,21 @@
 package com.qashyapp.qashy
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.SettingsStore
+import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.lock.Gate
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -21,16 +27,33 @@ class AppViewModel(
     private val eraseAll: suspend () -> Unit,
 ) : ViewModel() {
 
-    /** Null until the first read from disk. */
-    val settings: StateFlow<Settings?> =
+    private val kept: StateFlow<Settings?> =
         store.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** A look being tried in setup, or in the offer of one: shown at once, written only if kept. */
+    private val trying = MutableStateFlow<Settings?>(null)
+
+    /** Null until the first read from disk. What is being tried shows in place of what is kept. */
+    val settings: StateFlow<Settings?> = combine(kept, trying) { kept, tried ->
+        if (kept == null || tried == null) kept else kept.dressedAs(tried)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The look on this phone, whatever is being tried. */
+    val keptLook: Look get() = kept.value?.look ?: Look()
 
     val screens = Screens()
 
     init {
         viewModelScope.launch {
             prepare()
-            gate.start(store.settings.first())
+            val now = store.settings.first()
+            // Whoever found Glass by themselves isn't offered it.
+            if (now.setupDone && !now.lookOffered && now.look.style == Style.Glass) {
+                store.setLookOffered()
+                // Seen before the app opens, or the offer would show for a moment.
+                settings.first { it?.lookOffered == true }
+            }
+            gate.start(now)
         }
     }
 
@@ -45,6 +68,7 @@ class AppViewModel(
     }
 
     fun erase() {
+        dropTried()
         viewModelScope.launch {
             // First, so that nothing still on its way can write what it holds into a new database.
             screens.startAfresh()
@@ -72,6 +96,50 @@ class AppViewModel(
     fun setLook(change: (Look) -> Look) {
         viewModelScope.launch { store.setLook(change) }
     }
+
+    fun tryOn(change: Settings.() -> Settings) {
+        val now = settings.value ?: return
+        trying.value = now.change()
+    }
+
+    /** As things were on the way into "Choose yourself". Null anywhere else. */
+    var beforeOwn by mutableStateOf<Settings?>(null)
+        private set
+
+    fun openOwn() {
+        beforeOwn = settings.value
+    }
+
+    /** Leaving "Choose yourself" without saving puts everything back. */
+    fun leaveOwn() {
+        val from = beforeOwn ?: return
+        beforeOwn = null
+        trying.value = from
+    }
+
+    /** Writes what was tried. [offer] also notes that the look has been asked about. */
+    fun keepLook(offer: Boolean = false) {
+        // The offer stays on its page until the app takes its place.
+        if (!offer) beforeOwn = null
+        viewModelScope.launch {
+            trying.value?.let { tried ->
+                store.setAppearance(tried)
+                // Shown until what is kept has caught up, so that the old look never flashes back.
+                kept.first { it?.dressedAs(tried) == it }
+                trying.compareAndSet(tried, null)
+            }
+            if (offer) store.setLookOffered()
+        }
+    }
+
+    /** Forgets what was tried and not kept. */
+    fun dropTried() {
+        beforeOwn = null
+        trying.value = null
+    }
+
+    private fun Settings.dressedAs(other: Settings) =
+        copy(theme = other.theme, accent = other.accent, budgetLook = other.budgetLook, look = other.look)
 
     override fun onCleared() = screens.clear()
 }

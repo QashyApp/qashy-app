@@ -81,4 +81,14 @@ data class Look(
     /** Where the + goes: beside needs the pill, so under a dock it waits in the corner. */
     val plusAt: PlusPlace
         get() = if (bar == BarStyle.Dock && plus == PlusPlace.Beside) PlusPlace.Corner else plus
+
+    /** The ready-made glass one, as setup offers it. Every other choice stays. */
+    fun inGlass(): Look = copy(style = Style.Glass, bar = BarStyle.Pill, plus = PlusPlace.Beside)
+
+    /** What setup's Flat stands for, having started from [start]: its solid cards and its bar. */
+    fun inFlat(start: Look): Look = if (start.style == Style.Flat) {
+        copy(style = Style.Flat, bar = start.bar, plus = start.plus)
+    } else {
+        copy(style = Style.Flat, bar = BarStyle.Dock, plus = PlusPlace.Corner)
+    }
 }

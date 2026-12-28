@@ -8,7 +8,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,6 +61,8 @@ import androidx.lifecycle.withResumed
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.cast
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.ui.PasswordField
 import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.QuietButton
@@ -145,6 +146,7 @@ private fun DeviceUnlock(biometrics: Biometrics, onOpen: () -> Unit) {
     }
 
     val corner = Qashy.corner(34.dp)
+    val shape = RoundedCornerShape(corner)
     Box(
         Modifier
             .size(96.dp)
@@ -161,11 +163,12 @@ private fun DeviceUnlock(biometrics: Biometrics, onOpen: () -> Unit) {
                     )
                 }
             }
+            .cast(accent, shape)
             .clickable(role = Role.Button) {
                 // With no screen lock on the phone there is nothing to ask for.
                 if (!biometrics.hasScreenLock) onOpen() else scope.launch { if (biometrics.confirm(title)) onOpen() }
             }
-            .background(accent, RoundedCornerShape(corner)),
+            .pane(accent, shape, filled = true),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

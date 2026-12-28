@@ -49,7 +49,7 @@ import com.qashyapp.qashy.db.Budget
 import com.qashyapp.qashy.money.toMinor
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyTheme
-import com.qashyapp.qashy.theme.colorsFor
+import com.qashyapp.qashy.theme.ambient
 import java.time.DayOfWeek
 import java.time.LocalDate
 
@@ -88,10 +88,12 @@ class LookActivity : ComponentActivity() {
 
 @Composable
 private fun Looks(settings: Settings, chosen: WidgetLook, onPick: (WidgetLook) -> Unit) {
+    val glass = Qashy.glass
+    val background = Qashy.colors.background
     Column(
         Modifier
             .fillMaxSize()
-            .background(Qashy.colors.background)
+            .then(if (glass == null) Modifier.background(background) else Modifier.ambient(background, glass))
             .verticalScroll(rememberScrollState())
             .safeDrawingPadding()
             .padding(16.dp)
@@ -132,8 +134,9 @@ private fun Sample(look: WidgetLook, settings: Settings, chosen: Boolean) {
         val wide = maxWidth.value
         // Drawn again when the phone turns dark or its wallpaper changes, too.
         val phone = LocalConfiguration.current
-        val picture = remember(look, wide, settings.theme, settings.accent, settings.currency, phone) {
-            val painter = Painter(context.resources, colorsFor(context, settings.theme, settings.accent), wide, TALL.value, density)
+        val style = settings.look.style to settings.look.clarity
+        val picture = remember(look, wide, settings.theme, settings.accent, style, settings.currency, phone) {
+            val painter = painter(context, settings, settings.theme, wide, TALL.value, density)
             val day = LocalDate.of(2026, 1, 18)
             val standing = sample(settings.currency).standing(day, DayOfWeek.SUNDAY)
             painter.budget(look, standing, BudgetWords(context.resources, standing, settings.currency, day), day)

@@ -11,6 +11,7 @@ import android.util.Log
 import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
+import androidx.compose.ui.graphics.lerp
 import com.qashyapp.qashy.AppRequest
 import com.qashyapp.qashy.MainActivity
 import com.qashyapp.qashy.R
@@ -19,6 +20,7 @@ import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.data.SealedFile
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.SettingsStore
+import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Subscription
@@ -28,6 +30,7 @@ import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.subs.due
 import com.qashyapp.qashy.theme.colorsFor
+import com.qashyapp.qashy.theme.glassFor
 import com.qashyapp.qashy.ui.regionWeekStart
 import java.time.LocalDate
 import java.time.ZoneId
@@ -207,7 +210,7 @@ class Widgets(
             )
             val painters = themes.map {
                 val night = themes.size > 1 && it == ThemeMode.Dark
-                Painter(context.resources, colorsFor(context, it, current.accent), size.width, size.height, density, night)
+                painter(context, current, it, size.width, size.height, density, night)
             }
             views(painters.first(), face, night = painters.getOrNull(1))
         }
@@ -274,6 +277,28 @@ class Widgets(
         }
         return Face(painter.subscriptions(shown.content.subs, today()), AppRequest.Subs)
     }
+}
+
+/** A painter for a widget in [theme], dressed as [current] has it. */
+internal fun painter(
+    context: Context,
+    current: Settings,
+    theme: ThemeMode,
+    width: Float,
+    height: Float,
+    density: Float,
+    night: Boolean = false,
+): Painter {
+    val own = colorsFor(context, theme, current.accent)
+    val glass = if (current.look.style != Style.Glass) {
+        null
+    } else {
+        // Widgets have no lights of their own: the wallpaper is behind them.
+        glassFor(own.isDark, current.look.clarity, emptyList())
+    }
+    // Over a wallpaper the quieter words are drawn a little stronger.
+    val colors = if (glass == null) own else own.copy(muted = lerp(own.muted, own.ink, 0.35f))
+    return Painter(context.resources, colors, width, height, density, night, glass)
 }
 
 /** What was drawn: how to say it, what a tap opens and where the add button is. */
