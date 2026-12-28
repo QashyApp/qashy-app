@@ -85,7 +85,6 @@ internal fun QashyColors.underGlass(): QashyColors = if (isDark) {
     copy(
         card = Color.White.copy(alpha = 0.05f),
         well = Color.White.copy(alpha = 0.085f),
-        nav = Color(0xFF2B5572).copy(alpha = 0.3f),
         line = Color.White.copy(alpha = 0.16f),
         pill = Color(0xFFAAD2EB).copy(alpha = 0.16f),
     )
@@ -93,7 +92,6 @@ internal fun QashyColors.underGlass(): QashyColors = if (isDark) {
     copy(
         card = Color.White.copy(alpha = 0.6f),
         well = Color.White.copy(alpha = 0.66f),
-        nav = Color.White.copy(alpha = 0.6f),
         line = Color(0xFF0C2430).copy(alpha = 0.14f),
         pill = Color(0xFF0C2430).copy(alpha = 0.09f),
     )

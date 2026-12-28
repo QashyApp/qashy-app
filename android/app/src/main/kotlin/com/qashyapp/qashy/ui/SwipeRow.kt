@@ -23,7 +23,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -74,6 +80,7 @@ fun SwipeRow(
     content: @Composable () -> Unit,
 ) {
     val view = LocalView.current
+    val glass = Qashy.glass != null
     val scope = rememberCoroutineScope()
     val far = with(LocalDensity.current) { 96.dp.toPx() }
     var drag by remember { mutableFloatStateOf(0f) }
@@ -98,6 +105,8 @@ fun SwipeRow(
             Box(
                 Modifier
                     .matchParentSize()
+                    // Glass cards are see-through: the action keeps to what the card has uncovered.
+                    .then(if (glass) Modifier.outside(shape) { drag } else Modifier)
                     .clip(shape)
                     .background(
                         when {
@@ -169,5 +178,16 @@ fun SwipeRow(
         ) {
             content()
         }
+    }
+}
+
+/** Keeps what is drawn out from under a card of [shape] that has moved [by] sideways. */
+private fun Modifier.outside(shape: Shape, by: () -> Float) = drawWithCache {
+    val card = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+    val moved = Path()
+    onDrawWithContent {
+        moved.rewind()
+        moved.addPath(card, Offset(by(), 0f))
+        clipPath(moved, ClipOp.Difference) { this@onDrawWithContent.drawContent() }
     }
 }

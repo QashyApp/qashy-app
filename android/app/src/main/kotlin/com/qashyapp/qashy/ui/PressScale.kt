@@ -20,6 +20,7 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.unit.dp
 import com.qashyapp.qashy.theme.LocalCorners
 import com.qashyapp.qashy.theme.corner
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /** The app's touch feedback: whatever is pressed dips and springs back. */
@@ -41,8 +42,9 @@ private class PressScaleNode(private val source: InteractionSource) :
             source.interactions.collect { interaction ->
                 when (interaction) {
                     is PressInteraction.Press -> zoom.animateTo(0.95f, tween(90))
+                    // Started at once, so that a press right behind it takes over from it and not the reverse.
                     is PressInteraction.Release, is PressInteraction.Cancel ->
-                        launch { zoom.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 600f)) }
+                        launch(start = CoroutineStart.UNDISPATCHED) { zoom.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 600f)) }
                     is FocusInteraction.Focus -> setFocused(true)
                     is FocusInteraction.Unfocus -> setFocused(false)
                 }

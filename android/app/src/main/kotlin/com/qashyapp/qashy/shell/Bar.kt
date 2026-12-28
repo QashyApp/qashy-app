@@ -85,6 +85,7 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
 import com.qashyapp.qashy.theme.lit
 import com.qashyapp.qashy.ui.frosted
+import com.qashyapp.qashy.ui.rememberBlurOn
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -180,6 +181,8 @@ internal fun Floats(
     behind: LayerBackdrop?,
 ) {
     val glass = Qashy.glass
+    // With blur off the bar is solid and leaves no picture of itself for a lens to look through.
+    val blurred = rememberBlurOn()
     // The bar's glass as it was drawn, for the drop on it and for the + where it sits on the bar.
     val pane = rememberLayerBackdrop()
     val floor = behind?.let { rememberCombinedBackdrop(it, pane) }
@@ -246,7 +249,7 @@ internal fun Floats(
                 .pointerInput(Unit) {},
             contentAlignment = Alignment.TopCenter,
         ) {
-            Tabs(look, selected, fit, height, onSelect, pane.takeIf { behind != null })
+            Tabs(look, selected, fit, height, onSelect, pane.takeIf { behind != null && blurred })
         }
 
         val plusEnd = glide(end)
@@ -358,11 +361,12 @@ private fun Tabs(
 
         // The names and icons as drawn, for the lens to bend.
         val labels = rememberLayerBackdrop()
-        val lifted by remember {
+        val glassy = glass != null
+        val lifted by remember(glassy) {
             derivedStateOf {
                 // Read, so that this is worked out again on every step: the speed alone is not watched.
                 at.value
-                held || at.isRunning && abs(at.velocity) > LIFTING_SPEED
+                glassy && (held || at.isRunning && abs(at.velocity) > LIFTING_SPEED)
             }
         }
         val lift by animateFloatAsState(if (lifted) 1f else 0f, spring(0.7f, 600f), label = "lift")
@@ -491,12 +495,15 @@ private fun dragging(
                     }
                 }
                 var dragged = false
+                var cancelled = false
                 var last = down.position.x
                 hold(true)
                 try {
                     follow(last)
                     do {
                         val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                        // A gesture the system takes away arrives as a release that is already taken.
+                        if (!change.pressed && change.isConsumed) cancelled = true
                         last = change.position.x
                         if (abs(last - down.position.x) > viewConfiguration.touchSlop) dragged = true
                         if (dragged) {
@@ -505,7 +512,7 @@ private fun dragging(
                             if (change.pressed) follow(last)
                         }
                     } while (change.pressed)
-                    if (dragged) select(Tab.entries[tabAt(last).roundToInt()])
+                    if (dragged && !cancelled) select(Tab.entries[tabAt(last).roundToInt()])
                 } finally {
                     hold(false)
                 }

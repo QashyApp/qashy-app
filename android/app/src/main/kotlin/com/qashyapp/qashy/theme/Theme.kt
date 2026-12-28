@@ -179,22 +179,25 @@ private fun ownColors(dark: Boolean, accent: Accent): QashyColors = when (dark) 
     )
 }
 
+/** The colors of a moment and, under glass, what the glass is made of. */
+private data class Shown(val colors: QashyColors, val glass: Glass?)
+
 /**
- * Hands [content] the colors to draw in. A change between light and dark spreads from where the
+ * Hands [content] the paint to draw in. A change between light and dark spreads from where the
  * screen was last touched, so that no frame mixes the two: any fade between them passes through a
- * grey where words and what is behind them meet. Other changes of color fade.
+ * grey where words and what is behind them meet. Other changes of color or glass fade.
  */
 @Composable
-private fun Changing(to: QashyColors, content: @Composable (QashyColors) -> Unit) {
+private fun Changing(to: Shown, content: @Composable (Shown) -> Unit) {
     val screen = rememberGraphicsLayer()
-    var colors by remember { mutableStateOf(to) }
+    var shown by remember { mutableStateOf(to) }
     var before by remember { mutableStateOf<ImageBitmap?>(null) }
     var spreads by remember { mutableStateOf(false) }
     var touched by remember { mutableStateOf(Offset.Unspecified) }
     val left = remember { Animatable(0f) }
     val circle = remember { Path() }
     LaunchedEffect(to) {
-        if (to != colors) {
+        if (to != shown) {
             // Without a picture of what was there, the change is simply at once.
             before = try {
                 screen.toImageBitmap()
@@ -203,9 +206,9 @@ private fun Changing(to: QashyColors, content: @Composable (QashyColors) -> Unit
             } catch (_: Exception) {
                 null
             }
-            spreads = to.isDark != colors.isDark
+            spreads = to.colors.isDark != shown.colors.isDark
             left.snapTo(1f)
-            colors = to
+            shown = to
         }
         left.animateTo(0f, tween(if (spreads) 450 else 300))
         before = null
@@ -233,7 +236,7 @@ private fun Changing(to: QashyColors, content: @Composable (QashyColors) -> Unit
             },
         propagateMinConstraints = true,
     ) {
-        content(colors)
+        content(shown)
     }
 }
 
@@ -291,15 +294,14 @@ fun QashyTheme(theme: ThemeMode, accent: Accent, look: Look, content: @Composabl
     val context = LocalContext.current
     // Read so that a change to the phone's dark theme or wallpaper is drawn.
     LocalConfiguration.current
-    val glassy = look.style == Style.Glass
     val own = colorsFor(context, theme, accent)
-    Changing(if (glassy) own.underGlass() else own) { colors ->
-        val glass = if (!glassy) {
-            null
-        } else {
-            val glows = glowsFor(context, colors.isDark, accent, colors.accent)
-            remember(colors.isDark, look.clarity, glows) { glassFor(colors.isDark, look.clarity, glows) }
-        }
+    val glassNow = if (look.style != Style.Glass) {
+        null
+    } else {
+        val glows = glowsFor(context, own.isDark, accent, own.accent)
+        remember(own.isDark, look.clarity, glows) { glassFor(own.isDark, look.clarity, glows) }
+    }
+    Changing(Shown(if (glassNow != null) own.underGlass() else own, glassNow)) { (colors, glass) ->
         // Material's own sheets and menus stay solid.
         val card = colors.card.compositeOver(colors.background)
         val well = colors.well.compositeOver(colors.background)

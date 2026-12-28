@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -71,6 +72,8 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /*
@@ -105,8 +108,9 @@ private class LiquidPressNode(private val source: InteractionSource) :
                         finger = interaction.pressPosition
                         down.animateTo(1f, tween(110))
                     }
+                    // Started at once, so that a press right behind it takes over from it and not the reverse.
                     is PressInteraction.Release, is PressInteraction.Cancel ->
-                        launch { down.animateTo(0f, spring(dampingRatio = 0.35f, stiffness = 420f)) }
+                        launch(start = CoroutineStart.UNDISPATCHED) { down.animateTo(0f, spring(dampingRatio = 0.35f, stiffness = 420f)) }
                     is FocusInteraction.Focus -> setFocused(true)
                     is FocusInteraction.Unfocus -> setFocused(false)
                 }
@@ -209,29 +213,41 @@ internal fun <T> Modifier.draggedOver(choices: Choices<T>, selected: T, enabled:
     val chosen by rememberUpdatedState(selected)
     val allowed by rememberUpdatedState(enabled)
     val select by rememberUpdatedState(onSelect)
+    // Once let go, the drop waits where it was left until that is the choice.
+    val waiting by remember(choices) { derivedStateOf { if (choices.dragged == null) choices.over else null } }
+    LaunchedEffect(waiting, selected) {
+        val over = waiting ?: return@LaunchedEffect
+        // A choice that is saved comes back a moment later. One that only opens a question never does.
+        if (over != selected) delay(600)
+        choices.over = null
+    }
     return pointerInput(choices) {
-        // The row the finger started in: the drop stays in it.
-        var row = Rect.Zero
+        // The first and last places of the row the finger started in: the drop stays between them.
+        var row = 0f..0f
+        var top = 0f
         fun end(choose: Boolean) {
             val landed = choices.over
-            if (choose && landed != null && landed != chosen) select(landed)
-            choices.over = null
             choices.dragged = null
+            if (choose && landed != null && landed != chosen) select(landed) else choices.over = null
         }
         detectHorizontalDragGestures(
             onDragStart = { start ->
-                row = choices.places.values.firstOrNull { start.y in it.top..it.bottom } ?: Rect.Zero
-                choices.over = chosen
+                val line = choices.places.entries.filter { start.y in it.value.top..it.value.bottom }
+                if (line.isEmpty()) return@detectHorizontalDragGestures
+                top = line.first().value.top
+                row = line.minOf { it.value.center.x }..line.maxOf { it.value.center.x }
+                choices.over = line.firstOrNull { start.x in it.value.left..it.value.right && allowed(it.key) }?.key ?: chosen
+                choices.dragged = start.x.coerceIn(row)
             },
             onDragEnd = { end(true) },
             onDragCancel = { end(false) },
         ) { change, _ ->
-            if (row == Rect.Zero) return@detectHorizontalDragGestures
+            if (choices.dragged == null) return@detectHorizontalDragGestures
             change.consume()
             val x = change.position.x
-            choices.dragged = x
+            choices.dragged = x.coerceIn(row)
             val under = choices.places.entries.firstOrNull { (option, at) ->
-                at.top == row.top && x in at.left..at.right && allowed(option)
+                at.top == top && x in at.left..at.right && allowed(option)
             }?.key
             if (under != null && under != choices.over) {
                 choices.over = under
@@ -242,26 +258,34 @@ internal fun <T> Modifier.draggedOver(choices: Choices<T>, selected: T, enabled:
 }
 
 /**
- * The drop behind the chosen one of a pick-one row. On its way to another, its front runs ahead of its
- * back, so that it stretches like liquid; while a finger has it, it swells.
+ * The drop behind the chosen one of a pick-one row, which lies [at]. On its way to another, its front
+ * runs ahead of its back, so that it stretches like liquid; while a finger has it, it swells.
  */
 @Composable
-internal fun Drop(at: Rect, held: Boolean, dragged: Float?, color: Color, shape: Shape) {
+internal fun <T> Drop(choices: Choices<T>, at: Rect, color: Color, shape: Shape) {
     val left = remember { Animatable(at.left) }
     val right = remember { Animatable(at.right) }
     val top = remember { Animatable(at.top) }
     val height = remember { Animatable(at.height) }
-    // Under a finger it goes where the finger is, and keeps its width.
-    val aim = if (dragged == null) at else at.translate(dragged - at.center.x, 0f)
-    LaunchedEffect(aim) {
-        val front = spring<Float>(dampingRatio = 0.75f, stiffness = 900f)
-        val back = spring<Float>(dampingRatio = 0.8f, stiffness = 420f)
-        val rightwards = aim.left > left.value
-        launch { left.animateTo(aim.left, if (rightwards) back else front) }
-        launch { right.animateTo(aim.right, if (rightwards) front else back) }
-        launch { top.animateTo(aim.top, front) }
-        launch { height.animateTo(aim.height, front) }
+    val rest by rememberUpdatedState(at)
+    LaunchedEffect(choices) {
+        // One effect for good: a new animation takes over from a running one without losing its pace.
+        snapshotFlow {
+            val under = choices.over?.let { choices.places[it] } ?: rest
+            val finger = choices.dragged
+            // Under a finger it goes where the finger is, and keeps the width of what it is over.
+            if (finger == null) under else under.translate(finger - under.center.x, 0f)
+        }.collect { aim ->
+            val front = spring<Float>(dampingRatio = 0.75f, stiffness = 900f)
+            val back = spring<Float>(dampingRatio = 0.8f, stiffness = 420f)
+            val rightwards = aim.center.x > (left.value + right.value) / 2
+            launch { left.animateTo(aim.left, if (rightwards) back else front) }
+            launch { right.animateTo(aim.right, if (rightwards) front else back) }
+            launch { top.animateTo(aim.top, front) }
+            launch { height.animateTo(aim.height, front) }
+        }
     }
+    val held by remember(choices) { derivedStateOf { choices.dragged != null } }
     val swell by animateFloatAsState(if (held) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 600f), label = "swell")
     Box(
         Modifier

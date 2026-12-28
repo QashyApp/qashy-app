@@ -124,9 +124,7 @@ fun <T> Segmented(
             .padding(4.dp),
     ) {
         if (glass != null) {
-            choices.places[selected]?.let {
-                Drop(it, choices.dragged != null, choices.dragged, Qashy.colors.accent, rounded(20.dp))
-            }
+            choices.places[selected]?.let { Drop(choices, it, Qashy.colors.accent, rounded(20.dp)) }
         }
         Column(
             Modifier
@@ -145,8 +143,8 @@ fun <T> Segmented(
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     row.forEach { option ->
                         val on = option == selected
-                        // What the drop is on, or is being dragged over.
-                        val covered = if (glass == null) on else option == (choices.over ?: selected)
+                        // What the drop is on, or is being dragged over. Before it is measured there is no drop.
+                        val covered = if (glass == null) on else option == (choices.over ?: selected) && selected in choices.places
                         val fill by animateColorAsState(if (on && glass == null) Qashy.colors.accent else Color.Transparent, label = "segment")
                         Box(
                             Modifier

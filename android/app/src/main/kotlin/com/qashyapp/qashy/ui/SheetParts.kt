@@ -254,8 +254,15 @@ fun AmountSheetBody(
         title()
         if (roomy) head()
         if (pinned) amount()
+        // Under glass the fade clips to its own bounds, so there it takes the sheet's whole width.
+        val glass = Qashy.glass != null
         Column(
-            Modifier.weight(1f, fill = false).fadedEdges(scroll, Qashy.colors.sheet).verticalScroll(scroll),
+            Modifier
+                .weight(1f, fill = false)
+                .then(if (glass) Modifier.bleed(20.dp) else Modifier)
+                .fadedEdges(scroll, Qashy.colors.sheet)
+                .verticalScroll(scroll)
+                .then(if (glass) Modifier.padding(horizontal = 20.dp) else Modifier),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (!roomy) head()

@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.home
 
+import androidx.compose.ui.graphics.compositeOver
 import com.qashyapp.qashy.theme.held
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -277,13 +278,15 @@ private fun Tile(
         }
     }
 
+    // A tile carried over another must not show it through, as glass would.
+    val fill = if (held && Qashy.glass != null) Qashy.colors.card.compositeOver(Qashy.colors.background) else Qashy.colors.card
     Row(
         modifier
             .onSizeChanged { arranger.heights[block] = it.height }
             .padding(bottom = 8.dp)
             .fillMaxWidth()
             .shadow(if (held) 12.dp else 0.dp, shape)
-            .pane(Qashy.colors.card, shape)
+            .pane(fill, shape)
             .heightIn(min = 64.dp)
             .padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
