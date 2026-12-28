@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -17,14 +18,12 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomSheet
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -126,10 +125,17 @@ fun WindowSheet(
 ) {
     val host = LocalSheetHost.current
     val from = remember { host.take() }
-    val state = rememberBottomSheetState(
-        initialValue = if (from != null) SheetValue.Expanded else SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
+    // Not saved: what an earlier sheet was doing must not be how the next one starts.
+    val density = LocalDensity.current
+    val state = remember {
+        SheetState(
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            // Material's own.
+            positionalThreshold = { with(density) { 56.dp.toPx() } },
+            velocityThreshold = { with(density) { 125.dp.toPx() } },
+            initialValue = if (from != null) SheetValue.Expanded else SheetValue.Hidden,
+        )
+    }
     // 0 is the + it came from, 1 the whole sheet. Its words come a little behind.
     val grown = remember { Animatable(if (from != null) 0f else 1f) }
     val words = remember { Animatable(if (from != null) 0f else 1f) }
@@ -172,7 +178,11 @@ fun WindowSheet(
         }
     }
     val dim by animateFloatAsState(if (here) 1f else 0f, tween(220), label = "dim")
-    if (from != null) {
+    if (from == null) {
+        // Material's own back works only while the sheet is more than half in. This one, which comes
+        // before it and so gives way to it, holds back off the screens for the rest of the way.
+        BackHandler { leave(dismissed) }
+    } else {
         // Stays on while the sheet leaves, so that a second back doesn't go on to close the app.
         PredictiveBackHandler { steps ->
             try {
@@ -212,7 +222,7 @@ fun WindowSheet(
         )
         Box(Modifier.fillMaxSize().then(if (from != null) Modifier.grownFrom(from, state, { grown.value }, glass) else Modifier)) {
             // Its own box, so that the sheet stops short of the status bar.
-            Box(Modifier.fillMaxSize().statusBarsPadding()) {
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
                 BottomSheet(
                     modifier = Modifier.align(Alignment.TopCenter),
                     state = state,
@@ -248,7 +258,7 @@ private val Overshoot = CubicBezierEasing(0.24f, 1.08f, 0.32f, 1f)
 @Composable
 private fun Modifier.grownFrom(from: Plus, state: SheetState, grown: () -> Float, glass: Glass?): Modifier {
     val density = LocalDensity.current
-    val top = WindowInsets.statusBars.getTop(density)
+    val top = WindowInsets.safeDrawing.getTop(density)
     val accent = Qashy.colors.accent.copy(alpha = if (glass == null) 1f else 0.86f)
     val ink = ColorFilter.tint(Qashy.colors.onAccent)
     val sign = rememberVectorPainter(Icons.plus)

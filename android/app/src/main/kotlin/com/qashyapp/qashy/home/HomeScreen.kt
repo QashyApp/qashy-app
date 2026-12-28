@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.budget.BudgetEditor
 import com.qashyapp.qashy.budget.BudgetKind
 import com.qashyapp.qashy.budget.BudgetRow
 import com.qashyapp.qashy.budget.BudgetViewModel
@@ -184,6 +185,10 @@ fun HomeScreen(
             }
         }
     }
+
+    // It waits while an expense is typed, which can be asked for from the widget: that sheet would
+    // open under this one.
+    if (model.draft == null) BudgetEditor(budgets, categories)
 }
 
 @Composable

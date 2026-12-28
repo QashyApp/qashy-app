@@ -53,7 +53,6 @@ import com.qashyapp.qashy.AppContainer
 import com.qashyapp.qashy.AppRequest
 import com.qashyapp.qashy.backup.BackupViewModel
 import com.qashyapp.qashy.R
-import com.qashyapp.qashy.budget.BudgetEditor
 import com.qashyapp.qashy.budget.BudgetScreen
 import com.qashyapp.qashy.budget.BudgetViewModel
 import com.qashyapp.qashy.category.CategoriesScreen
@@ -231,13 +230,14 @@ fun MainShell(
     // A docked bar takes its room from the screens. A pill floats over them.
     val barTop = if (pill) pillBottom(inset) + fit.height else fit.height + inset
     val corner = look.plusAt == PlusPlace.Corner
+    // Only Home and Subs have a +, wherever it sits.
     val add = when {
-        corner && tab != Tab.Home && tab != Tab.Subs -> null
         // While Home's blocks are moved about, the corner + steps off them.
-        corner && tab == Tab.Home && home.arranging -> null
-        tab == Tab.Budget -> Add(R.string.new_budget, budgets::add)
+        tab == Tab.Home -> Add(R.string.add_expense, home::add).takeUnless { corner && home.arranging }
         tab == Tab.Subs -> Add(R.string.add_sub, subs::add)
-        else -> Add(R.string.add_expense, home::add)
+        // And the bar's + stays under Appearance, so that its place can be seen as it is chosen.
+        top == Route.Appearance && !corner -> Add(R.string.add_expense, home::add)
+        else -> null
     }
 
     // The sheets the + opens live in this window, over the screens and the bar.
@@ -347,8 +347,6 @@ fun MainShell(
         CompositionLocalProvider(LocalSheetHost provides sheets) {
             val draftedOn = remember(home.draft) { tab }
             if (home.draft == null || draftedOn == tab) ExpenseEditor(home, categories, container.rates)
-            val budgetOn = remember(budgets.draft) { tab }
-            if (budgets.draft == null || budgetOn == tab) BudgetEditor(budgets, categories)
             // Read ahead of the subscription sheet, so that it opens with its category in sight.
             val all by categories.categories.collectAsStateWithLifecycle(emptyList())
             val subOn = remember(subs.draft) { tab }
