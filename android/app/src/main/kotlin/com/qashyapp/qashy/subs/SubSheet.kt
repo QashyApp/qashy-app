@@ -1,12 +1,13 @@
 package com.qashyapp.qashy.subs
 
+import com.qashyapp.qashy.theme.held
+import com.qashyapp.qashy.theme.pane
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.animation.AnimatedVisibility
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
+import com.qashyapp.qashy.ui.BottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -33,7 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -110,7 +110,7 @@ fun SubSheet(
     val close = rememberSheetCloser(sheet)
     val confirm = rememberConfirm()
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = Qashy.colors.sheet) {
+    BottomSheet(onDismiss, sheet) {
         AmountSheetBody(
             button = {
                 val need = when {
@@ -259,9 +259,9 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .heightIn(min = 40.dp)
-            .clip(rounded(20.dp))
+            .held(rounded(20.dp))
             .selectable(selected, role = Role.Button, onClick = onClick)
-            .background(if (selected) Qashy.colors.accent else Qashy.colors.well, rounded(20.dp))
+            .pane(if (selected) Qashy.colors.accent else Qashy.colors.well, rounded(20.dp), filled = selected)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -295,9 +295,9 @@ private fun Step(sign: String, label: String, enabled: Boolean, onClick: () -> U
     Box(
         Modifier
             .size(40.dp)
-            .clip(rounded(20.dp))
+            .held(rounded(20.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .background(Qashy.colors.well, rounded(20.dp))
+            .pane(Qashy.colors.well, rounded(20.dp))
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {

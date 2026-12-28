@@ -1,5 +1,7 @@
 package com.qashyapp.qashy.budget
 
+import com.qashyapp.qashy.theme.held
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.bleed
 import androidx.compose.runtime.remember
@@ -9,7 +11,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,7 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
+import com.qashyapp.qashy.ui.BottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -28,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -74,11 +74,7 @@ fun BudgetSheet(
     val close = rememberSheetCloser(sheet)
     val confirm = rememberConfirm()
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheet,
-        containerColor = Qashy.colors.sheet,
-    ) {
+    BottomSheet(onDismiss, sheet) {
         AmountSheetBody(
             button = {
                 val need = when {
@@ -187,9 +183,9 @@ private fun DateField(label: Int, day: LocalDate, today: LocalDate, modifier: Mo
     Column(
         modifier
             .heightIn(min = 56.dp)
-            .clip(rounded(16.dp))
+            .held(rounded(16.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .background(Qashy.colors.well, rounded(16.dp))
+            .pane(Qashy.colors.well, rounded(16.dp))
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.Center,
     ) {

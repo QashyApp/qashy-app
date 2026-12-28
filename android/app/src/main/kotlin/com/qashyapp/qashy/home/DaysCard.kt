@@ -3,7 +3,6 @@ package com.qashyapp.qashy.home
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.budget.Standing
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
@@ -59,12 +60,13 @@ fun DaysCard(standing: Standing, today: LocalDate, past: Boolean, line: String, 
         Modifier
             .fillMaxWidth()
             .height(Qashy.room.card)
-            .background(Qashy.colors.well, rounded(32.dp))
+            .pane(Qashy.colors.well, rounded(32.dp))
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)
             .clearAndSetSemantics { contentDescription = spoken },
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(line, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        val glows = Qashy.glass != null
         // Shorter rather than push the dates out, when large text takes more lines.
         Canvas(Modifier.weight(1f, fill = false).fillMaxWidth().height(Qashy.room.card - 78.dp)) {
             val gap = if (bars.size > 40) 1.dp.toPx() else 3.dp.toPx()
@@ -90,10 +92,14 @@ fun DaysCard(standing: Standing, today: LocalDate, past: Boolean, line: String, 
                         bottomLeft = foot,
                     ),
                 )
+                val color = if (bar.state == DayState.Today) ink else spent
                 if (ahead) {
                     drawPath(path, muted, style = dashed)
+                } else if (glows) {
+                    // A column of glass: bright at its top, thinner toward its foot.
+                    drawPath(path, Brush.verticalGradient(listOf(color, color.copy(alpha = 0.5f)), size.height - height, size.height))
                 } else {
-                    drawPath(path, if (bar.state == DayState.Today) ink else spent)
+                    drawPath(path, color)
                 }
             }
         }

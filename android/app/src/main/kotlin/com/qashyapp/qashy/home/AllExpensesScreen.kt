@@ -29,7 +29,7 @@ import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.LocalFloating
-import com.qashyapp.qashy.ui.fadedEdges
+import com.qashyapp.qashy.ui.fadedTop
 import com.qashyapp.qashy.ui.regionWeekStart
 import java.time.YearMonth
 
@@ -50,7 +50,7 @@ fun AllExpensesScreen(model: HomeViewModel, month: YearMonth, swipes: Swipes, on
         val shown = state ?: return@Box
         val list = rememberLazyListState()
         LazyColumn(
-            Modifier.fillMaxSize().statusBarsPadding().fadedEdges(list, Qashy.colors.background, bottom = false),
+            Modifier.fillMaxSize().statusBarsPadding().fadedTop(list),
             list,
             contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = Qashy.room.top, bottom = LocalFloating.current.listEnd),
         ) {

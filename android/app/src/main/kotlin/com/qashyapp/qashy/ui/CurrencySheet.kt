@@ -16,7 +16,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -69,7 +68,7 @@ fun CurrencySheet(selected: String, onSelect: (String) -> Unit, onDismiss: () ->
         scope.launch { sheet.hide() }.invokeOnCompletion { onSelect(code) }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = Qashy.colors.sheet) {
+    BottomSheet(onDismiss, sheet) {
         // A fixed height, so that the field stays put as the matches thin out.
         Column(Modifier.fillMaxHeight(0.92f).imePadding()) {
             SheetField(search, stringResource(R.string.search_currencies), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))

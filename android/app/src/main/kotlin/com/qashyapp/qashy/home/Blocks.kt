@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.home
 
+import com.qashyapp.qashy.theme.held
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,6 +49,7 @@ import com.qashyapp.qashy.subs.amount
 import com.qashyapp.qashy.subs.daysUntil
 import com.qashyapp.qashy.subs.due
 import com.qashyapp.qashy.subs.title
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.rounded
@@ -116,7 +118,7 @@ internal fun CategoryCard(spending: List<Pair<Category, Long>>, home: String) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Qashy.colors.card, rounded(24.dp))
+            .pane(Qashy.colors.card, rounded(24.dp))
             .padding(horizontal = Qashy.room.rowSide + 2.dp, vertical = Qashy.room.inside - 2.dp),
         verticalArrangement = Arrangement.spacedBy(Qashy.room.gap),
     ) {
@@ -176,9 +178,9 @@ private fun BudgetTile(standing: Standing, title: String, home: String, modifier
     val shape = rounded(22.dp)
     Row(
         modifier
-            .clip(shape)
+            .held(shape)
             .clickable(role = Role.Button, onClickLabel = edit, onClick = onClick)
-            .background(Qashy.colors.card, shape)
+            .pane(Qashy.colors.card, shape)
             .heightIn(min = Qashy.room.row)
             .padding(14.dp)
             .semantics(mergeDescendants = true) {},
@@ -213,9 +215,9 @@ internal fun SeeAllRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
             .fillMaxWidth()
-            .clip(shape)
+            .held(shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .background(Qashy.colors.card, shape)
+            .pane(Qashy.colors.card, shape)
             .heightIn(min = Qashy.room.row - 12.dp)
             .padding(horizontal = Qashy.room.rowSide + 2.dp),
         verticalAlignment = Alignment.CenterVertically,

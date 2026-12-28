@@ -1,5 +1,7 @@
 package com.qashyapp.qashy.sync
 
+import com.qashyapp.qashy.theme.held
+import com.qashyapp.qashy.theme.pane
 import android.icu.text.ListFormatter
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
@@ -142,9 +144,9 @@ private fun Searching(found: List<Found>, onPick: (Found) -> Unit) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(rounded(22.dp))
+                        .held(rounded(22.dp))
                         .clickable(role = Role.Button) { onPick(phone) }
-                        .background(Qashy.colors.well, rounded(22.dp))
+                        .pane(Qashy.colors.well, rounded(22.dp))
                         .heightIn(min = 68.dp)
                         .padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,

@@ -5,7 +5,6 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,6 +42,7 @@ import com.qashyapp.qashy.R
 import com.qashyapp.qashy.db.Counts
 import com.qashyapp.qashy.expense.Calculator
 import com.qashyapp.qashy.sync.listed
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.rounded
@@ -89,7 +89,7 @@ fun DataSection(backup: BackupViewModel) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Qashy.colors.card, rounded(28.dp))
+            .pane(Qashy.colors.card, rounded(28.dp))
             .padding(horizontal = Qashy.room.inside, vertical = 4.dp),
     ) {
         DataRow(stringResource(R.string.export), stringResource(R.string.export_detail), backup::openExport)
@@ -194,7 +194,7 @@ private fun RestoreSheet(backup: BackupViewModel, found: Backup) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(Qashy.colors.well, rounded(22.dp))
+                .pane(Qashy.colors.well, rounded(22.dp))
                 .padding(horizontal = 18.dp, vertical = 12.dp),
         ) {
             val theirs = found.counts

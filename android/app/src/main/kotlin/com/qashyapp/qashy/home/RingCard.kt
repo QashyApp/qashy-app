@@ -1,9 +1,9 @@
 package com.qashyapp.qashy.home
 
+import android.graphics.Paint
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +23,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.budget.Standing
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rounded
 import kotlin.math.PI
 import kotlin.math.cos
@@ -50,7 +53,7 @@ fun RingCard(standing: Standing, title: String, note: String, spoken: String) {
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Qashy.colors.well, rounded(32.dp))
+            .pane(Qashy.colors.well, rounded(32.dp))
             .heightIn(min = Qashy.room.card)
             .padding(horizontal = Qashy.room.rowSide + 4.dp, vertical = Qashy.room.inside - 2.dp)
             .clearAndSetSemantics { contentDescription = spoken },
@@ -61,6 +64,9 @@ fun RingCard(standing: Standing, title: String, note: String, spoken: String) {
             val track = Qashy.colors.line
             val fill = if (standing.left < 0) Qashy.colors.over else Qashy.colors.accent
             val ink = Qashy.colors.ink
+            // Under glass the filled part gives off a little light.
+            val glows = Qashy.glass != null
+            val halo = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND } }
             Canvas(Modifier.fillMaxSize()) {
                 // Drawn on a grid of 200.
                 val unit = size.width / 200f
@@ -69,6 +75,12 @@ fun RingCard(standing: Standing, title: String, note: String, spoken: String) {
                 val corner = Offset(inset, inset)
                 drawArc(track, 0f, 360f, false, corner, box, style = Stroke(22 * unit))
                 if (sweep.value > 0f) {
+                    if (glows) {
+                        halo.strokeWidth = 22 * unit
+                        halo.color = fill.toArgb()
+                        halo.setShadowLayer(7.dp.toPx(), 0f, 0f, fill.copy(alpha = 0.7f).toArgb())
+                        drawContext.canvas.nativeCanvas.drawArc(inset, inset, size.width - inset, size.height - inset, -90f, sweep.value * 360, false, halo)
+                    }
                     drawArc(fill, -90f, sweep.value * 360, false, corner, box, style = Stroke(22 * unit, cap = StrokeCap.Round))
                 }
                 standing.elapsed?.let { elapsed ->

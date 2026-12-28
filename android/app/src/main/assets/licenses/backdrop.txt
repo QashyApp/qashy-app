@@ -1,0 +1,2 @@
+The glass effects are drawn with Backdrop and Shapes by Kyant, under the Apache License 2.0,
+which is set out in full below: https://github.com/Kyant0/AndroidLiquidGlass

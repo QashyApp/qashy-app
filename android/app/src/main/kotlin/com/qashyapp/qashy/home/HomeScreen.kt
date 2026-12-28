@@ -1,7 +1,7 @@
 package com.qashyapp.qashy.home
 
+import com.qashyapp.qashy.theme.held
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -71,6 +70,7 @@ import com.qashyapp.qashy.subs.DueCard
 import com.qashyapp.qashy.subs.SubItem
 import com.qashyapp.qashy.subs.SubsViewModel
 import com.qashyapp.qashy.subs.title
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.rounded
@@ -78,7 +78,7 @@ import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.LocalFloating
 import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.SwipeRow
-import com.qashyapp.qashy.ui.fadedEdges
+import com.qashyapp.qashy.ui.fadedTop
 import com.qashyapp.qashy.ui.regionWeekStart
 import com.qashyapp.qashy.ui.rolling
 import com.qashyapp.qashy.ui.shortDate
@@ -226,7 +226,7 @@ private fun MonthPage(
     // The tiles are read from the top.
     LaunchedEffect(model.arranging) { if (model.arranging) list.requestScrollToItem(0) }
     LazyColumn(
-        Modifier.fillMaxSize().fadedEdges(list, Qashy.colors.background, bottom = false),
+        Modifier.fillMaxSize().fadedTop(list),
         list,
         contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = 8.dp, bottom = LocalFloating.current.listEnd),
     ) {
@@ -246,9 +246,9 @@ private fun MonthPage(
                     Box(
                         Modifier
                             .height(44.dp)
-                            .clip(rounded(22.dp))
+                            .held(rounded(22.dp))
                             .clickable(role = Role.Button, onClick = thisMonth)
-                            .background(Qashy.colors.well, rounded(22.dp))
+                            .pane(Qashy.colors.well, rounded(22.dp))
                             .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -424,9 +424,9 @@ internal fun RoundButton(icon: ImageVector, label: String, onClick: (() -> Unit)
         Modifier
             .size(44.dp)
             .alpha(if (onClick != null) 1f else 0.35f)
-            .clip(rounded(22.dp))
+            .held(rounded(22.dp))
             .then(press)
-            .background(if (on == true) Qashy.colors.accent else Qashy.colors.well, rounded(22.dp)),
+            .pane(if (on == true) Qashy.colors.accent else Qashy.colors.well, rounded(22.dp), filled = on == true),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -509,7 +509,7 @@ private fun BudgetBlock(
         Column(
             modifier
                 .fillMaxWidth()
-                .background(Qashy.colors.well, rounded(32.dp))
+                .pane(Qashy.colors.well, rounded(32.dp))
                 .padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -613,7 +613,7 @@ private fun ExpenseRow(model: HomeViewModel, expense: Expense, category: Categor
             detail,
             if (waiting) original.orEmpty() else formatMoney(expense.amountMinor, home),
             Modifier
-                .clip(rounded(22.dp))
+                .held(rounded(22.dp))
                 .clickable(role = Role.Button, onClickLabel = stringResource(R.string.edit)) { model.edit(expense) },
         )
     }
@@ -626,7 +626,7 @@ internal fun ExpenseCard(logo: String?, title: String, detail: String, amount: S
     Row(
         modifier
             .fillMaxWidth()
-            .background(Qashy.colors.card, rounded(22.dp))
+            .pane(Qashy.colors.card, rounded(22.dp))
             .heightIn(min = room.row)
             .padding(horizontal = room.rowSide, vertical = room.rowPad),
         verticalAlignment = Alignment.CenterVertically,

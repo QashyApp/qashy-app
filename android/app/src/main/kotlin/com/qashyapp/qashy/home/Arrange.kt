@@ -1,9 +1,10 @@
 package com.qashyapp.qashy.home
 
+import androidx.compose.ui.graphics.compositeOver
+import com.qashyapp.qashy.theme.held
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.core.animate
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -32,7 +33,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -56,6 +56,7 @@ import androidx.compose.ui.zIndex
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.HomeBlock
 import com.qashyapp.qashy.data.HomeLayout
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Icons
@@ -277,13 +278,15 @@ private fun Tile(
         }
     }
 
+    // A tile carried over another must not show it through, as glass would.
+    val fill = if (held && Qashy.glass != null) Qashy.colors.card.compositeOver(Qashy.colors.background) else Qashy.colors.card
     Row(
         modifier
             .onSizeChanged { arranger.heights[block] = it.height }
             .padding(bottom = 8.dp)
             .fillMaxWidth()
             .shadow(if (held) 12.dp else 0.dp, shape)
-            .background(Qashy.colors.card, shape)
+            .pane(fill, shape)
             .heightIn(min = 64.dp)
             .padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -376,9 +379,9 @@ private fun Chip(text: String, spoken: String, onClick: () -> Unit) {
     Box(
         Modifier
             .heightIn(min = 40.dp)
-            .clip(shape)
+            .held(shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .background(Qashy.colors.well, shape)
+            .pane(Qashy.colors.well, shape)
             .padding(horizontal = 14.dp)
             .semantics { contentDescription = spoken },
         contentAlignment = Alignment.Center,

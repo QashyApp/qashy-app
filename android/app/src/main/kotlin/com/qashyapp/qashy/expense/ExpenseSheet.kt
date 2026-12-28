@@ -1,8 +1,9 @@
 package com.qashyapp.qashy.expense
 
+import com.qashyapp.qashy.theme.held
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.DialogButton
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,7 +16,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
+import com.qashyapp.qashy.ui.BottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -92,11 +93,7 @@ fun ExpenseSheet(
         rates.rate(draft.currency, draft.home, draft.day)?.let { draft.found = it }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheet,
-        containerColor = Qashy.colors.sheet,
-    ) {
+    BottomSheet(onDismiss, sheet) {
         AmountSheetBody(
             button = {
                 val conversion = draft.conversion()
@@ -229,9 +226,9 @@ private fun AmountDetails(draft: ExpenseDraft, today: LocalDate, onDate: () -> U
             Modifier
                 .padding(top = 4.dp)
                 .heightIn(min = 40.dp)
-                .clip(rounded(20.dp))
+                .held(rounded(20.dp))
                 .clickable(role = Role.Button, onClickLabel = stringResource(R.string.pick_date), onClick = onDate)
-                .background(Qashy.colors.well, rounded(20.dp))
+                .pane(Qashy.colors.well, rounded(20.dp))
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),

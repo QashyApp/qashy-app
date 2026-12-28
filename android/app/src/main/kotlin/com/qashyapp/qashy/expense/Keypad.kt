@@ -1,9 +1,9 @@
 package com.qashyapp.qashy.expense
 
+import com.qashyapp.qashy.theme.pane
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.platform.LocalDensity
 import android.view.HapticFeedbackConstants
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,10 +77,7 @@ fun Keypad(decimals: Int, onKey: (Char) -> Unit, modifier: Modifier = Modifier, 
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     onKey(key)
                                 }
-                                .background(
-                                    if (operation) Qashy.colors.line else Qashy.colors.well,
-                                    rounded(24.dp),
-                                )
+                                .pane(if (operation) Qashy.colors.line else Qashy.colors.well, rounded(24.dp))
                                 .semantics { contentDescription = name },
                             contentAlignment = Alignment.Center,
                         ) {

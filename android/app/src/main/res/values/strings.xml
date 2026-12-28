@@ -25,6 +25,12 @@
     <string name="wallpaper_note">Material You: the colors follow your wallpaper.</string>
 
     <string name="appearance">Appearance</string>
+    <string name="style">Style</string>
+    <string name="style_flat">Flat</string>
+    <string name="style_glass">Glass</string>
+    <string name="clarity">Glass</string>
+    <string name="clarity_clear">Clear</string>
+    <string name="clarity_tinted">Tinted</string>
     <string name="corners">Corners</string>
     <string name="corners_round">Round</string>
     <string name="corners_soft">Soft</string>

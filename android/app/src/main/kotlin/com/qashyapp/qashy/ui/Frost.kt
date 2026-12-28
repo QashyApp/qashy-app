@@ -1,0 +1,115 @@
+package com.qashyapp.qashy.ui
+
+import android.view.WindowManager
+import androidx.compose.foundation.background
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.runtimeShaderEffect
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.Shadow
+import com.qashyapp.qashy.theme.Glass
+import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.theme.lit
+import java.util.function.Consumer
+
+/** Android turns blur off to save battery, or when asked to. Glass is then nearly solid. */
+@Composable
+internal fun rememberBlurOn(): Boolean {
+    val context = LocalContext.current
+    val windows = remember(context) { context.getSystemService(WindowManager::class.java) }
+    var on by remember(windows) { mutableStateOf(windows.isCrossWindowBlurEnabled) }
+    DisposableEffect(windows) {
+        val listener = Consumer<Boolean> { on = it }
+        windows.addCrossWindowBlurEnabledListener(listener)
+        onDispose { windows.removeCrossWindowBlurEnabledListener(listener) }
+    }
+    return on
+}
+
+/**
+ * A floating piece of glass, bending and blurring what [behind] holds. It must not be inside what
+ * [behind] captures: glass that looks at itself crashes.
+ */
+@Composable
+internal fun Modifier.frosted(
+    behind: Backdrop,
+    glass: Glass,
+    shape: () -> Shape,
+    tint: Color = glass.tint,
+    /** Words sit on it, so what shows through is held back. */
+    words: Boolean = true,
+    /** How wide the bent edge is, and how far it bends. */
+    edge: Dp = 20.dp,
+    bend: Dp = 30.dp,
+    blur: Dp = glass.blur,
+    /** Where to leave a picture of this glass, for glass above it to look through. */
+    into: LayerBackdrop? = null,
+): Modifier {
+    if (!rememberBlurOn()) {
+        val solid = tint.compositeOver(Qashy.colors.sheet).copy(alpha = 0.97f)
+        return background(solid, shape()).lit(shape(), glass)
+    }
+    val dark = Qashy.colors.isDark
+    return drawBackdrop(
+        backdrop = behind,
+        shape = shape,
+        effects = {
+            colorControls(saturation = 1.8f)
+            blur(blur.toPx())
+            if (words) {
+                runtimeShaderEffect("hold", HOLD, "content") {
+                    setFloatUniform("limit", glass.limit)
+                    setFloatUniform("dark", if (dark) 1f else 0f)
+                }
+            }
+            lens(edge.toPx(), bend.toPx())
+        },
+        highlight = { Highlight.Default },
+        shadow = { Shadow(radius = 20.dp, offset = DpOffset(0.dp, 8.dp), color = glass.shade) },
+        exportedBackdrop = into,
+        onDrawSurface = { drawRect(tint) },
+    )
+}
+
+/** Holds what shows through to no brighter than the limit on the dark theme, no darker on the light. */
+private const val HOLD = """
+uniform shader content;
+uniform float limit;
+uniform float dark;
+
+half4 main(float2 coord) {
+    half4 c = content.eval(coord);
+    float l = dot(c.rgb, half3(0.2126, 0.7152, 0.0722));
+    if (dark > 0.5) {
+        float knee = limit * 0.7;
+        if (l > knee) {
+            c.rgb *= (knee + (limit - knee) * (l - knee) / (1.0 - knee)) / l;
+        }
+    } else {
+        float knee = 1.0 - (1.0 - limit) * 0.7;
+        if (l < knee) {
+            float target = limit + (knee - limit) * (l / knee);
+            c.rgb = mix(c.rgb, half3(c.a), half((target - l) / max(1.0 - l, 0.001)));
+        }
+    }
+    return c;
+}
+"""

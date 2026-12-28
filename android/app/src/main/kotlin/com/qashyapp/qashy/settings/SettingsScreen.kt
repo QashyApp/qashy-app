@@ -1,9 +1,10 @@
 package com.qashyapp.qashy.settings
 
+import com.qashyapp.qashy.theme.held
 import androidx.compose.ui.unit.Dp
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.DialogButton
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -21,7 +22,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -82,7 +82,7 @@ private fun HistoryCard(preserve: Boolean, budgets: BudgetViewModel) {
         { on -> if (!on && hasHistory) asking = true else budgets.setPreserveHistory(on) },
         Modifier
             .padding(top = Qashy.room.between)
-            .background(Qashy.colors.card, rounded(24.dp))
+            .pane(Qashy.colors.card, rounded(24.dp))
             .padding(horizontal = Qashy.room.inside),
     )
     if (asking) {
@@ -110,9 +110,9 @@ private fun LinkRow(title: String, value: String, onClick: () -> Unit, above: Dp
         Modifier
             .padding(top = above)
             .fillMaxWidth()
-            .clip(rounded(24.dp))
+            .held(rounded(24.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .background(Qashy.colors.card, rounded(24.dp))
+            .pane(Qashy.colors.card, rounded(24.dp))
             .heightIn(min = (Qashy.room.row - 8.dp).coerceAtLeast(48.dp))
             .padding(horizontal = Qashy.room.inside),
         verticalAlignment = Alignment.CenterVertically,

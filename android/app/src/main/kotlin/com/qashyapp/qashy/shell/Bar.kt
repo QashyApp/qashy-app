@@ -58,7 +58,37 @@ import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.AddButton
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.DpOffset
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.colorControls
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.Shadow
+import com.qashyapp.qashy.theme.lit
+import com.qashyapp.qashy.ui.frosted
+import com.qashyapp.qashy.ui.rememberBlurOn
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** What the + does on the screen in front. */
 internal class Add(@StringRes val label: Int, val run: () -> Unit)
@@ -71,6 +101,9 @@ private val PILL_MARGIN = 16.dp
 
 /** Room inside the pill's ends, so that the mark does not crowd them. */
 private val PILL_ENDS = 4.dp
+
+/** How fast, in tabs a second, the drop of glass must be going to lift into a lens. */
+private const val LIFTING_SPEED = 1.5f
 
 /** How far the dock and the pill, and everything that goes with them, take to change places. */
 private val GLIDE = spring(0.8f, Spring.StiffnessMediumLow, Dp.VisibilityThreshold)
@@ -144,7 +177,15 @@ internal fun Floats(
     /** 1 while the bar is up, down to 0 as it slides away below the screen. */
     shown: () -> Float,
     onSelect: (Tab) -> Unit,
+    /** What the screens have drawn, for glass to look through. Null under Flat. */
+    behind: LayerBackdrop?,
 ) {
+    val glass = Qashy.glass
+    // With blur off the bar is solid and leaves no picture of itself for a lens to look through.
+    val blurred = behind != null && rememberBlurOn()
+    // The bar's glass as it was drawn, for the drop on it and for the + where it sits on the bar.
+    val pane = rememberLayerBackdrop()
+    val floor = behind?.let { rememberCombinedBackdrop(it, pane) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val pill = look.bar == BarStyle.Pill
         val place = look.plusAt
@@ -184,7 +225,11 @@ internal fun Floats(
 
         val barLeft = glide(left)
         val barWidth = glide(width)
-        val shape = RoundedCornerShape(glide(if (pill) Qashy.corner(fit.height / 2) else 0.dp))
+        val round = Qashy.corner(fit.height / 2)
+        // Under glass the dock has its top corners rounded, so that it reads as a pane.
+        val upper = glide(if (pill) round else if (glass != null) Qashy.corner(28.dp) else 0.dp)
+        val lower = glide(if (pill) round else 0.dp)
+        val shape = RoundedCornerShape(topStart = upper, topEnd = upper, bottomEnd = lower, bottomStart = lower)
         Box(
             Modifier
                 .align(Alignment.BottomStart)
@@ -193,13 +238,18 @@ internal fun Floats(
                     IntOffset(barLeft.roundToPx(), (down - barBottom.toPx()).roundToInt())
                 }
                 .size(barWidth, barTall)
-                .shadow(glide(if (pill) 10.dp else 0.dp), shape)
-                .background(Qashy.colors.nav, shape)
+                .then(
+                    if (behind != null && glass != null) {
+                        Modifier.frosted(behind, glass, { shape }, into = pane)
+                    } else {
+                        Modifier.shadow(glide(if (pill) 10.dp else 0.dp), shape).background(Qashy.colors.nav, shape)
+                    },
+                )
                 // A touch between the tabs stays on the bar, and reaches nothing under it.
                 .pointerInput(Unit) {},
             contentAlignment = Alignment.TopCenter,
         ) {
-            Tabs(look, selected, fit, height, onSelect)
+            Tabs(look, selected, fit, height, onSelect, pane.takeIf { blurred })
         }
 
         val plusEnd = glide(end)
@@ -219,27 +269,54 @@ internal fun Floats(
             exit = scaleOut(targetScale = 0.3f) + fadeOut(),
         ) {
             last?.let {
-                AddButton(stringResource(it.label), it.run, corner, plusSize * 0.44f, Modifier.size(plusSize))
+                val tint = Qashy.colors.accent.copy(alpha = 0.74f)
+                val surface = if (floor != null && glass != null) {
+                    Modifier.frosted(
+                        floor,
+                        glass,
+                        { RoundedCornerShape(corner) },
+                        tint = tint,
+                        words = false,
+                        edge = 16.dp,
+                        bend = 20.dp,
+                        blur = 4.dp,
+                    )
+                } else {
+                    null
+                }
+                AddButton(stringResource(it.label), it.run, corner, plusSize * 0.44f, Modifier.size(plusSize), surface)
             }
         }
     }
 }
 
-/** The tabs, with a mark that springs to the chosen one. */
+/**
+ * The tabs, with a mark that springs to the chosen one. Under glass the mark is a drop: held, it lifts
+ * into a lens that follows the finger along the bar and lands on the tab it is let go on.
+ */
 @Composable
-private fun Tabs(look: Look, selected: Tab, fit: BarFit, height: Dp, onSelect: (Tab) -> Unit) {
+private fun Tabs(
+    look: Look,
+    selected: Tab,
+    fit: BarFit,
+    height: Dp,
+    onSelect: (Tab) -> Unit,
+    /** The bar's glass, for the lens to look through. Null without glass to bend. */
+    pane: LayerBackdrop?,
+) {
+    val glass = Qashy.glass
     val ends = glide(if (look.bar == BarStyle.Pill) PILL_ENDS else 0.dp)
     BoxWithConstraints(Modifier.widthIn(max = 600.dp).fillMaxWidth().height(height).padding(horizontal = ends)) {
         val pill = look.bar == BarStyle.Pill
         val middle = look.plusAt == PlusPlace.Middle
         // The room the + takes in the middle, as a part of a tab's.
         val gap by animateFloatAsState(if (middle) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "gap")
-        val at by animateFloatAsState(
-            selected.ordinal.toFloat(),
+        val at = remember { Animatable(selected.ordinal.toFloat()) }
+        var held by remember { mutableStateOf(false) }
+        LaunchedEffect(selected, held) {
             // Bouncier than this and a jump across the bar carries the mark past the screen's edge.
-            spring(dampingRatio = 0.75f, stiffness = 500f, visibilityThreshold = 0.001f),
-            label = "mark",
-        )
+            if (!held) at.animateTo(selected.ordinal.toFloat(), spring(dampingRatio = 0.75f, stiffness = 500f, visibilityThreshold = 0.001f))
+        }
         val slot = maxWidth / (Tab.entries.size + gap)
         val settled = maxWidth / (Tab.entries.size + if (middle) 1 else 0)
 
@@ -247,58 +324,198 @@ private fun Tabs(look: Look, selected: Tab, fit: BarFit, height: Dp, onSelect: (
         val names = Tab.entries.map { stringResource(it.label) }
         val style = MaterialTheme.typography.labelSmall
 
-        val markWidth = glide(if (pill) min(settled - 4.dp, 76.dp) else 64.dp)
-        val markHeight = glide(if (pill) height - 12.dp else 34.dp)
+        // A drop of glass takes in the name as well as the icon.
+        val markWidth = glide(
+            when {
+                glass != null -> min(settled - 10.dp, 74.dp)
+                pill -> min(settled - 4.dp, 76.dp)
+                else -> 64.dp
+            },
+        )
+        val markHeight = glide(
+            when {
+                pill -> height - if (glass != null) 10.dp else 12.dp
+                glass != null -> if (named) 56.dp else 46.dp
+                else -> 34.dp
+            },
+        )
         val markTop = glide(
             when {
-                pill -> 6.dp
+                pill -> if (glass != null) 5.dp else 6.dp
+                glass != null -> if (named) 12.dp else (height - 46.dp) / 2
                 named -> 12.dp
                 else -> (height - 34.dp) / 2
             },
         )
-        val markShape = RoundedCornerShape(glide(Qashy.corner(if (pill) (height - 12.dp) / 2 else 17.dp)))
-        Box(
-            Modifier
-                .offset {
-                    // Past the second tab it steps over the middle.
-                    val past = gap.coerceAtLeast(0f) * (at - 1f).coerceIn(0f, 1f)
-                    IntOffset((slot * (at + past) + (slot - markWidth) / 2).roundToPx(), markTop.roundToPx())
-                }
-                .size(markWidth, markHeight)
-                .background(Qashy.colors.pill, markShape),
+        val markShape = RoundedCornerShape(
+            glide(
+                Qashy.corner(
+                    when {
+                        glass != null -> markHeight / 2
+                        pill -> (height - 12.dp) / 2
+                        else -> 17.dp
+                    },
+                ),
+            ),
         )
+
+        // The names and icons as drawn, for the lens to bend.
+        val labels = rememberLayerBackdrop()
+        val glassy = glass != null
+        val lifted by remember(glassy) {
+            derivedStateOf {
+                // Read, so that this is worked out again on every step: the speed alone is not watched.
+                at.value
+                glassy && (held || at.isRunning && abs(at.velocity) > LIFTING_SPEED)
+            }
+        }
+        val lift by animateFloatAsState(if (lifted) 1f else 0f, spring(0.7f, 600f), label = "lift")
+        val up by remember { derivedStateOf { lift > 0.01f } }
+        val lensOn = pane != null && up
+        val slotWidth = slot
+        // Past the second tab the mark steps over the middle. A lens swells, and stretches as it goes.
+        val placed = Modifier.layout { measurable, _ ->
+            val tab = at.value
+            val wide = slotWidth.toPx()
+            val stretch = minOf(abs(at.velocity) * slotWidth.value / 2600f, 0.28f) * lift
+            val swell = 1f + 0.14f * lift
+            val w = (markWidth.toPx() * swell * (1 + stretch)).roundToInt().coerceAtLeast(0)
+            val h = (markHeight.toPx() * swell * (1 - stretch * 0.45f)).roundToInt().coerceAtLeast(0)
+            val drop = measurable.measure(Constraints.fixed(w, h))
+            val past = gap.coerceAtLeast(0f) * (tab - 1f).coerceIn(0f, 1f)
+            val x = wide * (tab + past) + wide / 2
+            val y = markTop.toPx() + markHeight.toPx() / 2
+            layout(0, 0) { drop.place((x - w / 2f).roundToInt(), (y - h / 2f).roundToInt()) }
+        }
+        if (!lensOn) {
+            Box(if (glass == null) placed.background(Qashy.colors.pill, markShape) else placed.background(glass.mark, markShape).lit(markShape, glass))
+        }
 
         // Under a dock with names the icons keep one height, chosen or not; otherwise they are centred.
         val hung = !pill && named
         val head = glide(if (hung) 17.dp else 0.dp)
         val bias by animateFloatAsState(if (hung) -1f else 0f, label = "bias")
         val between = glide(if (pill) 3.dp else 6.dp)
-        Row(Modifier.fillMaxSize().selectableGroup()) {
+        val drag = if (glass == null) {
+            Modifier
+        } else {
+            dragging(at, { gap }, selected, onSelect) { held = it }
+        }
+        Row(Modifier.fillMaxSize().then(drag).then(if (pane != null) Modifier.layerBackdrop(labels) else Modifier).selectableGroup()) {
             Tab.entries.forEachIndexed { index, tab ->
                 if (index == Tab.entries.size / 2 && gap > 0f) Spacer(Modifier.weight(gap))
+                val chosen = tab == selected
+                val color = if (chosen && glass != null) Qashy.colors.accentInk else Qashy.colors.ink
                 Column(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .selectable(tab == selected, role = Role.Tab) { onSelect(tab) }
+                        .selectable(chosen, role = Role.Tab) { onSelect(tab) }
                         .padding(top = head),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(0.dp, BiasAlignment.Vertical(bias)),
                 ) {
-                    Icon(tab.icon, contentDescription = names[index].takeUnless { named }, tint = Qashy.colors.ink)
+                    Icon(tab.icon, contentDescription = names[index].takeUnless { named }, tint = color)
                     AnimatedVisibility(named) {
                         Text(
                             names[index],
                             Modifier.padding(top = between),
-                            color = Qashy.colors.ink,
+                            color = color,
                             style = style,
                             fontSize = style.fontSize * fit.scale,
-                            fontWeight = if (tab == selected) FontWeight.Bold else FontWeight.Normal,
+                            fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
                             softWrap = false,
                         )
                     }
                 }
             }
         }
+        if (lensOn && glass != null && pane != null) {
+            val through = rememberCombinedBackdrop(pane, labels)
+            Box(
+                placed.drawBackdrop(
+                    backdrop = through,
+                    shape = { markShape },
+                    effects = {
+                        colorControls(brightness = 0.03f, saturation = 1.5f)
+                        lens(12.dp.toPx(), 10.dp.toPx(), depthEffect = true)
+                    },
+                    highlight = { Highlight.Default },
+                    shadow = { Shadow(radius = 16.dp, offset = DpOffset(0.dp, 6.dp), color = glass.shade) },
+                    onDrawSurface = { drawRect(Color.White.copy(alpha = 0.04f)) },
+                ),
+            )
+        }
     }
+}
+
+/**
+ * A finger on the bar picks up the drop. It follows along, and letting go on another tab chooses it.
+ * A plain tap is left to the tab under it.
+ */
+@Composable
+private fun dragging(
+    at: Animatable<Float, AnimationVector1D>,
+    gap: () -> Float,
+    selected: Tab,
+    onSelect: (Tab) -> Unit,
+    onHeld: (Boolean) -> Unit,
+): Modifier {
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    val chosen by rememberUpdatedState(selected)
+    val select by rememberUpdatedState(onSelect)
+    val hold by rememberUpdatedState(onHeld)
+    return Modifier
+        // A drag that starts at the screen's edge is the bar's, not a step back.
+        .systemGestureExclusion()
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val slot = size.width / (Tab.entries.size + gap())
+                fun tabAt(x: Float): Float {
+                    // In tabs from the first one's middle, leaving out the room in the middle.
+                    val along = x / slot - 0.5f
+                    val room = gap()
+                    val tab = when {
+                        along <= 1f -> along
+                        along >= 2f + room -> along - room
+                        else -> 1f + (along - 1f) / (1f + room)
+                    }
+                    return tab.coerceIn(0f, Tab.entries.lastIndex.toFloat())
+                }
+                var over = chosen.ordinal
+                fun follow(x: Float) {
+                    val to = tabAt(x)
+                    scope.launch { at.animateTo(to, spring(dampingRatio = 0.87f, stiffness = 900f)) }
+                    val under = to.roundToInt()
+                    if (under != over) {
+                        over = under
+                        view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+                    }
+                }
+                var dragged = false
+                var cancelled = false
+                var last = down.position.x
+                hold(true)
+                try {
+                    follow(last)
+                    do {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                        // A gesture the system takes away arrives as a release that is already taken.
+                        if (!change.pressed && change.isConsumed) cancelled = true
+                        last = change.position.x
+                        if (abs(last - down.position.x) > viewConfiguration.touchSlop) dragged = true
+                        if (dragged) {
+                            // Taken, so that the tab first touched is not chosen too.
+                            change.consume()
+                            if (change.pressed) follow(last)
+                        }
+                    } while (change.pressed)
+                    if (dragged && !cancelled) select(Tab.entries[tabAt(last).roundToInt()])
+                } finally {
+                    hold(false)
+                }
+            }
+        }
 }

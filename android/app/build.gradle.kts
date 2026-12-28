@@ -92,4 +92,6 @@ dependencies {
     implementation(libs.navigation3.ui)
     implementation(libs.datastore.preferences)
     implementation(libs.serialization.core)
+    // The glass under the Glass style.
+    implementation(libs.backdrop)
 }

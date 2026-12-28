@@ -23,6 +23,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.luminance
@@ -47,7 +49,11 @@ import androidx.compose.ui.unit.Dp
 import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.Spacing
+import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.ThemeMode
+import com.qashyapp.qashy.ui.LiquidPress
+import com.qashyapp.qashy.ui.LocalSheets
+import com.qashyapp.qashy.ui.behindSheets
 import com.qashyapp.qashy.ui.PressScale
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.hypot
@@ -78,8 +84,9 @@ data class QashyColors(
     /** The accent for words and small marks. Where a pale one can't be read on a card, ink stands in. */
     val accentInk: Color
         get() {
-            val contrast = (maxOf(accent.luminance(), card.luminance()) + 0.05f) /
-                (minOf(accent.luminance(), card.luminance()) + 0.05f)
+            // A see-through card is read as it looks on the background.
+            val under = card.compositeOver(background).luminance()
+            val contrast = (maxOf(accent.luminance(), under) + 0.05f) / (minOf(accent.luminance(), under) + 0.05f)
             return if (contrast >= 3f) accent else ink
         }
 }
@@ -175,22 +182,25 @@ private fun ownColors(dark: Boolean, accent: Accent): QashyColors = when (dark) 
     )
 }
 
+/** The colors of a moment and, under glass, what the glass is made of. */
+private data class Shown(val colors: QashyColors, val glass: Glass?)
+
 /**
- * Hands [content] the colors to draw in. A change between light and dark spreads from where the
+ * Hands [content] the paint to draw in. A change between light and dark spreads from where the
  * screen was last touched, so that no frame mixes the two: any fade between them passes through a
- * grey where words and what is behind them meet. Other changes of color fade.
+ * grey where words and what is behind them meet. Other changes of color or glass fade.
  */
 @Composable
-private fun Changing(to: QashyColors, content: @Composable (QashyColors) -> Unit) {
+private fun Changing(to: Shown, content: @Composable (Shown) -> Unit) {
     val screen = rememberGraphicsLayer()
-    var colors by remember { mutableStateOf(to) }
+    var shown by remember { mutableStateOf(to) }
     var before by remember { mutableStateOf<ImageBitmap?>(null) }
     var spreads by remember { mutableStateOf(false) }
     var touched by remember { mutableStateOf(Offset.Unspecified) }
     val left = remember { Animatable(0f) }
     val circle = remember { Path() }
     LaunchedEffect(to) {
-        if (to != colors) {
+        if (to != shown) {
             // Without a picture of what was there, the change is simply at once.
             before = try {
                 screen.toImageBitmap()
@@ -199,9 +209,9 @@ private fun Changing(to: QashyColors, content: @Composable (QashyColors) -> Unit
             } catch (_: Exception) {
                 null
             }
-            spreads = to.isDark != colors.isDark
+            spreads = to.colors.isDark != shown.colors.isDark
             left.snapTo(1f)
-            colors = to
+            shown = to
         }
         left.animateTo(0f, tween(if (spreads) 450 else 300))
         before = null
@@ -229,7 +239,7 @@ private fun Changing(to: QashyColors, content: @Composable (QashyColors) -> Unit
             },
         propagateMinConstraints = true,
     ) {
-        content(colors)
+        content(shown)
     }
 }
 
@@ -240,6 +250,8 @@ internal val LocalCorners = compositionLocalOf { 0f }
 
 private val LocalRoom = compositionLocalOf { Room(0f) }
 
+private val LocalGlass = compositionLocalOf<Glass?> { null }
+
 object Qashy {
     val colors: QashyColors
         @Composable @ReadOnlyComposable get() = LocalColors.current
@@ -247,10 +259,21 @@ object Qashy {
     val room: Room
         @Composable @ReadOnlyComposable get() = LocalRoom.current
 
+    /** What glass is made of, under the Glass style. Null under Flat. */
+    val glass: Glass?
+        @Composable @ReadOnlyComposable get() = LocalGlass.current
+
     /** A corner that is [round] under round corners, as the chosen look has it. */
     @Composable
     @ReadOnlyComposable
     fun corner(round: Dp): Dp = corner(round, LocalCorners.current)
+}
+
+/** The lights behind glass. With the wallpaper's colors they are the phone's too. */
+private fun glowsFor(context: Context, dark: Boolean, accent: Accent, main: Color): List<Color> {
+    if (accent != Accent.Wallpaper) return listOf(main, Color(0xFF3FD3E8), Color(0xFFD896F7))
+    val phone = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    return listOf(main, phone.tertiary, phone.secondary)
 }
 
 /**
@@ -274,7 +297,17 @@ fun QashyTheme(theme: ThemeMode, accent: Accent, look: Look, content: @Composabl
     val context = LocalContext.current
     // Read so that a change to the phone's dark theme or wallpaper is drawn.
     LocalConfiguration.current
-    Changing(colorsFor(context, theme, accent)) { colors ->
+    val own = colorsFor(context, theme, accent)
+    val glassNow = if (look.style != Style.Glass) {
+        null
+    } else {
+        val glows = glowsFor(context, own.isDark, accent, own.accent)
+        remember(own.isDark, look.clarity, glows) { glassFor(own.isDark, look.clarity, glows) }
+    }
+    Changing(Shown(if (glassNow != null) own.underGlass() else own, glassNow)) { (colors, glass) ->
+        // Material's own sheets and menus stay solid.
+        val card = colors.card.compositeOver(colors.background)
+        val well = colors.well.compositeOver(colors.background)
         val base = if (colors.isDark) darkColorScheme() else lightColorScheme()
         val scheme = base.copy(
             primary = colors.accent,
@@ -285,22 +318,34 @@ fun QashyTheme(theme: ThemeMode, accent: Accent, look: Look, content: @Composabl
             onSurface = colors.ink,
             onSurfaceVariant = colors.muted,
             surfaceContainerLow = colors.sheet,
-            surfaceContainer = colors.card,
+            surfaceContainer = card,
             surfaceContainerHigh = colors.sheet,
-            surfaceContainerHighest = colors.well,
-            secondaryContainer = colors.pill,
+            surfaceContainerHighest = well,
+            secondaryContainer = colors.pill.compositeOver(colors.background),
             onSecondaryContainer = colors.ink,
-            outline = colors.line,
-            outlineVariant = colors.line,
+            outline = colors.line.compositeOver(colors.background),
+            outlineVariant = colors.line.compositeOver(colors.background),
             error = colors.over,
         )
         MaterialTheme(colorScheme = scheme, shapes = materialShapes(look.corners), typography = QashyTypography) {
+            val sheets = remember { mutableIntStateOf(0) }
             CompositionLocalProvider(
                 LocalColors provides colors,
-                LocalIndication provides PressScale,
+                LocalGlass provides glass,
+                LocalIndication provides if (glass != null) LiquidPress else PressScale,
+                LocalSheets provides sheets,
             ) {
-                Shaped(look, content)
+                // Sheets are windows of their own: what blurs under them is everything here.
+                Box(Modifier.behindSheets(0), propagateMinConstraints = true) { Shaped(look, content) }
             }
         }
     }
+}
+
+/** What a sheet holds. */
+@Composable
+internal fun OnSheet(content: @Composable () -> Unit) {
+    val colors = Qashy.colors
+    if (Qashy.glass == null || colors.isDark) return content()
+    CompositionLocalProvider(LocalColors provides colors.onLightSheet(), content = content)
 }

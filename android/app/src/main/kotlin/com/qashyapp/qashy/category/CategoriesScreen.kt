@@ -1,6 +1,6 @@
 package com.qashyapp.qashy.category
 
-import androidx.compose.foundation.background
+import com.qashyapp.qashy.theme.held
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +23,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -36,11 +35,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.logo.LogoTile
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.SheetButton
-import com.qashyapp.qashy.ui.fadedEdges
+import com.qashyapp.qashy.ui.fadedTop
 
 @Composable
 fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
@@ -60,7 +60,7 @@ fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .fadedEdges(list, Qashy.colors.background, bottom = false)
+                    .fadedTop(list)
                     .padding(horizontal = Qashy.room.side),
                 list,
                 verticalArrangement = Arrangement.spacedBy(Qashy.room.gap),
@@ -84,9 +84,9 @@ fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
                         Modifier
                             .animateItem()
                             .fillMaxWidth()
-                            .clip(rounded(22.dp))
+                            .held(rounded(22.dp))
                             .clickable(role = Role.Button) { editing = category.id }
-                            .background(Qashy.colors.card, rounded(22.dp))
+                            .pane(Qashy.colors.card, rounded(22.dp))
                             .heightIn(min = Qashy.room.row)
                             .padding(horizontal = Qashy.room.rowSide),
                         verticalAlignment = Alignment.CenterVertically,

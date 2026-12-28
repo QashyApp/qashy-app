@@ -1,7 +1,7 @@
 package com.qashyapp.qashy.budget
 
+import com.qashyapp.qashy.theme.held
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -58,6 +57,7 @@ import com.qashyapp.qashy.data.Swipes
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.money.formatRounded
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.rounded
@@ -65,7 +65,7 @@ import com.qashyapp.qashy.ui.LocalFloating
 import com.qashyapp.qashy.ui.PrimaryButton
 import com.qashyapp.qashy.ui.SwipeAction
 import com.qashyapp.qashy.ui.SwipeRow
-import com.qashyapp.qashy.ui.fadedEdges
+import com.qashyapp.qashy.ui.fadedTop
 import com.qashyapp.qashy.ui.regionWeekStart
 import com.qashyapp.qashy.ui.rolling
 import com.qashyapp.qashy.ui.shortDate
@@ -96,7 +96,7 @@ fun BudgetScreen(model: BudgetViewModel, categories: CategoriesViewModel, look: 
         if (shown != null && all != null) {
             val list = rememberLazyListState()
             LazyColumn(
-                Modifier.fillMaxSize().statusBarsPadding().fadedEdges(list, Qashy.colors.background, bottom = false),
+                Modifier.fillMaxSize().statusBarsPadding().fadedTop(list),
                 list,
                 contentPadding = PaddingValues(start = Qashy.room.side, end = Qashy.room.side, top = Qashy.room.top, bottom = 96.dp + LocalFloating.current.bar),
                 verticalArrangement = Arrangement.spacedBy(Qashy.room.gap),
@@ -263,9 +263,9 @@ private fun BudgetItem(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(CARD)
+                .held(CARD)
                 .clickable(role = Role.Button, onClickLabel = stringResource(R.string.edit)) { model.edit(row) }
-                .background(Qashy.colors.card, CARD)
+                .pane(Qashy.colors.card, CARD)
                 .heightIn(min = room.row + 28.dp)
                 .padding(horizontal = room.rowSide, vertical = room.rowPad + 6.dp),
             verticalAlignment = Alignment.CenterVertically,

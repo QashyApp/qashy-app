@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kyant.backdrop.Backdrop
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.theme.Qashy
@@ -109,7 +110,12 @@ fun CoroutineScope.write(ledger: Ledger, notices: Notices, change: suspend Corou
 
 /** Slides the current notice up from the bottom. */
 @Composable
-fun NoticeBar(notices: Notices, modifier: Modifier = Modifier) {
+fun NoticeBar(
+    notices: Notices,
+    modifier: Modifier = Modifier,
+    /** What the screens have drawn, for glass to look through. Null under Flat. */
+    behind: Backdrop? = null,
+) {
     val notice = notices.current
     AnimatedVisibility(
         visible = notice != null,
@@ -120,16 +126,25 @@ fun NoticeBar(notices: Notices, modifier: Modifier = Modifier) {
         // The last one stays while it slides away.
         var last by remember { mutableStateOf(notice) }
         if (notice != null) last = notice
-        last?.let { Toast(it, notices::undo) }
+        last?.let { Toast(it, notices::undo, behind) }
     }
 }
 
 @Composable
-private fun Toast(notice: Notice, onUndo: () -> Unit) {
+private fun Toast(notice: Notice, onUndo: () -> Unit, behind: Backdrop?) {
+    val glass = Qashy.glass
+    val shape = rounded(18.dp)
+    val surface = if (glass != null && behind != null) {
+        // Frosted more than the bar, so that the words stand clear.
+        Modifier.frosted(behind, glass, { shape }, tint = Qashy.colors.sheet.copy(alpha = 0.72f), bend = 22.dp, edge = 18.dp, blur = 26.dp)
+    } else {
+        Modifier.background(Qashy.colors.ink, shape)
+    }
+    val ink = if (glass != null && behind != null) Qashy.colors.ink else Qashy.colors.background
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Qashy.colors.ink, rounded(18.dp))
+            .then(surface)
             .heightIn(min = 52.dp)
             .padding(start = 16.dp, end = 4.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
@@ -139,7 +154,7 @@ private fun Toast(notice: Notice, onUndo: () -> Unit) {
         Text(
             stringResource(notice.text, *notice.args),
             Modifier.weight(1f),
-            color = Qashy.colors.background,
+            color = ink,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 2,
@@ -156,7 +171,7 @@ private fun Toast(notice: Notice, onUndo: () -> Unit) {
         ) {
             Text(
                 stringResource(R.string.undo),
-                color = Qashy.colors.background,
+                color = ink,
                 fontWeight = FontWeight.ExtraBold,
                 textDecoration = TextDecoration.Underline,
             )
