@@ -134,6 +134,28 @@ class RemindersTest {
         assertEquals(listOf("Rent"), shown())
     }
 
+    @Test
+    fun aReminderGoesOnceItsChargeIsSettledElsewhere() = runBlocking {
+        settings.finishSetup("ILS", biometricLock = false, lockedReminders = true, lockedWidgets = false)
+        ledger.open(listOf("Food" to "icon:restaurant"))
+        val food = ledger.categories.first().single().id
+        val today = LocalDate.now().toEpochDay()
+        val sub = Subscription("s", food, "Rent", null, "ILS", 5_000, "month", 1, today, 0, false, 3, null, 1, 1)
+        ledger.saveSubscription(sub)
+        reminders.fire()
+        assertEquals(listOf("Rent"), shown())
+
+        // Another price is still the same charge.
+        ledger.saveSubscription(sub.copy(priceMinor = 6_000))
+        reminders.schedule()
+        assertEquals(listOf("Rent"), shown(wait = false))
+
+        // As when another phone's payment arrives.
+        ledger.saveSubscription(sub.copy(settled = 1))
+        reminders.schedule()
+        assertEquals(emptyList<String>(), shown(wait = false))
+    }
+
     private suspend fun clear() {
         notifications.cancelAll()
         while (notifications.activeNotifications.isNotEmpty()) delay(100)
