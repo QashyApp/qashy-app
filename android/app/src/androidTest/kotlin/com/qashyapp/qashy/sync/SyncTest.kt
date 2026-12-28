@@ -275,6 +275,66 @@ class SyncTest {
     }
 
     @Test
+    fun aSecondDeleteReachesAPhoneThatKnewOnlyOfTheFirst() = runBlocking {
+        val a = phone("a")
+        val b = phone("b")
+        val c = phone("c")
+        a.starts()
+        a.database.expenses().save(expense("e1"))
+        join(a, b)
+        join(a, c)
+        sync(a, b)
+        // Two delete it apart from the first, which then deletes it, brings it back and deletes it again.
+        b.database.expenses().delete("e1")
+        sync(b, c)
+        a.database.expenses().delete("e1")
+        Thread.sleep(5)
+        a.database.expenses().save(expense("e1"))
+        sync(a, c)
+        assertNotNull(c.expense("e1"))
+        a.database.expenses().delete("e1")
+        sync(a, b)
+        // The third has yet to hear of the second delete, so it can't be forgotten.
+        sync(c, a)
+
+        repeat(2) {
+            sync(a, b)
+            sync(b, c)
+            sync(a, c)
+        }
+        listOf(a, b, c).forEach {
+            assertNull(it.member.name, it.expense("e1"))
+            assertEquals(it.member.name, emptyList<Pair<String, String>>(), it.deletions())
+        }
+    }
+
+    @Test
+    fun aBatchThatWasOvertakenBringsNothingBack() = runBlocking {
+        val a = phone("a")
+        val b = phone("b")
+        a.starts()
+        a.database.expenses().save(expense("e1"))
+        join(a, b)
+        sync(a, b)
+        b.database.expenses().save(expense("e1", "Renamed"))
+        val slow = b.store.batch(a.store.got(b.id))
+
+        b.database.expenses().delete("e1")
+        sync(b, a)
+        a.store.apply(slow, b.id)
+
+        assertNull(a.expense("e1"))
+        // Nor does one that was only level with what is here.
+        b.database.expenses().save(expense("e2"))
+        val level = b.store.batch(a.store.got(b.id))
+        sync(b, a)
+        a.database.expenses().delete("e2")
+        sync(a, b)
+        a.store.apply(level, b.id)
+        assertNull(a.expense("e2"))
+    }
+
+    @Test
     fun anExpenseAddedToADeletedCategoryFollowsTheOthers() = runBlocking {
         val a = phone("a")
         val b = phone("b")
