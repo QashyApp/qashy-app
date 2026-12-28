@@ -60,7 +60,7 @@ internal fun glassFor(dark: Boolean, clarity: Clarity, bend: Bend, glows: List<C
     val tinted = clarity == Clarity.Tinted
     // Only a little blur, or there is nothing left at the edge to see bending.
     val blur = if (tinted) 4.dp else 2.5.dp
-    val button = if (tinted) 0.68f else 0.62f
+    val button = if (tinted) 0.74f else 0.7f
     val edge = when (bend) {
         Bend.Low -> 16.dp
         Bend.Medium -> 22.dp
