@@ -28,6 +28,10 @@ sealed interface Drawing {
 
 private const val MOST_SIDE = 1024
 
+/** A square's four sides, apart: what has no category. Not offered among the icons to pick. */
+private const val NONE = "M360-804h240a44 44 0 0 1 0 88H360a44 44 0 0 1 0-88zM360-244h240a44 44 0 0 1 0 88H360a44 44 0 0 1 0-88z" +
+    "M156-600a44 44 0 0 1 88 0v240a44 44 0 0 1-88 0zM716-600a44 44 0 0 1 88 0v240a44 44 0 0 1-88 0z"
+
 /**
  * Turns a logo id into something to draw: "icon:…" for a category icon, "logo:…" for the bundled
  * library and "image:…" for the user's own pictures.
@@ -61,7 +65,8 @@ class Art(val library: LogoLibrary, private val ownImage: suspend (String) -> By
 
     private fun icon(id: String): Drawing? {
         if (!id.startsWith("icon:")) return null
-        val data = CategoryIcons.paths[id.substringAfter(':')] ?: return null
+        val name = id.substringAfter(':')
+        val data = (if (name == "none") NONE else CategoryIcons.paths[name]) ?: return null
         return Drawing.Shapes(960f, 960f, -960f, listOf(path(data) to false), null).also { cache.put(id, it) }
     }
 

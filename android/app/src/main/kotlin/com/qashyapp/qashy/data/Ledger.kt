@@ -11,10 +11,12 @@ import com.qashyapp.qashy.db.DaySum
 import com.qashyapp.qashy.db.DayTotal
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.db.Image
-import com.qashyapp.qashy.db.QashyDatabase
 import com.qashyapp.qashy.db.Member
+import com.qashyapp.qashy.db.QashyDatabase
 import com.qashyapp.qashy.db.Shared
 import com.qashyapp.qashy.db.Subscription
+import com.qashyapp.qashy.db.UNCATEGORIZED
+import com.qashyapp.qashy.db.uncategorized
 import com.qashyapp.qashy.logo.PickedImage
 import com.qashyapp.qashy.lock.Locker
 import com.qashyapp.qashy.sync.Device
@@ -65,7 +67,6 @@ class Ledger(private val locker: Locker) {
     val subscriptions: Flow<List<Subscription>> = watch { it.subscriptions().watch() }
     val subscriptionTotals: Flow<List<DaySum>> = watch { it.expenses().watchSubscriptionTotals() }
     val firstDay: Flow<Long?> = watch { it.expenses().watchFirstDay() }
-    val lastCategory: Flow<String?> = watch { it.expenses().watchLastCategory() }
     val recentCurrencies: Flow<List<String>> = watch { it.expenses().watchRecentCurrencies() }
     val pendingCount: Flow<Int> = watch { it.expenses().watchPendingCount() }
     val rates: Flow<List<String>> = watch { it.rates().watchAll() }
@@ -117,7 +118,10 @@ class Ledger(private val locker: Locker) {
     suspend fun pendingExpenses(): List<Expense> = locker.database().expenses().pending()
 
     suspend fun save(expense: Expense, picture: PickedImage? = null) =
-        keeping(picture) { expenses().save(expense) }
+        keeping(picture) {
+            ready(expense.categoryId)
+            expenses().save(expense)
+        }
 
     /** Fills in the rate of [old] if it is still just as it was. It never adds or brings back one. */
     suspend fun fillRate(old: Expense, amountMinor: Long, rate: String, pending: Boolean) {
@@ -177,7 +181,30 @@ class Ledger(private val locker: Locker) {
     suspend fun allSubscriptions(): List<Subscription> = locker.database().subscriptions().all()
 
     suspend fun saveSubscription(subscription: Subscription, picture: PickedImage? = null) =
-        keeping(picture) { subscriptions().save(subscription) }
+        keeping(picture) {
+            ready(subscription.categoryId)
+            subscriptions().save(subscription)
+        }
+
+    /** The expenses [id] has paid. */
+    suspend fun paymentIds(id: String): List<String> = locker.database().subscriptions().paymentIds(id)
+
+    /** Saves it with [payments], the charges it made before now. Returns the ids of the new ones. */
+    suspend fun saveWithPayments(
+        subscription: Subscription,
+        payments: List<Expense>,
+        picture: PickedImage? = null,
+    ): List<String> {
+        var added = emptyList<String>()
+        keeping(picture) {
+            ready(subscription.categoryId)
+            added = subscriptions().saveWithPayments(subscription, payments)
+        }
+        return added
+    }
+
+    suspend fun unsaveSubscription(id: String, before: Subscription?, added: List<String>, picture: PickedImage? = null) =
+        keeping(picture) { subscriptions().unsaveWithPayments(id, before, added) }
 
     /** True when the charge made a new expense: false when it had one already, which is left alone. */
     suspend fun pay(expense: Expense, next: Subscription) = locker.database().subscriptions().pay(expense, next)
@@ -192,6 +219,11 @@ class Ledger(private val locker: Locker) {
         keeping(picture) { subscriptions().restore(subscription, payments) }
 
     suspend fun image(id: String): ByteArray? = locker.database().images().find(id)?.bytes
+
+    /** Makes the built-in category, the first time something is saved without one. */
+    private suspend fun QashyDatabase.ready(categoryId: String) {
+        if (categoryId == UNCATEGORIZED) categories().insertIfMissing(uncategorized)
+    }
 
     /**
      * Saves a record with the picture of its own, if it has a new one: both or neither, and no

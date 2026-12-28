@@ -1,22 +1,17 @@
 package com.qashyapp.qashy.expense
 
 import com.qashyapp.qashy.theme.held
-import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.DialogButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,8 +42,8 @@ import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.CurrencyPills
 import com.qashyapp.qashy.ui.CurrencySheet
+import com.qashyapp.qashy.ui.DateChip
 import com.qashyapp.qashy.ui.DayPicker
-import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.SaveFailed
 import com.qashyapp.qashy.ui.AmountSheetBody
 import com.qashyapp.qashy.ui.DeleteButton
@@ -58,7 +53,6 @@ import com.qashyapp.qashy.ui.lastOf
 import com.qashyapp.qashy.ui.openingFocus
 import com.qashyapp.qashy.ui.rememberConfirm
 import com.qashyapp.qashy.ui.WindowSheet
-import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
 
 /**
@@ -98,20 +92,19 @@ fun ExpenseSheet(
                     draft.originalMinor <= 0 ->
                         if (draft.expression.isEmpty()) R.string.need_amount else R.string.need_positive
                     conversion.amount > MOST_MINOR -> R.string.too_much
-                    category == null -> R.string.need_category
                     else -> null
                 }
                 val label = when {
                     need != null -> stringResource(need)
                     draft.editing != null -> stringResource(R.string.save)
-                    else -> stringResource(
-                        R.string.add_to,
-                        formatMoney(
+                    else -> {
+                        val figure = formatMoney(
                             if (conversion.source == Source.Waiting) draft.originalMinor else conversion.amount,
                             if (conversion.source == Source.Waiting) draft.currency else draft.home,
-                        ),
-                        category!!.name,
-                    )
+                        )
+                        category?.let { stringResource(R.string.add_to, figure, it.name) }
+                            ?: stringResource(R.string.add_only, figure)
+                    }
                 }
                 SaveFailed(draft.failures > 0)
                 SheetButton(
@@ -134,9 +127,15 @@ fun ExpenseSheet(
             head = { CurrencyPills(draft.home, draft.currency, draft::chooseCurrency, onMore = { currencies = true }) },
         ) { short ->
             val chips = @Composable {
-                CategoryChips(categories, setOfNotNull(draft.category), onPick = { draft.category = it }, onNew = onNewCategory)
+                // Tapping the picked one again picks none.
+                CategoryChips(
+                    categories,
+                    setOfNotNull(draft.category),
+                    onPick = { draft.category = it.takeIf { id -> id != draft.category } },
+                    onNew = onNewCategory,
+                )
             }
-            // Where little fits, the categories come first: one has to be picked, a name doesn't.
+            // Where little fits, the categories come first, being the likelier to be picked.
             if (short) chips()
             AmountDetails(draft, today, onDate = { dating = true }, onCorrect = { correcting = true })
             LogoAndName(
@@ -221,25 +220,7 @@ private fun AmountDetails(draft: ExpenseDraft, today: LocalDate, onDate: () -> U
                 textAlign = TextAlign.Center,
             )
         }
-        Row(
-            Modifier
-                .padding(top = 4.dp)
-                .heightIn(min = 40.dp)
-                .held(rounded(20.dp))
-                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.pick_date), onClick = onDate)
-                .pane(Qashy.colors.well, rounded(20.dp))
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(Icons.calendar, contentDescription = null, Modifier.size(18.dp))
-            val date = when (draft.day) {
-                today -> stringResource(R.string.today)
-                today.minusDays(1) -> stringResource(R.string.yesterday)
-                else -> shortDate(draft.day, today)
-            }
-            Text(date, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        }
+        DateChip(draft.day, today, onDate, Modifier.padding(top = 4.dp))
     }
 }
 

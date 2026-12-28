@@ -72,6 +72,7 @@ import com.qashyapp.qashy.data.HomeLayout
 import com.qashyapp.qashy.data.Swipes
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Expense
+import com.qashyapp.qashy.db.UNCATEGORIZED
 import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.money.formatRounded
@@ -644,7 +645,7 @@ private fun ExpenseRow(model: HomeViewModel, expense: Expense, category: Categor
     // Without any rate yet there is no home figure, so the one paid shows.
     val waiting = expense.ratePending && expense.amountMinor == 0L
     val detail = listOfNotNull(
-        category?.name?.takeIf { expense.name.isNotEmpty() },
+        category?.takeIf { expense.name.isNotEmpty() && it.id != UNCATEGORIZED }?.name,
         original?.takeIf { !waiting },
         stringResource(R.string.waiting_rate).takeIf { expense.ratePending },
     ).joinToString(", ")

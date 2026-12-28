@@ -14,6 +14,8 @@ import com.qashyapp.qashy.db.QashyDatabase
 import com.qashyapp.qashy.db.Shared
 import com.qashyapp.qashy.db.Subscription
 import com.qashyapp.qashy.db.Tables
+import com.qashyapp.qashy.db.UNCATEGORIZED
+import com.qashyapp.qashy.db.uncategorized
 import java.util.UUID
 
 /** The kinds that are the user's records, which a restore replaces. */
@@ -262,6 +264,8 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
     private suspend fun repair(moved: Map<String, String> = emptyMap()) {
         dao.missingCategories().forEach { missing ->
             val to = destination(missing, moved)
+            // The built-in one has just been made: what points at it stays as it is.
+            if (to == missing) return@forEach
             dao.recategorizeExpenses(missing, to)
             dao.recategorizeSubscriptions(missing, to)
         }
@@ -277,6 +281,11 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
         while (next != null && tried.add(next)) {
             if (database.categories().find(next) != null) return next
             next = after(next)
+        }
+        // The built-in one is made where it is named and not there yet.
+        if (id == UNCATEGORIZED) {
+            database.categories().insertIfMissing(uncategorized)
+            return id
         }
         database.categories().all().firstOrNull()?.let { return it.id }
         val other = Category("other", fallbackCategory, "icon:more_horiz", 0, 0, 0)

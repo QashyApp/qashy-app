@@ -16,6 +16,7 @@ import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Expense
+import com.qashyapp.qashy.db.UNCATEGORIZED
 import com.qashyapp.qashy.expense.ExpenseDraft
 import com.qashyapp.qashy.logo.PickedImage
 import com.qashyapp.qashy.money.addCapped
@@ -103,17 +104,7 @@ class HomeViewModel(
     /** The month Home should move to, after something was saved there. */
     var shown by mutableStateOf<YearMonth?>(null)
 
-    /** A new expense starts with this category. */
-    private var lastCategory: String? = null
-
     init {
-        viewModelScope.launch {
-            ledger.lastCategory.collect { last ->
-                lastCategory = last
-                // A sheet opened before this was known still gets it.
-                draft?.takeIf { it.editing == null && it.category == null }?.category = last
-            }
-        }
         // Locking closes the database, and nothing read from it may linger.
         viewModelScope.launch {
             opened.drop(1).filter { !it }.collect {
@@ -169,7 +160,7 @@ class HomeViewModel(
 
     fun add() {
         today = LocalDate.now()
-        draft = ExpenseDraft(null, home, today).apply { category = lastCategory }
+        draft = ExpenseDraft(null, home, today)
     }
 
     fun edit(expense: Expense) {
@@ -239,8 +230,13 @@ class HomeViewModel(
         } else {
             formatMoney(expense.amountMinor, home)
         }
+        val undo: suspend () -> Unit = { ledger.delete(expense.id) }
         notices.show(
-            Notice(R.string.added_to, amount, categoryName, about = setOf(expense.id), undo = { ledger.delete(expense.id) }),
+            if (expense.categoryId == UNCATEGORIZED) {
+                Notice(R.string.added_only, amount, about = setOf(expense.id), undo = undo)
+            } else {
+                Notice(R.string.added_to, amount, categoryName, about = setOf(expense.id), undo = undo)
+            },
         )
     }
 

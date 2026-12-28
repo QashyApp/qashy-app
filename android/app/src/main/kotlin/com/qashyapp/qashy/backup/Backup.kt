@@ -23,6 +23,7 @@ import com.qashyapp.qashy.db.Counts
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.db.Image
 import com.qashyapp.qashy.db.Subscription
+import com.qashyapp.qashy.db.UNCATEGORIZED
 
 /** The shape a backup asks for. A choice it leaves out stays as the phone has it. */
 data class BackupLook(
@@ -98,7 +99,8 @@ data class Backup(
     val images: List<Image>,
 )
 
-val Backup.counts get() = Counts(expenses.size, budgets.size, subscriptions.size, categories.size)
+val Backup.counts
+    get() = Counts(expenses.size, budgets.size, subscriptions.size, categories.count { it.id != UNCATEGORIZED })
 
 /** Not a Qashy backup, or a damaged one. */
 class BadBackup(cause: Throwable? = null) : Exception(cause)

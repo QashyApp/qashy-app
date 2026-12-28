@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.db.Expense
+import com.qashyapp.qashy.db.UNCATEGORIZED
 import com.qashyapp.qashy.logo.PickedImage
 import com.qashyapp.qashy.money.MOST_MINOR
 import com.qashyapp.qashy.money.convert
@@ -72,7 +73,8 @@ class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
 
     val name = TextFieldState(editing?.name.orEmpty())
     var logo by mutableStateOf(editing?.logo)
-    var category by mutableStateOf(editing?.categoryId)
+    /** Null for none picked, which saves it as uncategorized. */
+    var category by mutableStateOf(editing?.categoryId?.takeIf { it != UNCATEGORIZED })
 
     /** A picture picked for [logo] that isn't saved yet. */
     var picture: PickedImage? = null
@@ -110,7 +112,7 @@ class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
         expression = fromMinor(expense.originalMinor, expense.currency).plain()
         name.setTextAndPlaceCursorAtEnd(expense.name)
         logo = expense.logo
-        category = expense.categoryId
+        category = expense.categoryId.takeIf { it != UNCATEGORIZED }
     }
 
     /** Lets go of a figure that was typed, now or before it was saved. */
@@ -157,7 +159,7 @@ class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
 
     /** The expense to save, or null while an answer is missing. */
     suspend fun build(rates: Rates): Expense? {
-        val categoryId = category ?: return null
+        val categoryId = category ?: UNCATEGORIZED
         val original = originalMinor
         if (original <= 0) return null
         // Saving never waits for the network: what is on the phone will do until it answers.

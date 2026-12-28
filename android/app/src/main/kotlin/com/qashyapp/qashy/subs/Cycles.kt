@@ -19,12 +19,14 @@ val Subscription.cycle: Cycle
         else -> Cycle.Custom
     }
 
+/** The day of the [index]th charge from the anchor. */
+fun Subscription.chargeDay(index: Int): LocalDate = chargeDay(LocalDate.ofEpochDay(anchorDay), unit, every, index)
+
 /**
- * The day of the [index]th charge from the anchor. Each is counted from the anchor, so one on the
- * 31st falls on the last day of a shorter month and returns to the 31st after it.
+ * The day of the [index]th charge from [anchor]. Each is counted from the anchor, so one on the 31st
+ * falls on the last day of a shorter month and returns to the 31st after it.
  */
-fun Subscription.chargeDay(index: Int): LocalDate {
-    val anchor = LocalDate.ofEpochDay(anchorDay)
+fun chargeDay(anchor: LocalDate, unit: String, every: Int, index: Int): LocalDate {
     val units = index.toLong() * every
     return if (unit == WEEK) anchor.plusWeeks(units) else anchor.plusMonths(units)
 }

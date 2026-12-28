@@ -208,7 +208,10 @@ class SubsViewModel(
 
     fun edit(sub: Subscription) {
         today = LocalDate.now()
-        draft = SubDraft(sub, home, today)
+        val opened = SubDraft(sub, home, today)
+        draft = opened
+        // For saying what a day chosen in the past would add.
+        viewModelScope.write(ledger, notices) { opened.paid = ledger.paymentIds(sub.id).toSet() }
     }
 
     /** A new subscription's sheet, filled in as this one: nothing is added until it is saved. */
@@ -227,11 +230,17 @@ class SubsViewModel(
         viewModelScope.launch {
             try {
                 val sub = draft.build() ?: return@launch
-                ledger.saveSubscription(sub, draft.picture?.takeIf { it.id == sub.logo })
-                reminders.dismiss(sub.id)
-                dropNotice(sub.id)
-                // What an edit replaced is gone for good.
-                ledger.clean()
+                val picture = draft.picture?.takeIf { it.id == sub.logo }
+                val past = draft.past(LocalDate.now())
+                if (past.isEmpty()) {
+                    ledger.saveSubscription(sub, picture)
+                    reminders.dismiss(sub.id)
+                    dropNotice(sub.id)
+                    // What an edit replaced is gone for good.
+                    ledger.clean()
+                } else {
+                    saveWithPast(sub, past.size, draft.editing, picture)
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -246,6 +255,25 @@ class SubsViewModel(
                 }
             }
         }
+    }
+
+    /** Saves [sub] with its first [count] charges, which are in the past, marked paid. */
+    private suspend fun saveWithPast(sub: Subscription, count: Int, before: Subscription?, picture: PickedImage?) {
+        val today = LocalDate.now()
+        val payments = List(count) { sub.copy(settled = it).payment(today, rates, home) }
+        val title = sub.name.ifEmpty { ledger.categoryName(sub.categoryId) }
+        // Undo gives back what it was, picture and all.
+        val kept = before?.let { picture(it) }
+        val added = ledger.saveWithPayments(sub.copy(settled = count), payments, picture)
+        reminders.dismiss(sub.id)
+        dropNotice(sub.id)
+        if (added.isEmpty()) return ledger.clean()
+        notices.show(
+            Notice(R.string.past_added_notice, title, about = setOf(sub.id) + added, undo = {
+                ledger.unsaveSubscription(sub.id, before, added, kept)
+            }),
+        )
+        if (payments.any { it.ratePending }) viewModelScope.launch { rates.fillPending(ledger, home) }
     }
 
     fun delete(sub: Subscription, title: String) {

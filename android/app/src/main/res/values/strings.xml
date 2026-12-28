@@ -295,10 +295,12 @@
     </plurals>
     <string name="waiting_rate">waiting for the day\'s rate</string>
     <string name="added_to">Added %1$s to %2$s</string>
+    <string name="added_only">Added %1$s</string>
     <string name="deleted">Deleted %1$s</string>
 
     <string name="more_currencies">More</string>
     <string name="pick_date">Pick the day</string>
+    <string name="named_day">%1$s, %2$s</string>
     <string name="choose_logo">Choose an icon or logo</string>
     <string name="name_optional">Name (optional)</string>
     <string name="new_category_short">New</string>
@@ -306,6 +308,7 @@
     <string name="need_positive">Amount must be above zero</string>
     <string name="need_category">Pick a category</string>
     <string name="add_to">Add %1$s to %2$s</string>
+    <string name="add_only">Add %1$s</string>
     <string name="rate_waiting">No rate yet. Tap to type the figure.</string>
     <string name="rate_typed">%1$s, as you typed it.</string>
     <string name="rate_old">About %1$s at an earlier rate. Tap to correct.</string>
@@ -471,6 +474,13 @@
     <string name="resumed_notice">%1$s resumed</string>
     <string name="paid_notice">%1$s added to expenses</string>
     <string name="paid_before_notice">%1$s was paid already. Moved to the next date.</string>
+    <string name="past_added_notice">%1$s: past charges added to expenses</string>
+    <string name="past_paid">Marked paid: adds %1$s on %2$s. Next charge %3$s.</string>
+    <plurals name="past_paid_many">
+        <item quantity="one">Marked paid: adds %1$d expense of %2$s, %3$s to %4$s. Next charge %5$s.</item>
+        <item quantity="other">Marked paid: adds %1$d expenses of %2$s, %3$s to %4$s. Next charge %5$s.</item>
+    </plurals>
+    <string name="next_charge_is">Next charge %1$s.</string>
     <string name="skipped_notice">%1$s skipped</string>
     <string name="new_sub">New sub</string>
     <string name="edit_sub">Edit sub</string>
