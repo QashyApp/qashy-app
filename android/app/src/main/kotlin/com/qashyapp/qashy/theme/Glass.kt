@@ -56,7 +56,7 @@ data class Glass(
     val widget: Float,
 )
 
-internal fun glassFor(dark: Boolean, clarity: Clarity, bend: Bend, glows: List<Color>): Glass {
+internal fun glassFor(colors: QashyColors, clarity: Clarity, bend: Bend, glows: List<Color>): Glass {
     val tinted = clarity == Clarity.Tinted
     // Only a little blur, or there is nothing left at the edge to see bending.
     val blur = if (tinted) 4.dp else 2.5.dp
@@ -72,14 +72,14 @@ internal fun glassFor(dark: Boolean, clarity: Clarity, bend: Bend, glows: List<C
         Bend.High -> 60.dp
     }
     val deep = bend != Bend.Low
-    return if (dark) {
+    return if (colors.isDark) {
         Glass(
             glows = glows,
             glow = 0.55f,
             sheen = listOf(Color.White.copy(alpha = 0.05f), Color.Transparent, Color.White.copy(alpha = 0.02f)),
             rim = Color.White.copy(alpha = 0.42f),
             rimFaint = Color.White.copy(alpha = 0.06f),
-            tint = if (tinted) Color(0xFF143448).copy(alpha = 0.55f) else Color(0xFF2B5572).copy(alpha = 0.24f),
+            tint = if (tinted) colors.tones.tinted.copy(alpha = 0.55f) else colors.tones.clear.copy(alpha = 0.24f),
             blur = blur,
             edge = edge,
             bend = reach,
@@ -87,7 +87,7 @@ internal fun glassFor(dark: Boolean, clarity: Clarity, bend: Bend, glows: List<C
             button = button,
             limit = 0.34f,
             shade = Color(0xFF000810).copy(alpha = 0.45f),
-            mark = Color(0xFFAAD2EB).copy(alpha = 0.14f),
+            mark = colors.tones.pale.copy(alpha = 0.14f),
             sheet = if (tinted) 0.86f else 0.72f,
             widget = if (tinted) 0.9f else 0.78f,
         )
@@ -97,7 +97,7 @@ internal fun glassFor(dark: Boolean, clarity: Clarity, bend: Bend, glows: List<C
             glow = 0.42f,
             sheen = listOf(Color.White.copy(alpha = 0.3f), Color.Transparent, Color.White.copy(alpha = 0.16f)),
             rim = Color.White,
-            rimFaint = Color(0xFF0C2430).copy(alpha = 0.08f),
+            rimFaint = colors.ink.copy(alpha = 0.08f),
             tint = Color.White.copy(alpha = if (tinted) 0.68f else 0.46f),
             blur = blur,
             edge = edge,
@@ -106,7 +106,7 @@ internal fun glassFor(dark: Boolean, clarity: Clarity, bend: Bend, glows: List<C
             button = button,
             limit = 0.66f,
             shade = Color(0xFF143C55).copy(alpha = 0.18f),
-            mark = Color(0xFF0C2430).copy(alpha = 0.08f),
+            mark = colors.ink.copy(alpha = 0.08f),
             sheet = if (tinted) 0.92f else 0.82f,
             widget = if (tinted) 0.88f else 0.74f,
         )
@@ -119,22 +119,22 @@ internal fun QashyColors.underGlass(): QashyColors = if (isDark) {
         card = Color.White.copy(alpha = 0.05f),
         well = Color.White.copy(alpha = 0.085f),
         line = Color.White.copy(alpha = 0.16f),
-        pill = Color(0xFFAAD2EB).copy(alpha = 0.16f),
+        pill = tones.pale.copy(alpha = 0.16f),
     )
 } else {
     copy(
         card = Color.White.copy(alpha = 0.6f),
         well = Color.White.copy(alpha = 0.66f),
-        line = Color(0xFF0C2430).copy(alpha = 0.14f),
-        pill = Color(0xFF0C2430).copy(alpha = 0.09f),
+        line = ink.copy(alpha = 0.14f),
+        pill = ink.copy(alpha = 0.09f),
     )
 }
 
 /** On a light sheet glass's own wells would be white on white, so there they are inked. */
 internal fun QashyColors.onLightSheet(): QashyColors = copy(
-    card = Color(0xFF0C2430).copy(alpha = 0.04f),
-    well = Color(0xFF0C2430).copy(alpha = 0.06f),
-    line = Color(0xFF0C2430).copy(alpha = 0.12f),
+    card = ink.copy(alpha = 0.04f),
+    well = ink.copy(alpha = 0.06f),
+    line = ink.copy(alpha = 0.12f),
 )
 
 /** What lies behind everything under glass: the background with three soft lights on it. */

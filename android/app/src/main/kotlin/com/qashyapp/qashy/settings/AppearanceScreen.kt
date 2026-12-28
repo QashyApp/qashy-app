@@ -458,7 +458,8 @@ private fun Swatch(accent: Accent, on: Boolean, onSelect: () -> Unit) {
     val phone = if (accent == Accent.Wallpaper) {
         val context = LocalContext.current
         val configuration = LocalConfiguration.current
-        remember(context, configuration) { colorsFor(context, ThemeMode.Dark, accent) }
+        val theme = if (Qashy.colors.isDark) ThemeMode.Dark else ThemeMode.Light
+        remember(context, configuration, theme) { colorsFor(context, theme, accent) }
     } else {
         null
     }
