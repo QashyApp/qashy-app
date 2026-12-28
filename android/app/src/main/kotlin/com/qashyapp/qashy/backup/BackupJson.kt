@@ -377,7 +377,7 @@ internal fun subscription(json: JSONObject) = Subscription(
     updatedAt = json.long("updatedAt"),
 )
 
-private fun image(json: JSONObject): Image {
+internal fun image(json: JSONObject): Image {
     val bytes = Base64.getDecoder().decode(json.text("data"))
     check(bytes.size <= MOST_IMAGE_BYTES)
     return Image(json.text("id"), bytes)

@@ -24,6 +24,9 @@ import kotlinx.coroutines.sync.Semaphore
 private const val TIMEOUT_MILLIS = 20_000
 private const val CALLERS = 4
 
+/** Less than for the rest: a phone that has just left the Wi-Fi must not hold up the others. */
+private const val CONNECT_MILLIS = 5_000
+
 private val deadlines = Executors.newSingleThreadScheduledExecutor { Thread(it).apply { isDaemon = true } }
 
 /**
@@ -58,7 +61,7 @@ class SecureChannel(private val own: KeyManager, private val exchange: SSLParame
     fun connect(address: InetSocketAddress, trusted: (PublicKey) -> Boolean): SSLSocket {
         val plain = Socket()
         return closingOnFailure(plain) {
-            plain.connect(address, TIMEOUT_MILLIS)
+            plain.connect(address, CONNECT_MILLIS)
             secure(plain, calling = true, trusted)
         }
     }
