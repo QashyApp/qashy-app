@@ -274,7 +274,8 @@ val LocalFloating = compositionLocalOf { Floating() }
 @Composable
 fun AddButton(
     label: String,
-    onClick: () -> Unit,
+    /** Null while it is on its way out: it then takes no touch, and what slides under it can be tapped. */
+    onClick: (() -> Unit)?,
     corner: Dp,
     icon: Dp,
     modifier: Modifier = Modifier,
@@ -285,7 +286,7 @@ fun AddButton(
     Box(
         // The shadow comes after the tap, so that it dips with the button.
         modifier
-            .clickable(role = Role.Button, onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .then(surface ?: Modifier.shadow(10.dp, shape).background(Qashy.colors.accent)),
         contentAlignment = Alignment.Center,
     ) {

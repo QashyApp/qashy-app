@@ -300,14 +300,12 @@ internal fun Floats(
                 val rounded = with(LocalDensity.current) { corner.toPx() }
                 val icon = with(LocalDensity.current) { (plusSize * 0.44f).toPx() }
                 val tap = {
-                    if (offered) {
-                        bounds.value?.let { at -> grow?.invoke(Plus(at, rounded, icon)) }
-                        it.run()
-                    }
+                    bounds.value?.let { at -> grow?.invoke(Plus(at, rounded, icon)) }
+                    it.run()
                 }
                 AddButton(
                     stringResource(it.label),
-                    tap,
+                    tap.takeIf { offered },
                     corner,
                     plusSize * 0.44f,
                     Modifier.size(plusSize).onGloballyPositioned { at -> bounds.value = at.boundsInRoot() },
