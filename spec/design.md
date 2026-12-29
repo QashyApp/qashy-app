@@ -23,7 +23,7 @@ The theme is Dark (default), Light, or Same as phone, which follows the phone's 
 
 The app's shape is the owner's to choose, under Settings, Appearance, with the theme, the accent and the budget look. A choice takes hold at once, gliding from the old one, and is kept on the device and in its backups.
 
-- Style: Flat (default) or Glass (see below), and under Glass, Clear (default) or Tinted, and Bending: Low, Medium (default) or High.
+- Style: Flat (default) or Glass (see below), and under Glass, Clear (default) or Tinted, Bending: Low, Medium (default) or High, Letters and icons: Change at once (default) or Follow the glass, and Edges: Bright, Soft (default) or Faint.
 - Corners: Round (default), Soft or Sharp.
 - Spacing: Roomy (default) or Compact, for the screens. Sheets stay as they are.
 - Bar: Dock (default), fixed to the bottom edge, or Pill, floating above it while the screen scrolls underneath.
@@ -43,7 +43,7 @@ At the top of Appearance are whole looks to put on in one tap: Flat and Glass, a
 
 ### Glass
 
-In Light, three soft lights lie behind the screens. In Dark, Appearance picks what lies there: Deep water (default), a plain deep color; Night, nearly black with a faint light at the top; or One light, a single light in the accent. Cards, keys and buttons are see-through with a thin lit edge. Only what floats bends or blurs what is under it: the bar, the + on it or in the corner, the Undo line and sheets. Sheets are frosted: the screen behind one blurs. The bar and the + blur only a little, so that the bending at their edges shows, and Bending sets how far it goes.
+In Light, three soft lights lie behind the screens. In Dark, Appearance picks what lies there: Deep water (default), a plain deep color; Night, nearly black with a faint light at the top; or One light, a single light in the accent. Cards, keys and buttons are see-through with a thin lit edge, as bright as Edges says. Under Follow the glass, the letters and icons of a pick-one row and the bar change color only where its drop lies, a finger taking the drop along feels a light tick for each it passes, and a choice it lands on clicks. Only what floats bends or blurs what is under it: the bar, the + on it or in the corner, the Undo line and sheets. Sheets are frosted: the screen behind one blurs. The bar and the + blur only a little, so that the bending at their edges shows, and Bending sets how far it goes.
 
 - The drop that marks a tab can be held and drawn along the bar; it lifts into a lens and lands on the tab it is let go on. The drop behind a pick-one row can be drawn across it the same way.
 - Whatever is pressed swells a little, lights up under the finger and bends what is there, then wobbles back. A switch's thumb lifts into a lens while it is held or moving.

@@ -58,6 +58,13 @@
     <string name="clarity_clear">Clear</string>
     <string name="clarity_tinted">Tinted</string>
     <string name="bending">Bending</string>
+    <string name="letters">Letters and icons</string>
+    <string name="letters_at_once">Change at once</string>
+    <string name="letters_follow">Follow the glass</string>
+    <string name="edges">Edges</string>
+    <string name="edges_bright">Bright</string>
+    <string name="edges_soft">Soft</string>
+    <string name="edges_faint">Faint</string>
     <string name="glass_background">Glass background</string>
     <string name="ground_water">Deep water</string>
     <string name="ground_night">Night</string>

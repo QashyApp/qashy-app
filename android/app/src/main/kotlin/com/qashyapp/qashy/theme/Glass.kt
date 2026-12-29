@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import com.qashyapp.qashy.data.Bend
 import com.qashyapp.qashy.data.Clarity
 import com.qashyapp.qashy.data.Ground
+import com.qashyapp.qashy.data.Letters
+import com.qashyapp.qashy.data.Edges
 
 /** What glass is made of, in the colors of the day. */
 @Immutable
@@ -36,6 +38,13 @@ data class Glass(
     /** The thin lit edge: where the light falls, and where it doesn't. */
     val rim: Color,
     val rimFaint: Color,
+    /** The same for a drop of colored glass. */
+    val dropRim: Color,
+    val dropRimFaint: Color,
+    /** How bright the light that runs round a floating piece's edge is, of its full strength. */
+    val shine: Float,
+    /** Whether letters and icons change color only where a drop is, not all at once. */
+    val follows: Boolean,
     /** What a floating piece is tinted with, and how far it blurs what is behind it. */
     val tint: Color,
     val blur: Dp,
@@ -68,7 +77,23 @@ internal fun glassFor(
     bend: Bend,
     glows: List<Color>,
     ground: Ground = Ground.Water,
+    edges: Edges = Edges.Soft,
+    letters: Letters = Letters.AtOnce,
 ): Glass {
+    // Of the brightest edge: the line, then what is left of it where the light doesn't fall.
+    val (lined, fainted) = when (edges) {
+        Edges.Bright -> 1f to 1f
+        Edges.Soft -> 0.53f to 0.75f
+        Edges.Faint -> 0.29f to 0.58f
+    }
+    val shine = when (edges) {
+        Edges.Bright -> 1f
+        Edges.Soft -> 0.55f
+        Edges.Faint -> 0.3f
+    }
+    val dropRim = DropRim.copy(alpha = DropRim.alpha * lined)
+    val dropRimFaint = DropRimFaint.copy(alpha = DropRimFaint.alpha * fainted)
+    val follows = letters == Letters.Follow
     val tinted = clarity == Clarity.Tinted
     // Only a little blur, or there is nothing left at the edge to see bending.
     val blur = if (tinted) 4.dp else 2.5.dp
@@ -91,8 +116,12 @@ internal fun glassFor(
             tones = colors.tones,
             glow = 0.55f,
             sheen = listOf(Color.White.copy(alpha = 0.05f), Color.Transparent, Color.White.copy(alpha = 0.02f)),
-            rim = Color.White.copy(alpha = 0.42f),
-            rimFaint = Color.White.copy(alpha = 0.06f),
+            rim = Color.White.copy(alpha = 0.42f * lined),
+            rimFaint = Color.White.copy(alpha = 0.06f * fainted),
+            dropRim = dropRim,
+            dropRimFaint = dropRimFaint,
+            shine = shine,
+            follows = follows,
             tint = if (tinted) colors.tones.tinted.copy(alpha = 0.55f) else colors.tones.clear.copy(alpha = 0.24f),
             blur = blur,
             edge = edge,
@@ -113,8 +142,12 @@ internal fun glassFor(
             tones = colors.tones,
             glow = 0.42f,
             sheen = listOf(Color.White.copy(alpha = 0.3f), Color.Transparent, Color.White.copy(alpha = 0.16f)),
-            rim = Color.White,
-            rimFaint = colors.ink.copy(alpha = 0.08f),
+            rim = Color.White.copy(alpha = lined),
+            rimFaint = colors.ink.copy(alpha = 0.08f * fainted),
+            dropRim = dropRim,
+            dropRimFaint = dropRimFaint,
+            shine = shine,
+            follows = follows,
             tint = Color.White.copy(alpha = if (tinted) 0.68f else 0.46f),
             blur = blur,
             edge = edge,
@@ -215,7 +248,7 @@ private val THREE = listOf(
 fun Modifier.pane(color: Color, shape: Shape, filled: Boolean = false): Modifier {
     val glass = Qashy.glass ?: return background(color, shape)
     if (!filled) return background(color, shape).lit(shape, glass)
-    return background(color.copy(alpha = color.alpha * 0.86f), shape).lit(shape, DropSheen, DropRim, DropRimFaint)
+    return background(color.copy(alpha = color.alpha * 0.86f), shape).lit(shape, DropSheen, glass.dropRim, glass.dropRimFaint)
 }
 
 /** Under glass, the button that matters most casts a little of its color. Goes before what is pressed. */
@@ -231,8 +264,8 @@ fun Modifier.cast(color: Color, shape: Shape): Modifier {
 fun Modifier.held(shape: Shape): Modifier = if (Qashy.glass == null) clip(shape) else this
 
 internal val DropSheen = listOf(Color.White.copy(alpha = 0.22f), Color.Transparent, Color.White.copy(alpha = 0.16f))
-internal val DropRim = Color.White.copy(alpha = 0.55f)
-internal val DropRimFaint = Color.White.copy(alpha = 0.08f)
+private val DropRim = Color.White.copy(alpha = 0.55f)
+private val DropRimFaint = Color.White.copy(alpha = 0.08f)
 
 /** The light on a piece of glass, and the thin line around it. */
 fun Modifier.lit(shape: Shape, glass: Glass): Modifier = lit(shape, glass.sheen, glass.rim, glass.rimFaint)

@@ -103,7 +103,7 @@ internal fun Modifier.frosted(
             }
             lens(edge.toPx(), bend.toPx(), depthEffect = deep)
         },
-        highlight = { Highlight.Default },
+        highlight = { Highlight.Default.copy(alpha = glass.shine) },
         shadow = { Shadow(radius = 20.dp, offset = DpOffset(0.dp, 8.dp), color = glass.shade) },
         exportedBackdrop = into,
         onDrawSurface = { drawRect(tint) },

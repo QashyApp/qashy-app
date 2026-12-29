@@ -20,6 +20,9 @@ object Haptics {
     /** Passing from one choice to the next. */
     val step = if (newer) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK
 
+    /** The finer one, for each letter or icon a drop passes. */
+    val ridge = if (newer) HapticFeedbackConstants.SEGMENT_FREQUENT_TICK else HapticFeedbackConstants.TEXT_HANDLE_MOVE
+
     /** Picking something up to drag it. */
     val lift = if (newer) HapticFeedbackConstants.DRAG_START else HapticFeedbackConstants.LONG_PRESS
 }

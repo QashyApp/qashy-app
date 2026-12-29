@@ -22,8 +22,6 @@ import androidx.compose.ui.graphics.toArgb
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.logo.Drawing
 import com.qashyapp.qashy.logo.tileColors
-import com.qashyapp.qashy.theme.DropRim
-import com.qashyapp.qashy.theme.DropRimFaint
 import com.qashyapp.qashy.theme.DropSheen
 import com.qashyapp.qashy.theme.Glass
 import com.qashyapp.qashy.theme.QashyColors
@@ -112,8 +110,8 @@ internal class Painter(
         canvas.drawRoundRect(area, corner, corner, fill)
         fill.shader = null
 
-        val edge = if (filled) DropRim else glass.rim
-        val faint = (if (filled) DropRimFaint else glass.rimFaint).toArgb()
+        val edge = if (filled) glass.dropRim else glass.rim
+        val faint = (if (filled) glass.dropRimFaint else glass.rimFaint).toArgb()
         val rim = stroke(1f, Color.WHITE)
         rim.shader = LinearGradient(
             area.left, area.top, area.right, area.bottom,

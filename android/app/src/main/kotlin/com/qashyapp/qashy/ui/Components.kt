@@ -36,12 +36,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -121,6 +125,20 @@ fun <T> Segmented(
     val choices = remember { Choices<T>() }
     // The places of choices no longer offered would lie over the ones that are.
     remember(options) { choices.places.keys.retainAll(options) }
+    val follows = glass?.follows == true
+    val ridges = rememberRidges(follows)
+    // Following letters end with a firmer click where the drop lands.
+    val confirm = rememberConfirm()
+    // Only once it is chosen: some choices just open a question.
+    var picked by remember { mutableStateOf<T?>(null) }
+    LaunchedEffect(selected) {
+        if (picked == selected) confirm()
+        picked = null
+    }
+    val pick = { option: T ->
+        if (follows && option != selected) picked = option
+        onSelect(option)
+    }
     Box(
         modifier
             .fillMaxWidth()
@@ -128,14 +146,26 @@ fun <T> Segmented(
             .padding(4.dp),
     ) {
         if (glass != null) {
-            choices.places[selected]?.let { Drop(choices, it, Qashy.colors.accent, rounded(20.dp)) }
+            choices.places[selected]?.let { Drop(choices, it, Qashy.colors.accent, rounded(20.dp), ridges) }
         }
         Column(
             Modifier
                 .fillMaxWidth()
                 .then(
                     if (glass != null) {
-                        Modifier.onPlaced { choices.room = it }.draggedOver(choices, selected, enabled, onSelect)
+                        Modifier
+                            .onPlaced {
+                                choices.room = it
+                                ridges?.room = it
+                            }
+                            .draggedOver(choices, selected, enabled, pick)
+                    } else {
+                        Modifier
+                    },
+                )
+                .then(
+                    if (follows) {
+                        Modifier.inked(Qashy.colors.onAccent, rounded(20.dp)) { choices.drop.takeIf { selected in choices.places } }
                     } else {
                         Modifier
                     },
@@ -148,22 +178,29 @@ fun <T> Segmented(
                     row.forEach { option ->
                         val on = option == selected
                         // What the drop is on, or is being dragged over. Before it is measured there is no drop.
-                        val covered = if (glass == null) on else option == (choices.over ?: selected) && selected in choices.places
+                        // When letters follow the glass, its drawing colors them instead.
+                        val covered = if (glass == null) {
+                            on
+                        } else {
+                            !follows && option == (choices.over ?: selected) && selected in choices.places
+                        }
                         val fill by animateColorAsState(if (on && glass == null) Qashy.colors.accent else Color.Transparent, label = "segment")
                         Box(
                             Modifier
                                 .weight(weight(option))
                                 .heightIn(min = 44.dp)
                                 .then(if (glass != null) choices.place(option) else Modifier)
-                                .selectable(on, enabled = enabled(option), role = Role.RadioButton) { onSelect(option) }
+                                .selectable(on, enabled = enabled(option), role = Role.RadioButton) { pick(option) }
                                 .alpha(if (enabled(option)) 1f else 0.4f)
                                 .background(fill, rounded(20.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
                             // A long word in large text shrinks to fit: it never breaks in the middle.
+                            val ridge = rememberRidge(ridges)
                             Text(
                                 label(option),
-                                Modifier.padding(horizontal = 2.dp),
+                                Modifier.padding(horizontal = 2.dp).onGloballyPositioned { ridge.at = it },
+                                onTextLayout = { ridge.text = it },
                                 color = if (covered) Qashy.colors.onAccent else Qashy.colors.ink,
                                 fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center,

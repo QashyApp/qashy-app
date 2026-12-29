@@ -59,6 +59,11 @@ import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.ui.Haptics
+import com.qashyapp.qashy.ui.Ridges
+import com.qashyapp.qashy.ui.inked
+import com.qashyapp.qashy.ui.rememberConfirm
+import com.qashyapp.qashy.ui.rememberRidge
+import com.qashyapp.qashy.ui.rememberRidges
 import com.qashyapp.qashy.ui.AddButton
 import com.qashyapp.qashy.ui.LocalBlurOn
 import com.qashyapp.qashy.ui.Plus
@@ -74,6 +79,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.node.Ref
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -122,6 +128,8 @@ internal class BarFit(
     val named: Boolean,
     /** How large the names are, against their usual size. */
     val scale: Float,
+    /** The widest name, as drawn. */
+    val widest: Dp,
 )
 
 /** The bar for [look] on a screen [screen] wide. */
@@ -151,6 +159,7 @@ internal fun fitBar(look: Look, screen: Dp): BarFit {
         height = if (named) tall else if (pill) 54.dp else 66.dp,
         named = named,
         scale = scale.coerceAtLeast(SMALLEST_NAME),
+        widest = widest * scale.coerceAtLeast(SMALLEST_NAME),
     )
 }
 
@@ -354,8 +363,11 @@ private fun Tabs(
         val style = MaterialTheme.typography.labelSmall
 
         // A drop of glass takes in the name as well as the icon.
+        val follows = glass?.follows == true
         val markWidth = glide(
             when {
+                // A name that takes its color from the drop has to fit inside it.
+                follows -> min(settled - 2.dp, max(74.dp, fit.widest + 16.dp))
                 glass != null -> min(settled - 10.dp, 74.dp)
                 pill -> min(settled - 4.dp, 76.dp)
                 else -> 64.dp
@@ -403,6 +415,16 @@ private fun Tabs(
         val up by remember { derivedStateOf { lift > 0.01f } }
         val lensOn = pane != null && up
         val slotWidth = slot
+        val ridges = rememberRidges(follows)
+        val confirm = rememberConfirm()
+        val pick = onSelect?.let { select ->
+            { tab: Tab ->
+                if (follows && tab != selected) confirm()
+                select(tab)
+            }
+        }
+        // Where the mark is drawn just now, for the names and icons to take its color there.
+        var markAt by remember { mutableStateOf<Rect?>(null) }
         // Past the second tab the mark steps over the middle. A lens swells, and stretches as it goes.
         val placed = Modifier.layout { measurable, _ ->
             val tab = at.value
@@ -415,7 +437,12 @@ private fun Tabs(
             val past = gap.coerceAtLeast(0f) * (tab - 1f).coerceIn(0f, 1f)
             val x = wide * (tab + past) + wide / 2
             val y = markTop.toPx() + markHeight.toPx() / 2
-            layout(0, 0) { drop.place((x - w / 2f).roundToInt(), (y - h / 2f).roundToInt()) }
+            val left = (x - w / 2f).roundToInt()
+            val top = (y - h / 2f).roundToInt()
+            val now = Rect(left.toFloat(), top.toFloat(), (left + w).toFloat(), (top + h).toFloat())
+            markAt = now
+            ridges?.under(now)
+            layout(0, 0) { drop.place(left, top) }
         }
         val mark = if (glass == null) {
             Modifier.background(Qashy.colors.pill, markShape)
@@ -429,31 +456,50 @@ private fun Tabs(
         val head = glide(if (hung) 17.dp else 0.dp)
         val bias by animateFloatAsState(if (hung) -1f else 0f, label = "bias")
         val between = glide(if (pill) 3.dp else 6.dp)
-        val drag = if (glass == null || onSelect == null) {
+        val drag = if (glass == null || pick == null) {
             Modifier
         } else {
-            dragging(at, { gap }, selected, onSelect) { held = it }
+            dragging(at, { gap }, selected, pick, ridges) { held = it }
         }
-        Row(Modifier.fillMaxSize().then(drag).then(if (pane != null) Modifier.layerBackdrop(labels) else Modifier).selectableGroup()) {
+        // Inside what the lens looks at, so that it bends them as they are colored.
+        val inked = if (follows) Modifier.inked(Qashy.colors.accentInk, markShape) { markAt } else Modifier
+        Row(
+            Modifier
+                .fillMaxSize()
+                .then(drag)
+                .then(if (pane != null) Modifier.layerBackdrop(labels) else Modifier)
+                .then(inked)
+                .onPlaced { ridges?.room = it }
+                .selectableGroup(),
+        ) {
             Tab.entries.forEachIndexed { index, tab ->
                 if (index == Tab.entries.size / 2 && gap > 0f) Spacer(Modifier.weight(gap))
                 val chosen = tab == selected
-                // The icon takes the accent under glass. The name doesn't: small letters are lost in it there.
-                val tint = if (chosen && glass != null) Qashy.colors.accentInk else Qashy.colors.ink
+                // The icon takes the accent under glass. The name doesn't, as small letters are lost in it there,
+                // unless both are set to follow the glass.
+                val tint = if (chosen && glass != null && !follows) Qashy.colors.accentInk else Qashy.colors.ink
                 Column(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .then(if (onSelect != null) Modifier.selectable(chosen, role = Role.Tab) { onSelect(tab) } else Modifier)
+                        .then(if (onSelect != null) Modifier.selectable(chosen, role = Role.Tab) { pick?.invoke(tab) } else Modifier)
                         .padding(top = head),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(0.dp, BiasAlignment.Vertical(bias)),
                 ) {
-                    Icon(tab.icon, contentDescription = names[index].takeUnless { named }, tint = tint)
+                    val icon = rememberRidge(ridges)
+                    val word = rememberRidge(ridges)
+                    Icon(
+                        tab.icon,
+                        contentDescription = names[index].takeUnless { named },
+                        modifier = Modifier.onGloballyPositioned { icon.at = it },
+                        tint = tint,
+                    )
                     AnimatedVisibility(named) {
                         Text(
                             names[index],
-                            Modifier.padding(top = between),
+                            Modifier.padding(top = between).onGloballyPositioned { word.at = it },
+                            onTextLayout = { word.text = it },
                             color = Qashy.colors.ink,
                             style = style,
                             fontSize = style.fontSize * fit.scale,
@@ -477,7 +523,7 @@ private fun Tabs(
                         colorControls(brightness = 0.03f * up, saturation = 1f + 0.5f * up)
                         lens(12.dp.toPx() * up, glass.bend.toPx() / 4 * up, depthEffect = true)
                     },
-                    highlight = { Highlight.Default.copy(alpha = raised()) },
+                    highlight = { Highlight.Default.copy(alpha = raised() * glass.shine) },
                     shadow = { Shadow(radius = 16.dp, offset = DpOffset(0.dp, 6.dp), color = glass.shade, alpha = raised()) },
                     onDrawSurface = { drawRect(Color.White.copy(alpha = 0.04f * raised())) },
                 ),
@@ -498,6 +544,8 @@ private fun dragging(
     gap: () -> Float,
     selected: Tab,
     onSelect: (Tab) -> Unit,
+    /** Set when letters follow the glass: they are felt one by one, in place of one tick a tab. */
+    ridges: Ridges?,
     onHeld: (Boolean) -> Unit,
 ): Modifier {
     val view = LocalView.current
@@ -505,6 +553,7 @@ private fun dragging(
     val chosen by rememberUpdatedState(selected)
     val select by rememberUpdatedState(onSelect)
     val hold by rememberUpdatedState(onHeld)
+    val felt by rememberUpdatedState(ridges)
     return Modifier
         // A drag that starts at the screen's edge is the bar's, not a step back.
         .systemGestureExclusion()
@@ -530,7 +579,7 @@ private fun dragging(
                     val under = to.roundToInt()
                     if (under != over) {
                         over = under
-                        view.performHapticFeedback(Haptics.step)
+                        if (felt == null) view.performHapticFeedback(Haptics.step)
                     }
                 }
                 var dragged = false
@@ -546,6 +595,7 @@ private fun dragging(
                         last = change.position.x
                         if (abs(last - down.position.x) > viewConfiguration.touchSlop) dragged = true
                         if (dragged) {
+                            felt?.live = true
                             // Taken, so that the tab first touched is not chosen too.
                             change.consume()
                             if (change.pressed) follow(last)
@@ -553,6 +603,7 @@ private fun dragging(
                     } while (change.pressed)
                     if (dragged && !cancelled) select(Tab.entries[tabAt(last).roundToInt()])
                 } finally {
+                    felt?.live = false
                     hold(false)
                 }
             }

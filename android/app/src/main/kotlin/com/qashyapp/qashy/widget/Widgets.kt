@@ -309,7 +309,7 @@ internal fun painter(
 
 /** Widgets have no lights of their own: the wallpaper is behind them. */
 internal fun widgetGlass(colors: QashyColors, current: Settings): Glass =
-    glassFor(colors, current.look.clarity, current.look.bend, emptyList())
+    glassFor(colors, current.look.clarity, current.look.bend, emptyList(), edges = current.look.edges)
 
 /** What was drawn: how to say it, what a tap opens and where the add button is. */
 internal class Face(val spoken: String, val opens: AppRequest, val add: Add = Add.None)

@@ -18,6 +18,12 @@ enum class Bend { Low, Medium, High }
 /** What lies behind everything under dark glass: see-through water, a night sky, or one light of the accent. */
 enum class Ground { Water, Night, OneLight }
 
+/** How letters and icons change color as the glass marking a choice passes: all at once, or only where it is. */
+enum class Letters { AtOnce, Follow }
+
+/** How bright the lit edges of glass are. */
+enum class Edges { Bright, Soft, Faint }
+
 /** The bar at the bottom: docked to the screen's edges, or a pill floating above them. */
 enum class BarStyle { Dock, Pill }
 
@@ -85,6 +91,8 @@ data class Look(
     val clarity: Clarity = Clarity.Clear,
     val bend: Bend = Bend.Medium,
     val ground: Ground = Ground.Water,
+    val letters: Letters = Letters.AtOnce,
+    val edges: Edges = Edges.Soft,
 ) {
     /** Where the + goes: beside needs the pill, so under a dock it waits in the corner. */
     val plusAt: PlusPlace
@@ -100,7 +108,7 @@ data class Look(
     private fun shown(): Look = if (style == Style.Glass) {
         copy(plus = plusAt)
     } else {
-        copy(plus = plusAt, clarity = Clarity.Clear, bend = Bend.Medium, ground = Ground.Water)
+        copy(plus = plusAt, clarity = Clarity.Clear, bend = Bend.Medium, ground = Ground.Water, letters = Letters.AtOnce, edges = Edges.Soft)
     }
 
     /** The ready-made glass one, as setup offers it. Every other choice stays. */

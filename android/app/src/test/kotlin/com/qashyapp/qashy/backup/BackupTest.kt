@@ -8,6 +8,8 @@ import com.qashyapp.qashy.data.Bend
 import com.qashyapp.qashy.data.Clarity
 import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.Corners
+import com.qashyapp.qashy.data.Edges
+import com.qashyapp.qashy.data.Letters
 import com.qashyapp.qashy.data.HomeBlock
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
@@ -120,7 +122,7 @@ class BackupTest {
                 HomeBlock.Due, HomeBlock.Budgets, HomeBlock.Upcoming,
             ),
             setOf(HomeBlock.Due),
-            Style.Glass, Clarity.Tinted, Bend.High,
+            Style.Glass, Clarity.Tinted, Bend.High, Ground.Night, Letters.Follow, Edges.Faint,
         )
         val shaped = backup.copy(settings = backup.settings.copy(look = look))
         assertSame(shaped, backupFromJson(shaped.toJson()))
@@ -131,7 +133,7 @@ class BackupTest {
     @Test
     fun `saved looks come back, as does having none of them`() {
         val saved = listOf(
-            SavedLook("1", "Evening", ThemeMode.Light, Accent.Rose, BudgetLook.Tank, Look(Corners.Sharp, style = Style.Glass)),
+            SavedLook("1", "Evening", ThemeMode.Light, Accent.Rose, BudgetLook.Tank, Look(Corners.Sharp, style = Style.Glass, letters = Letters.Follow, edges = Edges.Bright)),
             SavedLook("2", "Work, \"calm\"", ThemeMode.System, Accent.Wallpaper, BudgetLook.Days, Look(names = false)),
         )
         for (looks in listOf(saved, emptyList())) {
