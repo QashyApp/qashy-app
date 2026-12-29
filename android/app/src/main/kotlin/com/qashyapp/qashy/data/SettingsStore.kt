@@ -32,6 +32,9 @@ enum class ThemeMode { Light, Dark, System }
 /** [Wallpaper] is Material You: every color comes from the phone's wallpaper, as Android picks them. */
 enum class Accent { Blue, Marigold, Jade, Orchid, Aqua, Lime, Tangerine, Rose, Sand, Wallpaper }
 
+/** The tab Qashy opens on. */
+enum class StartTab { Home, Budget, Subs }
+
 /** How a budget is drawn. */
 enum class BudgetLook { Ring, Tank, Days }
 
@@ -74,6 +77,7 @@ data class Settings(
     val look: Look = Look(),
     /** Whether this phone has been asked to choose its look, in setup or once after updating. */
     val lookOffered: Boolean = false,
+    val startTab: StartTab = StartTab.Home,
     /** The looks kept under Appearance, oldest first. */
     val savedLooks: List<SavedLook> = emptyList(),
 ) {
@@ -99,6 +103,7 @@ private val Context.settingsDataStore by preferencesDataStore(
 
 private val SETUP_DONE = booleanPreferencesKey("setup_done")
 private val CURRENCY = stringPreferencesKey("currency")
+private val START_TAB = stringPreferencesKey("start_tab")
 private val THEME = stringPreferencesKey("theme")
 private val ACCENT = stringPreferencesKey("accent")
 private val CUSTOM_ACCENT = intPreferencesKey("custom_accent")
@@ -243,6 +248,7 @@ class SettingsStore(context: Context) {
             it[BUDGET_LOOK] = backup.budgetLook.name
             if (backup.homeBudget == null) it.remove(HOME_BUDGET) else it[HOME_BUDGET] = backup.homeBudget
             it[PRESERVE_HISTORY] = backup.preserveHistory
+            backup.startTab?.let { tab -> it[START_TAB] = tab.name }
             it.put(backup.look.over(it.look()))
             backup.savedLooks?.let { looks -> it.put(looks) }
             from.lock?.let { lock ->
@@ -275,6 +281,7 @@ class SettingsStore(context: Context) {
         budgetLook = from.settings.budgetLook,
         homeBudget = from.settings.homeBudget,
         preserveHistory = from.settings.preserveHistory,
+        startTab = from.settings.startTab ?: startTab,
         biometricLock = from.lock?.biometricLock ?: biometricLock,
         lockedReminders = from.lock?.lockedReminders ?: lockedReminders,
         lockedWidgets = from.lock?.lockedWidgets ?: lockedWidgets,
@@ -467,6 +474,10 @@ class SettingsStore(context: Context) {
         store.edit { it[CURRENCY] = currency }
     }
 
+    suspend fun setStartTab(tab: StartTab) {
+        store.edit { it[START_TAB] = tab.name }
+    }
+
     suspend fun setPreserveHistory(on: Boolean) {
         store.edit { it[PRESERVE_HISTORY] = on }
     }
@@ -512,6 +523,7 @@ class SettingsStore(context: Context) {
             budgetLook = enumOr(this[BUDGET_LOOK], defaults.budgetLook),
             homeBudget = this[HOME_BUDGET],
             preserveHistory = this[PRESERVE_HISTORY] ?: defaults.preserveHistory,
+            startTab = enumOr(this[START_TAB], defaults.startTab),
             reminded = this[REMINDED].orEmpty(),
             remindedDay = this[REMINDED_DAY],
             lockedReminders = this[LOCKED_REMINDERS] ?: defaults.lockedReminders,

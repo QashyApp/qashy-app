@@ -84,6 +84,7 @@ private fun BackupSettings.toJson() = JSONObject()
     .put("preserveHistory", preserveHistory)
     .putOpt("look", look.takeIf { it != BackupLook() }?.toJson())
     .putOpt("savedLooks", savedLooks?.toJsonArray())
+    .putOpt("startTab", startTab?.name)
 
 internal fun Category.toJson() = JSONObject()
     .put("id", id)
@@ -269,6 +270,7 @@ private fun settings(json: JSONObject) = BackupSettings(
     savedLooks = json.optJSONArray("savedLooks")?.let(::readSavedLooks),
     customAccent = readColor(json.opt("customAccent")),
     customBackground = readColor(json.opt("customBackground")),
+    startTab = json.choice("startTab"),
 )
 
 /**

@@ -20,15 +20,20 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,8 +48,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -54,8 +62,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
@@ -392,38 +402,99 @@ private fun SwipeChoices(look: Look, onLook: ((Look) -> Look) -> Unit) {
                 // The longest name needs the most, with large text above all.
                 weight = { if (it == SwipeList.Expenses) 1.35f else 1f },
             )
-        }
-        Choice(stringResource(R.string.swipe_left)) {
-            SwipeOptions(list, swipes.left) { swipe -> choose { it.copy(left = swipe) } }
-        }
-        Choice(stringResource(R.string.swipe_right)) {
-            SwipeOptions(list, swipes.right) { swipe -> choose { it.copy(right = swipe) } }
+            Column {
+                SwipeSide(stringResource(R.string.swipe_left), list, swipes.left) { swipe -> choose { it.copy(left = swipe) } }
+                HorizontalDivider(color = Qashy.colors.line)
+                SwipeSide(stringResource(R.string.swipe_right), list, swipes.right) { swipe -> choose { it.copy(right = swipe) } }
+            }
         }
     }
 }
 
-/** What one way can do on [list]'s rows. */
+/** One way to swipe on [list]'s rows: what it does now, which opens the list of what it can. */
 @Composable
-private fun SwipeOptions(list: SwipeList, chosen: Swipe, onChoose: (Swipe) -> Unit) {
-    val options = Swipe.entries.filter { it != Swipe.Own || list.own != null }
-    Segmented(
-        options = options,
-        selected = chosen,
-        label = {
-            stringResource(
-                when (it) {
-                    Swipe.Delete -> R.string.delete
-                    Swipe.Edit -> R.string.edit
-                    Swipe.Duplicate -> R.string.duplicate
-                    Swipe.Own -> list.own ?: R.string.swipe_off
-                    Swipe.Off -> R.string.swipe_off
-                },
-            )
-        },
-        onSelect = onChoose,
-        // Two even rows: four in two and two, five in three and two.
-        perRow = (options.size + 1) / 2,
-    )
+private fun SwipeSide(side: String, list: SwipeList, chosen: Swipe, onChoose: (Swipe) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val turned by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
+    val label = stringResource(list.name(chosen))
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .held(rounded(16.dp))
+            .clickable(role = Role.DropdownList) { open = true }
+            .semantics(mergeDescendants = true) { contentDescription = "$side, $label" }
+            .heightIn(min = 56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(side, Modifier.weight(1f).clearAndSetSemantics {}, fontWeight = FontWeight.SemiBold)
+        Box {
+            var width by remember { mutableIntStateOf(0) }
+            Row(
+                Modifier
+                    .onSizeChanged { width = it.width }
+                    .clearAndSetSemantics {}
+                    .widthIn(min = 150.dp)
+                    .heightIn(min = 40.dp)
+                    .pane(Qashy.colors.well, rounded(20.dp))
+                    .padding(start = 16.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            ) {
+                Text(label, Modifier.weight(1f, fill = false), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.down, contentDescription = null, Modifier.size(18.dp).graphicsLayer { rotationZ = turned })
+            }
+            // As wide as its button at least, and lined up with the button's far edge.
+            val button = with(LocalDensity.current) { width.toDp() }
+            val menu = max(button, 180.dp)
+            DropdownMenu(
+                expanded = open,
+                onDismissRequest = { open = false },
+                modifier = Modifier.width(menu).selectableGroup(),
+                offset = DpOffset(button - menu, 4.dp),
+                shape = rounded(20.dp),
+                containerColor = Qashy.colors.sheet,
+                // It lies over the card it came from, and has to stand off it.
+                shadowElevation = 12.dp,
+            ) {
+                Swipe.entries.filter { it != Swipe.Own || list.own != null }.forEach { swipe ->
+                    val on = swipe == chosen
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp)
+                            .heightIn(min = 48.dp)
+                            .background(if (on) Qashy.colors.accent.copy(alpha = 0.22f) else Color.Transparent, rounded(14.dp))
+                            .clip(rounded(14.dp))
+                            .selectable(on, role = Role.RadioButton) {
+                                open = false
+                                onChoose(swipe)
+                            }
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            stringResource(list.name(swipe)),
+                            Modifier.weight(1f),
+                            fontSize = 14.sp,
+                            fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold,
+                        )
+                        if (on) Icon(Icons.check, contentDescription = null, Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** What [swipe] is called on this list. */
+private fun SwipeList.name(swipe: Swipe): Int = when (swipe) {
+    Swipe.Delete -> R.string.delete
+    Swipe.Edit -> R.string.edit
+    Swipe.Duplicate -> R.string.duplicate
+    Swipe.Own -> own ?: R.string.swipe_off
+    Swipe.Off -> R.string.swipe_off
 }
 
 /** The bar at the bottom and the + button. */

@@ -9,6 +9,7 @@ import com.qashyapp.qashy.data.Accent
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.data.SettingsStore
+import com.qashyapp.qashy.data.StartTab
 import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.lock.Gate
@@ -98,6 +99,10 @@ class AppViewModel(
 
     fun setBackground(custom: Int?) {
         viewModelScope.launch { store.setBackground(custom) }
+    }
+
+    fun setStartTab(tab: StartTab) {
+        viewModelScope.launch { store.setStartTab(tab) }
     }
 
     fun setLook(change: (Look) -> Look) {

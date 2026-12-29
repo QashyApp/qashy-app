@@ -2,6 +2,7 @@ package com.qashyapp.qashy.category
 
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.qashyapp.qashy.db.UNCATEGORIZED
 import com.qashyapp.qashy.theme.pane
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -56,6 +57,10 @@ fun CategoryChips(
     onNew: () -> Unit,
     multiple: Boolean = false,
 ) {
+    // The built-in one is what picking none gives, so it is not there to pick. A budget that counts
+    // it, as one made on an older version may, shows it so that it can be unpicked.
+    @Suppress("NAME_SHADOWING")
+    val categories = categories.filter { it.id != UNCATEGORIZED || (multiple && it.id in selected) }
     // Something edited starts with its category in view.
     val state = rememberLazyListState(
         remember { categories.indexOfFirst { it.id in selected }.coerceAtLeast(0) },

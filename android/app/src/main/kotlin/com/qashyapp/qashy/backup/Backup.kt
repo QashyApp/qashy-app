@@ -14,6 +14,7 @@ import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.data.SavedLook
 import com.qashyapp.qashy.data.Spacing
+import com.qashyapp.qashy.data.StartTab
 import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.Swipe
 import com.qashyapp.qashy.data.Swipes
@@ -23,6 +24,7 @@ import com.qashyapp.qashy.db.Counts
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.db.Image
 import com.qashyapp.qashy.db.Subscription
+import com.qashyapp.qashy.db.UNCATEGORIZED
 
 /** The shape a backup asks for. A choice it leaves out stays as the phone has it. */
 data class BackupLook(
@@ -79,6 +81,8 @@ data class BackupSettings(
     /** Colors picked by hand. Null is none, which a restore puts back too, as it does the accent. */
     val customAccent: Int? = null,
     val customBackground: Int? = null,
+    /** The tab to open on. Null leaves the phone's own. */
+    val startTab: StartTab? = null,
 )
 
 /** The lock chosen in first setup, for a restore made there. */
@@ -98,7 +102,8 @@ data class Backup(
     val images: List<Image>,
 )
 
-val Backup.counts get() = Counts(expenses.size, budgets.size, subscriptions.size, categories.size)
+val Backup.counts
+    get() = Counts(expenses.size, budgets.size, subscriptions.size, categories.count { it.id != UNCATEGORIZED })
 
 /** Not a Qashy backup, or a damaged one. */
 class BadBackup(cause: Throwable? = null) : Exception(cause)

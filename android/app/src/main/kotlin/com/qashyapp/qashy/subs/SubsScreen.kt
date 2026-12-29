@@ -1,6 +1,5 @@
 package com.qashyapp.qashy.subs
 
-import com.qashyapp.qashy.theme.held
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -74,13 +73,15 @@ import com.qashyapp.qashy.category.CategoriesViewModel
 import com.qashyapp.qashy.category.CategorySheet
 import com.qashyapp.qashy.data.Swipes
 import com.qashyapp.qashy.db.Category
+import com.qashyapp.qashy.db.UNCATEGORIZED
 import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.money.formatRounded
 import com.qashyapp.qashy.rates.Rates
-import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
+import com.qashyapp.qashy.theme.held
+import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.LocalFloating
@@ -195,7 +196,7 @@ fun SubEditor(
             onSave = { model.save(draft) },
             onPause = {
                 val named = draft.name.text.trim().toString()
-                model.togglePause(draft, named.ifEmpty { all.firstOrNull { it.id == draft.category }?.name.orEmpty() })
+                model.togglePause(draft, named.ifEmpty { all.firstOrNull { it.id == (draft.category ?: UNCATEGORIZED) }?.name.orEmpty() })
             },
             onDelete = {
                 draft.editing?.let { sub ->

@@ -9,7 +9,7 @@ class SubDraftTest {
     private val today = LocalDate.of(2027, 2, 1)
 
     private fun copy(of: com.qashyapp.qashy.db.Subscription) =
-        SubDraft(null, "ILS", today).apply { copy(of, today) }.build()!!
+        SubDraft(null, "ILS", today).apply { copy(of, today) }.build(today)!!
 
     @Test
     fun aCopyKeepsTheBillingDay() {
@@ -18,6 +18,17 @@ class SubDraftTest {
         val copy = copy(sub)
         assertEquals(LocalDate.of(2027, 2, 28), copy.due)
         assertEquals(LocalDate.of(2027, 3, 31), copy.chargeDay(copy.settled + 1))
+    }
+
+    @Test
+    fun aCopyDatedBackCountsFromTheDatePicked() {
+        // Its next charge is overdue, and that day is picked again for the copy.
+        val sub = subscription(LocalDate.of(2026, 9, 5), settled = 4)
+        val draft = SubDraft(null, "ILS", today).apply { copy(sub, today) }
+        draft.next = sub.due
+        assertEquals(listOf(LocalDate.of(2027, 1, 5)), draft.past(today))
+        // Saving marks the first charges of what is built, so its first has to be the one listed.
+        assertEquals(LocalDate.of(2027, 1, 5), draft.build(today)!!.chargeDay(0))
     }
 
     @Test

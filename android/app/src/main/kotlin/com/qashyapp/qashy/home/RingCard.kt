@@ -40,15 +40,9 @@ import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rounded
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
-/**
- * The budget as a ring that fills with what is spent. The short line across it marks where even
- * spending would be by today; a month that is over has none.
- */
+/** The budget as a ring that fills with what is spent. */
 @Composable
 fun RingCard(standing: Standing, title: String, note: String, spoken: String) {
     val share = standing.share.coerceIn(0f, 1f)
@@ -73,7 +67,6 @@ fun RingCard(standing: Standing, title: String, note: String, spoken: String) {
         Box(Modifier.size(Qashy.room.ring), contentAlignment = Alignment.Center) {
             val track = Qashy.colors.trackOnWell
             val fill = if (standing.left < 0) Qashy.colors.over else Qashy.colors.mark
-            val ink = Qashy.colors.ink
             // Under glass the filled part gives off a little light.
             val glows = Qashy.glass != null
             val halo = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND } }
@@ -92,14 +85,6 @@ fun RingCard(standing: Standing, title: String, note: String, spoken: String) {
                         drawContext.canvas.nativeCanvas.drawArc(inset, inset, size.width - inset, size.height - inset, -90f, sweep.value * 360, false, halo)
                     }
                     drawArc(fill, -90f, sweep.value * 360, false, corner, box, style = Stroke(22 * unit, cap = StrokeCap.Round))
-                }
-                standing.elapsed?.let { elapsed ->
-                    val angle = elapsed * 2 * PI - PI / 2
-                    fun at(radius: Float) = Offset(
-                        center.x + (radius * unit * cos(angle)).toFloat(),
-                        center.y + (radius * unit * sin(angle)).toFloat(),
-                    )
-                    drawLine(ink, at(71f), at(99f), strokeWidth = 5 * unit, cap = StrokeCap.Round)
                 }
             }
             Text(

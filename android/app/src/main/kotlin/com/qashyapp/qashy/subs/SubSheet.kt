@@ -49,6 +49,7 @@ import com.qashyapp.qashy.expense.TypedAmount
 import com.qashyapp.qashy.logo.LogoAndName
 import com.qashyapp.qashy.logo.LogoPicker
 import com.qashyapp.qashy.money.convert
+import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.money.formatRounded
 import com.qashyapp.qashy.money.fractionDigits
 import com.qashyapp.qashy.rates.Rates
@@ -58,6 +59,7 @@ import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.AmountSheetBody
 import com.qashyapp.qashy.ui.CurrencyPills
 import com.qashyapp.qashy.ui.CurrencySheet
+import com.qashyapp.qashy.ui.DateChip
 import com.qashyapp.qashy.ui.DayPicker
 import com.qashyapp.qashy.ui.DeleteButton
 import com.qashyapp.qashy.ui.Icons
@@ -73,6 +75,9 @@ import com.qashyapp.qashy.ui.WindowSheet
 import com.qashyapp.qashy.ui.shortDate
 import java.time.LocalDate
 import androidx.lifecycle.compose.LifecycleResumeEffect
+
+/** How long ago a subscription can be said to have started. */
+private const val YEARS_BACK = 5L
 
 /** What a password lock does to reminders. */
 enum class LockedReminders {
@@ -114,7 +119,6 @@ fun SubSheet(
                 val need = when {
                     draft.priceMinor <= 0 -> if (draft.expression.isEmpty()) R.string.need_amount else R.string.need_positive
                     !draft.named -> R.string.need_name_or_logo
-                    category == null -> R.string.need_category
                     else -> null
                 }
                 SaveFailed(draft.failures > 0)
@@ -145,30 +149,54 @@ fun SubSheet(
             head = { CurrencyPills(home, draft.currency, draft::chooseCurrency, onMore = { currencies = true }) },
         ) { short ->
             val chips = @Composable {
-                CategoryChips(categories, setOfNotNull(draft.category), onPick = { draft.category = it }, onNew = onNewCategory)
+                // Tapping the picked one again picks none.
+                CategoryChips(
+                    categories,
+                    setOfNotNull(draft.category),
+                    onPick = { draft.category = it.takeIf { id -> id != draft.category } },
+                    onNew = onNewCategory,
+                )
             }
-            // What comes and goes stands with its neighbour and takes its own gap along.
-            Column {
+            // Where little fits, the categories come first, as for an expense.
+            if (short) chips()
+            // The price at home and the day, where an expense has them.
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 val rate = atTodaysRate(draft, home, today, rates)
                 val shown = lastOf(rate)
                 AnimatedVisibility(rate != null) {
                     Text(
                         shown.orEmpty(),
-                        Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         color = Qashy.colors.muted,
                         fontSize = 14.sp,
                         textAlign = TextAlign.Center,
                     )
                 }
-                // Where little fits, the categories come first, as for an expense.
-                if (short) Box(Modifier.padding(bottom = 10.dp)) { chips() }
-                LogoAndName(
-                    draft.logo ?: category?.logo,
-                    draft.name,
-                    stringResource(R.string.sub_name),
-                    onPickLogo = { picking = true },
+                DateChip(
+                    draft.next,
+                    today,
+                    onClick = { dating = true },
+                    Modifier.padding(top = 4.dp),
+                    what = stringResource(R.string.next_charge),
                 )
+                val past = pastCharges(draft, today)
+                val note = lastOf(past)
+                AnimatedVisibility(past != null) {
+                    Text(
+                        note.orEmpty(),
+                        Modifier.padding(start = 12.dp, top = 8.dp, end = 12.dp),
+                        color = Qashy.colors.muted,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
+            LogoAndName(
+                draft.logo ?: category?.logo,
+                draft.name,
+                stringResource(R.string.sub_name),
+                onPickLogo = { picking = true },
+            )
 
             Column {
                 Segmented(
@@ -189,13 +217,6 @@ fun SubSheet(
                 AnimatedVisibility(draft.cycle == Cycle.Custom) { Every(draft, Modifier.padding(top = 10.dp)) }
             }
 
-            Line(stringResource(R.string.next_charge)) {
-                Chip(
-                    if (draft.next == today) stringResource(R.string.today) else shortDate(draft.next, today),
-                    selected = false,
-                    onClick = { dating = true },
-                )
-            }
             Reminder(draft, lock)
 
             if (!short) chips()
@@ -232,8 +253,8 @@ fun SubSheet(
                 dating = false
             },
             onDismiss = { dating = false },
-            // A charge already overdue can be left where it is.
-            first = minOf(today, draft.editing?.due ?: today),
+            // Far enough back for any subscription, and no slip of the year adds hundreds of charges.
+            first = minOf(today.minusYears(YEARS_BACK), draft.editing?.due ?: today),
         )
     }
     if (picking) {
@@ -269,17 +290,35 @@ private fun atTodaysRate(draft: SubDraft, home: String, today: LocalDate, rates:
     return stringResource(R.string.about_today, figure)
 }
 
-/** A label with its control at the far end. */
+/** What saving will add, from a day chosen in the past: or null when nothing is past. */
 @Composable
-private fun Line(label: String, control: @Composable () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 40.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(label, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-        control()
+private fun pastCharges(draft: SubDraft, today: LocalDate): String? {
+    val past = draft.past(today)
+    if (past.isEmpty()) return null
+    val next = shortDate(draft.charge(past.size), today)
+    val editing = draft.editing
+    val new = if (editing == null) past else past.filterNot { paymentId(editing.id, it) in draft.paid }
+    if (new.isEmpty()) return stringResource(R.string.next_charge_is, next)
+    if (draft.priceMinor <= 0) return null
+    val price = formatMoney(draft.priceMinor, draft.currency)
+    if (new.size > 3) {
+        return pluralStringResource(
+            R.plurals.past_paid_many,
+            new.size,
+            new.size,
+            price,
+            shortDate(new.first(), today),
+            shortDate(new.last(), today),
+            next,
+        )
     }
+    val days = new.map { shortDate(it, today) }
+    val listed = if (days.size == 1) {
+        days.single()
+    } else {
+        stringResource(R.string.list_and, days.dropLast(1).joinToString(), days.last())
+    }
+    return stringResource(R.string.past_paid, price, listed, next)
 }
 
 @Composable

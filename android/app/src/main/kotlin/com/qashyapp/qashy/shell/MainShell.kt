@@ -64,6 +64,7 @@ import com.qashyapp.qashy.data.BarStyle
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.data.Settings
+import com.qashyapp.qashy.data.StartTab
 import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.home.AllExpensesScreen
 import com.qashyapp.qashy.home.ExpenseEditor
@@ -105,6 +106,13 @@ internal enum class Tab(val label: Int, val icon: ImageVector) {
     Settings(R.string.tab_settings, Icons.settings),
 }
 
+private val StartTab.tab
+    get() = when (this) {
+        StartTab.Home -> Tab.Home
+        StartTab.Budget -> Tab.Budget
+        StartTab.Subs -> Tab.Subs
+    }
+
 /** A tab, or a screen opened from one. */
 @Serializable
 private sealed interface Route : NavKey {
@@ -122,7 +130,7 @@ private sealed interface Route : NavKey {
     data class Expenses(val month: String?, val category: String? = null) : Route
 }
 
-/** The four tabs. Back from any of them returns to Home. */
+/** The four tabs. Back from any of them returns to the one Qashy opens on. */
 @Composable
 fun MainShell(
     settings: Settings,
@@ -130,12 +138,21 @@ fun MainShell(
     onAccent: (Accent, Int?) -> Unit,
     onBackground: (Int?) -> Unit,
     onLook: ((Look) -> Look) -> Unit,
+    onStartTab: (StartTab) -> Unit,
     security: SecurityViewModel,
     biometrics: Biometrics,
     container: AppContainer,
 ) {
     val backStack = rememberSerializable(serializer = NavBackStackSerializer(Route.serializer())) {
-        NavBackStack<Route>(Route.Of(Tab.Home))
+        NavBackStack<Route>(Route.Of(settings.startTab.tab))
+    }
+    // The tab Qashy opens on lies under the others, so it changes with the setting.
+    LaunchedEffect(settings.startTab) {
+        val start = Route.Of(settings.startTab.tab)
+        if (backStack.first() == start) return@LaunchedEffect
+        backStack[0] = start
+        // Never the same screen twice.
+        if (backStack.getOrNull(1) == start) backStack.removeAt(1)
     }
     // A new one when the home currency changes, as after erasing and setting up again.
     val home = viewModel(key = "home${settings.currency}") {
@@ -210,7 +227,7 @@ fun MainShell(
         if (tab != Tab.Home) home.arranging = false
         if (Route.Of(tab) == backStack.last()) return
         while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
-        if (tab != Tab.Home) backStack.add(Route.Of(tab))
+        if (Route.Of(tab) != backStack.first()) backStack.add(Route.Of(tab))
     }
 
     // Only from a tab, so that a second tap during the fade cannot open a screen twice.
@@ -321,6 +338,7 @@ fun MainShell(
                                         backup,
                                         sync,
                                         passwordOn,
+                                        onStartTab = onStartTab,
                                         onCategories = { open(Route.Categories) },
                                         onAppearance = { open(Route.Appearance) },
                                     )

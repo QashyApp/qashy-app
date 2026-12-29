@@ -14,6 +14,8 @@ import com.qashyapp.qashy.db.QashyDatabase
 import com.qashyapp.qashy.db.Shared
 import com.qashyapp.qashy.db.Subscription
 import com.qashyapp.qashy.db.Tables
+import com.qashyapp.qashy.db.UNCATEGORIZED
+import com.qashyapp.qashy.db.uncategorized
 import java.util.UUID
 
 /** The kinds that are the user's records, which a restore replaces. */
@@ -219,9 +221,11 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
                 dao.save(same.copy(seenBy = knows))
             }
         }
+        // The counters go in first: the repair may note a change of this phone's own.
+        dao.save(state.copy(seen = seen, seq = seq))
         repair()
         pictures.chunked(500).forEach { database.images().deleteUnused(it) }
-        dao.save(state.copy(seen = seen, seq = seq, applying = false))
+        applying(false)
         heard(from, batch.upto)
         settle(state.phone)
     }
@@ -262,6 +266,8 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
     private suspend fun repair(moved: Map<String, String> = emptyMap()) {
         dao.missingCategories().forEach { missing ->
             val to = destination(missing, moved)
+            // The built-in one has just been made: what points at it stays as it is.
+            if (to == missing) return@forEach
             dao.recategorizeExpenses(missing, to)
             dao.recategorizeSubscriptions(missing, to)
         }
@@ -277,6 +283,15 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
         while (next != null && tried.add(next)) {
             if (database.categories().find(next) != null) return next
             next = after(next)
+        }
+        // The built-in one is made where it is named and not there yet. Made here even in the middle of
+        // a sync, it is noted as this phone's doing, so that it goes to the others too.
+        if (id == UNCATEGORIZED) {
+            val during = dao.state().applying
+            applying(false)
+            database.categories().insertIfMissing(uncategorized)
+            applying(during)
+            return id
         }
         database.categories().all().firstOrNull()?.let { return it.id }
         val other = Category("other", fallbackCategory, "icon:more_horiz", 0, 0, 0)

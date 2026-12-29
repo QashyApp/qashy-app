@@ -23,8 +23,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -43,7 +41,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The budget's period as a bar a day. Days still to come are outlines of what each can take. */
+/** The budget's period as a bar a day. Days still to come are stubs. */
 @Composable
 fun DaysCard(standing: Standing, today: LocalDate, past: Boolean, line: String, spoken: String) {
     val bars = remember(standing, today, past) { dayBars(standing, today, if (past) 4f else 2.2f) }
@@ -83,19 +81,15 @@ fun DaysCard(standing: Standing, today: LocalDate, past: Boolean, line: String, 
             val width = (size.width - gap * (bars.size - 1)) / bars.size
             val top = CornerRadius(4.dp.toPx())
             val foot = CornerRadius(2.dp.toPx())
-            val inset = 0.75.dp.toPx()
-            val dashed = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())))
             val path = Path()
             bars.forEachIndexed { i, bar ->
                 val height = heights[i].value.coerceIn(0f, 1f) * size.height
                 if (height <= 0f) return@forEachIndexed
                 val x = i * (width + gap)
-                val ahead = bar.state == DayState.Ahead
-                val edge = if (ahead) inset else 0f
                 path.reset()
                 path.addRoundRect(
                     RoundRect(
-                        Rect(x + edge, size.height - height + edge, x + width - edge, size.height - edge),
+                        Rect(x, size.height - height, x + width, size.height),
                         topLeft = top,
                         topRight = top,
                         bottomRight = foot,
@@ -103,8 +97,8 @@ fun DaysCard(standing: Standing, today: LocalDate, past: Boolean, line: String, 
                     ),
                 )
                 val color = if (bar.state == DayState.Today) ink else spent
-                if (ahead) {
-                    drawPath(path, muted, style = dashed)
+                if (bar.state == DayState.Ahead) {
+                    drawPath(path, muted.copy(alpha = 0.35f))
                 } else if (glows) {
                     // A column of glass: bright at its top, thinner toward its foot.
                     drawPath(path, Brush.verticalGradient(listOf(color, color.copy(alpha = 0.5f)), size.height - height, size.height))

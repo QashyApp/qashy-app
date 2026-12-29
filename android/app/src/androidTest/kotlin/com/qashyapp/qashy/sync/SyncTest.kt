@@ -15,6 +15,7 @@ import com.qashyapp.qashy.db.QashyDatabase
 import com.qashyapp.qashy.db.Shared
 import com.qashyapp.qashy.db.Subscription
 import com.qashyapp.qashy.db.Tables
+import com.qashyapp.qashy.db.UNCATEGORIZED
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -177,6 +178,28 @@ class SyncTest {
 
         assertTrue(given.isFailure)
         assertEquals(emptyList<String>(), a.store.members().map { it.id })
+    }
+
+    @Test
+    fun theBuiltInCategoryMadeDuringASyncIsNotedAsThisPhonesOwn() = runBlocking {
+        val a = phone("a")
+        val b = phone("b")
+        a.starts()
+        join(a, b)
+        // An expense of no category that arrives without the built-in category itself.
+        b.database.expenses().save(expense("e1", category = UNCATEGORIZED))
+        sync(a, b)
+
+        assertNotNull(a.database.categories().find(UNCATEGORIZED))
+        assertNotNull(a.database.sync().change("category", UNCATEGORIZED))
+        assertEquals(UNCATEGORIZED, a.expense("e1")?.categoryId)
+
+        // What the phone does next is still counted on from there, and gets across.
+        a.database.expenses().save(expense("e2"))
+        sync(a, b)
+        sync(a, b)
+        assertNotNull(b.expense("e2"))
+        assertNotNull(b.database.categories().find(UNCATEGORIZED))
     }
 
     @Test

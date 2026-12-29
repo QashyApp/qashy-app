@@ -7,6 +7,9 @@ import com.qashyapp.qashy.money.convert
 import com.qashyapp.qashy.rates.Rates
 import java.time.LocalDate
 
+/** Names the expense a charge becomes, so that each charge becomes one only. */
+fun paymentId(subscription: String, day: LocalDate): String = "paid:$subscription:${day.toEpochDay()}"
+
 /**
  * The expense a subscription's next charge becomes: dated the day it was due, or today when paid
  * ahead of time. Its rate is what is on the phone now, and is fetched later when it isn't that
@@ -19,7 +22,7 @@ suspend fun Subscription.payment(today: LocalDate, rates: Rates, home: String): 
     check(amount <= MOST_MINOR) { "More than an expense can hold" }
     val now = System.currentTimeMillis()
     return Expense(
-        id = "paid:$id:${due.toEpochDay()}",
+        id = paymentId(id, due),
         categoryId = categoryId,
         name = name,
         logo = logo,

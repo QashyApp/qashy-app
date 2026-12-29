@@ -72,6 +72,7 @@ import com.qashyapp.qashy.data.HomeLayout
 import com.qashyapp.qashy.data.Swipes
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Expense
+import com.qashyapp.qashy.db.UNCATEGORIZED
 import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.money.formatRounded
@@ -310,8 +311,7 @@ private fun MonthPage(
             }
         }
         item(key = "figure") {
-            val title = shown.plan?.let { budgetInSentence(it, shown.categories) }.orEmpty()
-            Figure(shown.summary, title, model.home, name, today, past, shown.unpriced)
+            Figure(shown.summary.spent, model.home, name, shown.unpriced)
         }
 
         if (model.arranging) {
@@ -484,43 +484,25 @@ internal fun RoundButton(icon: ImageVector, label: String, onClick: (() -> Unit)
     }
 }
 
-/** The big figure and the line that explains it. They head the month whatever else moves. */
+/** What the month spent, budget or none. It heads the month whatever else moves. */
 @Composable
-private fun Figure(
-    summary: MonthSummary,
-    title: String,
-    home: String,
-    month: String,
-    today: LocalDate,
-    past: Boolean,
-    unpriced: Int,
-) {
-    val standing = summary.standing
-    val left = standing?.takeIf { !past }?.left
-    val amount = left ?: summary.spent
-    // Only a change to the same figure is counted through: another month's simply shows.
-    val shown = key(month, title, left == null) { rolling(amount) }
-    val figure = formatRounded(abs(shown), home)
+private fun Figure(spent: Long, home: String, month: String, unpriced: Int) {
+    // Only a change to the same month's figure is counted through: another month's simply shows.
+    val shown = key(month) { rolling(spent) }
     Column(Modifier.fillMaxWidth()) {
-        // The word goes under a figure that leaves it no room. Read as one: "₪1,200 left".
+        // The word goes under a figure that leaves it no room. Read as one: "₪1,200 spent".
         FlowRow(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val size = if (formatRounded(abs(amount), home).length > 8) Qashy.room.longFigure else Qashy.room.figure
-            Text(figure, Modifier.alignByBaseline(), style = QashyText.number, fontSize = size, lineHeight = size * 1.1f)
+            val size = if (formatRounded(spent, home).length > 8) Qashy.room.longFigure else Qashy.room.figure
+            Text(formatRounded(shown, home), Modifier.alignByBaseline(), style = QashyText.number, fontSize = size, lineHeight = size * 1.1f)
             Text(
-                stringResource(
-                    when {
-                        left == null -> R.string.hero_spent
-                        shown < 0 -> R.string.hero_over
-                        else -> R.string.hero_left
-                    },
-                ),
+                stringResource(R.string.hero_spent),
                 Modifier.alignByBaseline(),
                 style = QashyText.number,
                 fontSize = 24.sp,
                 color = Qashy.colors.muted,
             )
         }
-        Text(explain(standing, title, home, month, today, past), Modifier.padding(top = 4.dp), color = Qashy.colors.muted)
+        Text(stringResource(R.string.spent_in, month), Modifier.padding(top = 4.dp), color = Qashy.colors.muted)
         if (unpriced > 0) Text(pluralStringResource(R.plurals.not_counted, unpriced, unpriced), color = Qashy.colors.muted)
     }
 }
@@ -540,7 +522,7 @@ private fun BudgetBlock(
 ) {
     if (standing != null) {
         val name = stringResource(R.string.budget_named, title)
-        val words = verdict(standing, home, today, past)
+        val words = verdict(standing, title, home, today, past)
         val spoken = "$name. ${words.spoken}"
         val edit = stringResource(R.string.edit)
         Box(
@@ -550,7 +532,7 @@ private fun BudgetBlock(
         ) {
             when (look) {
                 BudgetLook.Ring -> RingCard(standing, name, words.note, spoken)
-                BudgetLook.Tank -> TankCard(standing, past, words.line, spoken)
+                BudgetLook.Tank -> TankCard(standing, words.line, spoken)
                 BudgetLook.Days -> DaysCard(standing, today, past, words.line, spoken)
             }
         }
@@ -568,71 +550,39 @@ private fun BudgetBlock(
     }
 }
 
-@Composable
-private fun explain(standing: Standing?, title: String, home: String, month: String, today: LocalDate, past: Boolean): String {
-    if (standing == null) return stringResource(R.string.spent_in, month)
-    val limit = formatRounded(standing.limit.coerceAtLeast(0), home)
-    if (past) {
-        val margin = formatRounded(abs(standing.left), home)
-        val ended = if (standing.left >= 0) R.string.ended_under else R.string.ended_over
-        return stringResource(ended, margin, limit, title)
-    }
-    val of = when {
-        standing.limit <= 0 -> stringResource(R.string.used_up, title)
-        // "Weekly budget" has said it already.
-        standing.kind == BudgetKind.Week && !title.equals(stringResource(R.string.weekly), ignoreCase = true) ->
-            stringResource(R.string.of_weekly, limit, title)
-        standing.kind != BudgetKind.Custom -> stringResource(R.string.of_monthly, limit, title)
-        else -> stringResource(
-            R.string.of_custom,
-            limit,
-            title,
-            shortDate(standing.period.first, today),
-            shortDate(standing.period.last, today),
-        )
-    }
-    val carried = when {
-        standing.limit <= 0 || standing.carried == 0L -> null
-        standing.carried > 0 -> stringResource(R.string.with_carried, formatRounded(standing.carried, home))
-        else -> stringResource(R.string.without_overspent, formatRounded(-standing.carried, home))
-    }
-    val days = standing.daysLeft ?: 0
-    val perDay = formatRounded(standing.perDay, home)
-    val tail = when {
-        standing.left < 0 && days == 0 -> stringResource(R.string.over_today)
-        standing.left < 0 -> pluralStringResource(R.plurals.over_with_days, days, days)
-        standing.gone == 0 -> stringResource(R.string.not_started)
-        days > 1 -> stringResource(R.string.a_day, perDay, days)
-        days == 1 -> stringResource(R.string.last_day, perDay)
-        else -> stringResource(R.string.this_is_last_day)
-    }
-    return listOfNotNull(of, carried, tail).joinToString(" ")
-}
-
 /** What is written on the budget's card, and the same as a screen reader should hear it. */
 private class Words(val line: String, val note: String, val spoken: String)
 
+/** How the budget stands: what it has left of its amount, or how far past it. [title] names it in a sentence. */
 @Composable
-private fun verdict(standing: Standing, home: String, today: LocalDate, past: Boolean): Words {
-    val spent = stringResource(
-        R.string.spent_of,
-        formatRounded(standing.spent, home),
-        formatRounded(standing.limit.coerceAtLeast(0), home),
-    )
-    if (past) {
-        val margin = formatRounded(abs(standing.left), home)
-        val line = stringResource(if (standing.left >= 0) R.string.finished_under else R.string.finished_over, margin)
-        return Words(line, line, "$spent $line")
+private fun verdict(standing: Standing, title: String, home: String, today: LocalDate, past: Boolean): Words {
+    val limit = formatRounded(standing.limit.coerceAtLeast(0), home)
+    val margin = formatRounded(abs(standing.left), home)
+    val usedUp = !past && standing.gone != 0 && standing.limit <= 0
+    val note = when {
+        past -> stringResource(if (standing.left >= 0) R.string.finished_under else R.string.finished_over, margin)
+        standing.gone == 0 -> stringResource(R.string.starts, shortDate(standing.period.first, today))
+        usedUp && standing.left < 0 -> stringResource(R.string.used_up_over, title, margin)
+        usedUp -> stringResource(R.string.used_up, title)
+        else -> {
+            val left = stringResource(if (standing.left < 0) R.string.card_over else R.string.card_left, margin, limit)
+            when (standing.kind) {
+                BudgetKind.Week -> stringResource(R.string.card_this_week, left)
+                BudgetKind.Custom -> stringResource(R.string.card_until, left, shortDate(standing.period.last, today))
+                else -> left
+            }
+        }
     }
-    val line = if (standing.gone == 0) {
-        stringResource(R.string.starts, shortDate(standing.period.first, today))
-    } else {
-        stringResource(
-            if (standing.ahead >= 0) R.string.under_pace else R.string.over_pace,
-            formatRounded(abs(standing.ahead), home),
-        )
+    // An amount that isn't the budget's own says why.
+    val carried = when {
+        past || standing.limit <= 0 || standing.carried == 0L -> null
+        standing.carried > 0 -> stringResource(R.string.with_carried, formatRounded(standing.carried, home))
+        else -> stringResource(R.string.without_overspent, formatRounded(-standing.carried, home))
     }
-    return Words(line, stringResource(R.string.pace_note, line), "$spent $line.")
+    val full = if (carried == null) note else "${note.removeSuffix(".")}. $carried"
+    val line = if (usedUp) full else stringResource(R.string.card_line, stringResource(R.string.budget_named, title), full)
+    val spent = stringResource(R.string.spent_of, formatRounded(standing.spent, home), limit)
+    return Words(line, full, "$spent ${full.removeSuffix(".")}.")
 }
 
 @Composable
@@ -644,7 +594,7 @@ private fun ExpenseRow(model: HomeViewModel, expense: Expense, category: Categor
     // Without any rate yet there is no home figure, so the one paid shows.
     val waiting = expense.ratePending && expense.amountMinor == 0L
     val detail = listOfNotNull(
-        category?.name?.takeIf { expense.name.isNotEmpty() },
+        category?.takeIf { expense.name.isNotEmpty() && it.id != UNCATEGORIZED }?.name,
         original?.takeIf { !waiting },
         stringResource(R.string.waiting_rate).takeIf { expense.ratePending },
     ).joinToString(", ")

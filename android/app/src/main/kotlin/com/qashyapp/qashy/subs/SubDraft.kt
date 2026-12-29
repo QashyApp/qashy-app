@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.db.Subscription
+import com.qashyapp.qashy.db.UNCATEGORIZED
 import com.qashyapp.qashy.expense.Calculator
 import com.qashyapp.qashy.logo.PickedImage
 import com.qashyapp.qashy.money.fractionDigits
@@ -28,7 +29,8 @@ class SubDraft(val editing: Subscription?, home: String, today: LocalDate) {
         private set
     val name = TextFieldState(editing?.name.orEmpty())
     var logo by mutableStateOf(editing?.logo)
-    var category by mutableStateOf(editing?.categoryId)
+    /** Null for none picked, which saves it as uncategorized. */
+    var category by mutableStateOf(editing?.categoryId?.takeIf { it != UNCATEGORIZED })
 
     /** A picture picked for [logo] that isn't saved yet. */
     var picture: PickedImage? = null
@@ -40,8 +42,11 @@ class SubDraft(val editing: Subscription?, home: String, today: LocalDate) {
     var every by mutableIntStateOf(editing?.takeIf { it.cycle == Cycle.Custom }?.every ?: 2)
     var unit by mutableStateOf(editing?.takeIf { it.cycle == Cycle.Custom }?.unit ?: MONTH)
 
-    /** When the next charge falls. */
+    /** When the next charge falls. A day before today says since when it has been charged. */
     var next by mutableStateOf(editing?.due ?: today)
+
+    /** The expenses the one being edited has already paid, by their ids. */
+    var paid by mutableStateOf(emptySet<String>())
 
     var remind by mutableStateOf(editing?.remindDays != null)
     var remindDays by mutableIntStateOf(editing?.remindDays ?: 3)
@@ -64,7 +69,7 @@ class SubDraft(val editing: Subscription?, home: String, today: LocalDate) {
         expression = fromMinor(sub.priceMinor, sub.currency).plain()
         name.setTextAndPlaceCursorAtEnd(sub.name)
         logo = sub.logo
-        category = sub.categoryId
+        category = sub.categoryId.takeIf { it != UNCATEGORIZED }
         cycle = sub.cycle
         if (cycle == Cycle.Custom) {
             every = sub.every
@@ -99,17 +104,29 @@ class SubDraft(val editing: Subscription?, home: String, today: LocalDate) {
         Cycle.Custom -> every
     }
 
+    /** The day of the [index]th charge, counted from the date chosen. */
+    fun charge(index: Int): LocalDate = chargeDay(next, chosenUnit, chosenEvery, index)
+
+    /**
+     * The charges before [today] that saving marks paid, when a date in the past has been chosen.
+     * None for a date left as it was, or for a paused one, whose charges are skipped.
+     */
+    fun past(today: LocalDate): List<LocalDate> {
+        if (editing?.paused == true || next == editing?.due) return emptyList()
+        return generateSequence(0) { it + 1 }.map(::charge).takeWhile { it.isBefore(today) }.toList()
+    }
+
     /** The subscription to save, or null while an answer is missing. */
-    fun build(): Subscription? {
-        val categoryId = category ?: return null
+    fun build(today: LocalDate): Subscription? {
         val price = priceMinor
         if (price <= 0 || !named) return null
         // Its charges keep being counted from where they were unless the dates were touched.
-        val same = dated?.takeIf { it.unit == chosenUnit && it.every == chosenEvery && it.due == next }
+        // Ones to be marked paid are counted from the date chosen, which is what the sheet listed.
+        val same = dated?.takeIf { it.unit == chosenUnit && it.every == chosenEvery && it.due == next && past(today).isEmpty() }
         val now = System.currentTimeMillis()
         return Subscription(
             id = editing?.id ?: Ledger.newId(),
-            categoryId = categoryId,
+            categoryId = category ?: UNCATEGORIZED,
             name = name.text.trim().toString(),
             logo = logo,
             currency = currency,

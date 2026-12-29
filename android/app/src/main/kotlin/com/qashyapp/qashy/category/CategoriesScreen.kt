@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.category
 
+import com.qashyapp.qashy.db.UNCATEGORIZED
 import com.qashyapp.qashy.theme.held
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +49,8 @@ import com.qashyapp.qashy.ui.fadedTop
 fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
     val stored by model.categories.collectAsStateWithLifecycle(null)
     val counts by model.counts.collectAsStateWithLifecycle(null)
-    val categories = stored.orEmpty()
+    // Without the built-in one, which isn't anyone's to change.
+    val categories = stored.orEmpty().filter { it.id != UNCATEGORIZED }
     val used = counts.orEmpty().associate { it.categoryId to it.count }
     val subscriptions by model.subscriptionCounts.collectAsStateWithLifecycle(null)
     val subscribed = subscriptions.orEmpty()

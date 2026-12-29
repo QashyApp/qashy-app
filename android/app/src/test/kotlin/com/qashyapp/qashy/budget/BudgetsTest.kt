@@ -73,7 +73,6 @@ class BudgetsTest {
         val standing = Plan(trip).on(today)
         assertEquals(0, standing.gone)
         assertEquals(8, standing.daysLeft)
-        assertEquals(125, standing.perDay)
     }
 
     @Test
@@ -161,15 +160,15 @@ class BudgetsTest {
     }
 
     @Test
-    fun dayBarsShowTheDaysSpentAndWhatIsLeftForEachToCome() {
+    fun dayBarsShowTheDaysSpentAndStubsForThoseToCome() {
         val week = Plan(budget(700, "week")).on(today, spent(200, date(12, 14)))
         val bars = dayBars(week, today, headroom = 2.2f)
         assertEquals(7, bars.size)
         assertEquals(DayState.Today, bars[5].state)
         assertEquals(DayState.Ahead, bars[6].state)
-        // 200 of a top of 220, and all 500 left fit into the one day to come.
+        // 200 of a top of 220; the day to come is as low as a bar gets.
         assertEquals(200f / 220f, bars[1].height, 0.001f)
-        assertEquals(1f, bars[6].height, 0.001f)
+        assertEquals(4f / 118f, bars[6].height, 0.001f)
     }
 
     @Test
@@ -189,7 +188,7 @@ class BudgetsTest {
         assertEquals(92, ended.size)
         ended.forEach { assertEquals(0.25f, it.height, 0.001f) }
 
-        // Seen on the first day of a bar, which leaves out what its second day can take.
+        // Seen on the first day of a bar, whose second day is still to come.
         val first = date(3, 2)
         val running = dayBars(half.standing(first, first, Spending(listOf(spent(100, first))), sunday), first, headroom = 4f)
         val now = running.single { it.state == DayState.Today }
@@ -202,8 +201,6 @@ class BudgetsTest {
         val bars = dayBars(standing, today, headroom = 2.2f)
         assertEquals(100f / 220f, bars[1].height, 0.001f)
         assertEquals(50f / 220f, bars[5].height, 0.001f)
-        // All of it is over the pace, of which there is none.
-        assertEquals(-450, standing.ahead)
     }
 
     @Test

@@ -156,6 +156,7 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                                 app::setAccent,
                                 app::setBackground,
                                 app::setLook,
+                                app::setStartTab,
                                 viewModel { SecurityViewModel(container.locker, container.settings) },
                                 biometrics,
                                 container,

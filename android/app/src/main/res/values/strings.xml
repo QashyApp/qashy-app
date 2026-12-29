@@ -6,6 +6,8 @@
     <string name="tab_budget">Budget</string>
     <string name="tab_subs">Subs</string>
     <string name="tab_settings">Settings</string>
+    <string name="open_on">Open Qashy on</string>
+    <string name="open_on_note">Back from another tab goes to %1$s first, then closes Qashy.</string>
 
     <string name="theme">Theme</string>
     <string name="theme_light">Light</string>
@@ -258,31 +260,19 @@
     <string name="tile_over">, over</string>
     <string name="previous_month">Previous month</string>
     <string name="next_month">Next month</string>
-    <string name="hero_left">left</string>
-    <string name="hero_over">over</string>
     <string name="hero_spent">spent</string>
     <string name="spent_in">in %1$s, from the expenses you logged.</string>
-    <string name="of_weekly">of your %1$s %2$s budget this week.</string>
-    <string name="of_monthly">of your %1$s %2$s budget.</string>
-    <string name="of_custom">of your %1$s %2$s budget, %3$s to %4$s.</string>
+    <string name="card_left">%1$s left of %2$s</string>
+    <string name="card_over">%1$s over your %2$s</string>
+    <string name="card_this_week">%1$s this week</string>
+    <string name="card_until">%1$s until %2$s</string>
+    <string name="card_line">%1$s: %2$s</string>
     <string name="used_up">Earlier overspending used up your %1$s budget.</string>
+    <string name="used_up_over">Earlier overspending used up your %1$s budget. %2$s over.</string>
     <string name="with_carried">%1$s of it carried over.</string>
     <string name="without_overspent">It is %1$s short after overspending before.</string>
-    <string name="ended_under">%1$s under your %2$s %3$s budget.</string>
-    <string name="ended_over">%1$s over your %2$s %3$s budget.</string>
     <string name="not_started">It has not started yet.</string>
-    <string name="over_today">Over budget.</string>
-    <plurals name="over_with_days">
-        <item quantity="one">Over budget with %1$d day to go.</item>
-        <item quantity="other">Over budget with %1$d days to go.</item>
-    </plurals>
-    <string name="a_day">About %1$s a day for %2$d more days.</string>
-    <string name="last_day">About %1$s for the last day.</string>
-    <string name="this_is_last_day">This is the last day.</string>
     <string name="budget_named">%1$s budget</string>
-    <string name="under_pace">%1$s under pace</string>
-    <string name="over_pace">%1$s over pace</string>
-    <string name="pace_note">%1$s. The mark shows even pace.</string>
     <string name="finished_under">Finished %1$s under.</string>
     <string name="finished_over">Finished %1$s over.</string>
     <string name="spent_of">%1$s spent of %2$s.</string>
@@ -295,10 +285,12 @@
     </plurals>
     <string name="waiting_rate">waiting for the day\'s rate</string>
     <string name="added_to">Added %1$s to %2$s</string>
+    <string name="added_only">Added %1$s</string>
     <string name="deleted">Deleted %1$s</string>
 
     <string name="more_currencies">More</string>
     <string name="pick_date">Pick the day</string>
+    <string name="named_day">%1$s, %2$s</string>
     <string name="choose_logo">Choose an icon or logo</string>
     <string name="name_optional">Name (optional)</string>
     <string name="new_category_short">New</string>
@@ -306,6 +298,7 @@
     <string name="need_positive">Amount must be above zero</string>
     <string name="need_category">Pick a category</string>
     <string name="add_to">Add %1$s to %2$s</string>
+    <string name="add_only">Add %1$s</string>
     <string name="rate_waiting">No rate yet. Tap to type the figure.</string>
     <string name="rate_typed">%1$s, as you typed it.</string>
     <string name="rate_old">About %1$s at an earlier rate. Tap to correct.</string>
@@ -370,7 +363,6 @@
     <string name="carry_over">Carry over</string>
     <string name="carry_over_detail">What is left, or overspent, moves to the next one</string>
     <string name="name_hint">Name, or \"%1$s\"</string>
-    <string name="even_pace">even pace</string>
     <string name="today_on">Today, %1$s</string>
     <string name="budget_look">Budget look</string>
     <string name="look_ring">Ring</string>
@@ -471,6 +463,13 @@
     <string name="resumed_notice">%1$s resumed</string>
     <string name="paid_notice">%1$s added to expenses</string>
     <string name="paid_before_notice">%1$s was paid already. Moved to the next date.</string>
+    <string name="past_added_notice">%1$s: past charges added to expenses</string>
+    <string name="past_paid">Marked paid: adds %1$s on %2$s. Next charge %3$s.</string>
+    <plurals name="past_paid_many">
+        <item quantity="one">Marked paid: adds %1$d expense of %2$s, %3$s to %4$s. Next charge %5$s.</item>
+        <item quantity="other">Marked paid: adds %1$d expenses of %2$s, %3$s to %4$s. Next charge %5$s.</item>
+    </plurals>
+    <string name="next_charge_is">Next charge %1$s.</string>
     <string name="skipped_notice">%1$s skipped</string>
     <string name="new_sub">New sub</string>
     <string name="edit_sub">Edit sub</string>
@@ -503,7 +502,7 @@
 
     <!-- Widgets -->
     <string name="widget_subs">Upcoming subscriptions</string>
-    <string name="widget_budget_description">What is left of your budget, with a button to add an expense.</string>
+    <string name="widget_budget_description">What you have spent against your budget, with a button to add an expense.</string>
     <string name="widget_subs_description">Your next subscription charges.</string>
     <string name="widget_look">Widget look</string>
     <string name="widget_preview">Preview of the widget</string>
@@ -526,12 +525,10 @@
     <string name="sample_internet">Internet</string>
     <string name="sample_gym">Gym</string>
     <string name="look_bar">Bar</string>
-    <string name="widget_left_of">left of %1$s</string>
-    <string name="widget_over_of">over %1$s</string>
+    <string name="widget_spent_of">spent of %1$s</string>
     <string name="widget_this_week">this week</string>
     <string name="widget_this_month">this month</string>
     <string name="widget_until">until %1$s</string>
-    <string name="widget_a_day">%1$s a day</string>
     <string name="widget_over_budget">Over budget</string>
     <string name="widget_last_day">Last day</string>
     <plurals name="widget_days_left">

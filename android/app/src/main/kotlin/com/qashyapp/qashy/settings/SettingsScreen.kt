@@ -3,6 +3,7 @@ package com.qashyapp.qashy.settings
 import android.content.pm.PackageManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -34,6 +35,8 @@ import com.qashyapp.qashy.backup.DataSection
 import com.qashyapp.qashy.budget.BudgetViewModel
 import com.qashyapp.qashy.category.CategoriesViewModel
 import com.qashyapp.qashy.data.Settings
+import com.qashyapp.qashy.data.StartTab
+import com.qashyapp.qashy.db.UNCATEGORIZED
 import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.sync.SyncSection
 import com.qashyapp.qashy.sync.SyncViewModel
@@ -43,6 +46,7 @@ import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.rounded
 import com.qashyapp.qashy.ui.DialogButton
 import com.qashyapp.qashy.ui.Icons
+import com.qashyapp.qashy.ui.Segmented
 import com.qashyapp.qashy.ui.SwitchRow
 import com.qashyapp.qashy.ui.TabScreen
 import com.qashyapp.qashy.ui.rememberConfirm
@@ -57,6 +61,7 @@ fun SettingsScreen(
     backup: BackupViewModel,
     sync: SyncViewModel?,
     passwordOn: Boolean,
+    onStartTab: (StartTab) -> Unit,
     onCategories: () -> Unit,
     onAppearance: () -> Unit,
 ) {
@@ -64,8 +69,9 @@ fun SettingsScreen(
     var credits by rememberSaveable { mutableStateOf(false) }
     TabScreen(stringResource(R.string.tab_settings)) {
         LinkRow(stringResource(R.string.appearance), "", onAppearance, above = 0.dp)
+        StartCard(settings.startTab, onStartTab)
         HistoryCard(settings.preserveHistory, budgets)
-        LinkRow(stringResource(R.string.categories), all?.size?.toString().orEmpty(), onCategories)
+        LinkRow(stringResource(R.string.categories), all?.count { it.id != UNCATEGORIZED }?.toString().orEmpty(), onCategories)
         SecuritySection(settings, security, biometrics)
         SyncSection(sync, backup, settings.backgroundSync, settings.instantSync, passwordOn, settings.pairAgain)
         DataSection(backup)
@@ -74,6 +80,40 @@ fun SettingsScreen(
     }
     if (credits) CreditsSheet(onDismiss = { credits = false })
 }
+
+/** The tab Qashy opens on. */
+@Composable
+private fun StartCard(start: StartTab, onStart: (StartTab) -> Unit) {
+    Column(
+        Modifier
+            .padding(top = Qashy.room.between)
+            .fillMaxWidth()
+            .pane(Qashy.colors.card, rounded(28.dp))
+            .padding(Qashy.room.inside),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(stringResource(R.string.open_on), fontWeight = FontWeight.SemiBold)
+        Segmented(
+            options = StartTab.entries,
+            selected = start,
+            label = { stringResource(it.label) },
+            onSelect = onStart,
+        )
+        Text(
+            stringResource(R.string.open_on_note, stringResource(start.label)),
+            color = Qashy.colors.muted,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+        )
+    }
+}
+
+private val StartTab.label
+    get() = when (this) {
+        StartTab.Home -> R.string.tab_home
+        StartTab.Budget -> R.string.tab_budget
+        StartTab.Subs -> R.string.tab_subs
+    }
 
 /** Which Qashy this is, for telling one build from another. */
 @Composable

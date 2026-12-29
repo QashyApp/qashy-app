@@ -208,7 +208,10 @@ class SubsViewModel(
 
     fun edit(sub: Subscription) {
         today = LocalDate.now()
-        draft = SubDraft(sub, home, today)
+        val opened = SubDraft(sub, home, today)
+        draft = opened
+        // For saying what a day chosen in the past would add.
+        viewModelScope.write(ledger, notices) { opened.paid = ledger.paymentIds(sub.id).toSet() }
     }
 
     /** A new subscription's sheet, filled in as this one: nothing is added until it is saved. */
@@ -226,12 +229,19 @@ class SubsViewModel(
         this.draft = null
         viewModelScope.launch {
             try {
-                val sub = draft.build() ?: return@launch
-                ledger.saveSubscription(sub, draft.picture?.takeIf { it.id == sub.logo })
-                reminders.dismiss(sub.id)
-                dropNotice(sub.id)
-                // What an edit replaced is gone for good.
-                ledger.clean()
+                val today = LocalDate.now()
+                val sub = draft.build(today) ?: return@launch
+                val picture = draft.picture?.takeIf { it.id == sub.logo }
+                val past = draft.past(today)
+                if (past.isEmpty()) {
+                    ledger.saveSubscription(sub, picture)
+                    reminders.dismiss(sub.id)
+                    dropNotice(sub.id)
+                    // What an edit replaced is gone for good.
+                    ledger.clean()
+                } else {
+                    saveWithPast(sub, past.size, draft.editing, picture)
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -246,6 +256,35 @@ class SubsViewModel(
                 }
             }
         }
+    }
+
+    /**
+     * Saves [sub] with its first [count] charges, which are in the past, marked paid. Undo takes it all
+     * back. [paused] is its title when this was done by pausing it, which is then what is said.
+     */
+    private suspend fun saveWithPast(
+        sub: Subscription,
+        count: Int,
+        before: Subscription?,
+        picture: PickedImage?,
+        paused: String? = null,
+    ) {
+        val today = LocalDate.now()
+        val payments = List(count) { sub.copy(settled = it).payment(today, rates, home) }
+        val title = paused ?: sub.name.ifEmpty { ledger.categoryName(sub.categoryId) }
+        // Undo gives back what it was, picture and all.
+        val kept = before?.let { picture(it) }
+        val added = ledger.saveWithPayments(sub.copy(settled = count), payments, picture)
+        reminders.dismiss(sub.id)
+        dropNotice(sub.id)
+        if (added.isEmpty() && paused == null) return ledger.clean()
+        val said = if (paused == null) R.string.past_added_notice else R.string.paused_notice
+        notices.show(
+            Notice(said, title, about = setOf(sub.id) + added, undo = {
+                ledger.unsaveSubscription(sub.id, before, added, kept)
+            }),
+        )
+        if (payments.any { it.ratePending }) viewModelScope.launch { rates.fillPending(ledger, home) }
     }
 
     fun delete(sub: Subscription, title: String) {
@@ -264,8 +303,17 @@ class SubsViewModel(
         val saved = draft.editing ?: return
         if (this.draft !== draft) return
         this.draft = null
-        val edited = draft.build() ?: saved
-        togglePause(saved, title, edited, draft.picture?.takeIf { it.id == edited.logo })
+        val today = LocalDate.now()
+        val built = draft.build(today)
+        val edited = built ?: saved
+        val picture = draft.picture?.takeIf { it.id == edited.logo }
+        val past = draft.past(today)
+        // Pausing saves too, so the charges the sheet said it would add are added.
+        if (built != null && !saved.paused && past.isNotEmpty()) {
+            change(saved) { saveWithPast(built.copy(paused = true), past.size, saved, picture, title) }
+        } else {
+            togglePause(saved, title, edited, picture)
+        }
     }
 
     fun togglePause(sub: Subscription, title: String, edited: Subscription = sub, picture: PickedImage? = null) {

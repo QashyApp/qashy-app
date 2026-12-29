@@ -4,7 +4,6 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -28,11 +27,9 @@ import com.qashyapp.qashy.theme.DropRimFaint
 import com.qashyapp.qashy.theme.DropSheen
 import com.qashyapp.qashy.theme.Glass
 import com.qashyapp.qashy.theme.QashyColors
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /** How solid a drop of colored glass is on a widget: what is written on it must still read. */
 private const val DROP = 0.88f
@@ -187,35 +184,22 @@ internal class Painter(
     private fun stroke(width: Float, color: Int) = line.also {
         it.strokeWidth = width
         it.color = color
-        it.pathEffect = null
     }
 
-    /** A track filled to [share], with a line across it at [mark]. */
-    fun bar(left: Float, top: Float, right: Float, thick: Float, share: Float, track: Int, color: Int, mark: Float?, markColor: Int) {
+    /** A track filled to [share]. */
+    fun bar(left: Float, top: Float, right: Float, thick: Float, share: Float, track: Int, color: Int) {
         box(left, top, right, top + thick, thick / 2, track)
         val end = left + (right - left) * share.coerceIn(0f, 1f)
         if (end > left) box(left, top, max(end, left + thick), top + thick, thick / 2, color)
-        if (mark != null) {
-            val x = left + (right - left) * mark.coerceIn(0f, 1f)
-            canvas.drawLine(x, top - 2, x, top + thick + 2, stroke(2.5f, markColor))
-        }
     }
 
-    /** A circle [across] wide, filled clockwise from the top to [share], with a mark at [mark]. */
-    fun ring(cx: Float, cy: Float, across: Float, share: Float, track: Int, color: Int, mark: Float?, markColor: Int) {
+    /** A circle [across] wide, filled clockwise from the top to [share]. */
+    fun ring(cx: Float, cy: Float, across: Float, share: Float, track: Int, color: Int) {
         val thick = across * 0.11f
         val r = (across - thick) / 2
         val round = RectF(cx - r, cy - r, cx + r, cy + r)
         canvas.drawArc(round, 0f, 360f, false, stroke(thick, track))
         if (share > 0f) canvas.drawArc(round, -90f, share.coerceAtMost(1f) * 360, false, stroke(thick, color))
-        if (mark != null) {
-            val angle = mark * 2 * Math.PI - Math.PI / 2
-            val x = cos(angle).toFloat()
-            val y = sin(angle).toFloat()
-            val inner = r - thick / 2 - 1
-            val outer = r + thick / 2 + 1
-            canvas.drawLine(cx + x * inner, cy + y * inner, cx + x * outer, cy + y * outer, stroke(2.5f, markColor))
-        }
     }
 
     /** The liquid of the tank look, standing [level] high, with its wavy top. Returns its shape. */
@@ -253,39 +237,11 @@ internal class Painter(
         canvas.restore()
     }
 
-    /** A dashed line at [y], from [from] to the right edge. */
-    fun dashes(y: Float, color: Int, from: Float = 0f) {
-        val paint = stroke(2f, color)
-        paint.strokeCap = Paint.Cap.BUTT
-        paint.pathEffect = DashPathEffect(floatArrayOf(6f, 4f), 0f)
-        canvas.save()
-        canvas.clipPath(card())
-        canvas.drawPath(Path().apply { moveTo(from, y); lineTo(width, y) }, paint)
-        canvas.restore()
-        paint.strokeCap = Paint.Cap.ROUND
-    }
-
-    /** One bar of the day chart: rounder at the top, and only an outline for a day to come. */
-    fun dayBar(left: Float, top: Float, right: Float, bottom: Float, color: Int, outline: Boolean) {
-        val inset = if (outline) 0.75f else 0f
-        val path = Path().apply {
-            addRoundRect(
-                left + inset,
-                min(top + inset, bottom - inset),
-                right - inset,
-                bottom - inset,
-                floatArrayOf(4f, 4f, 4f, 4f, 2f, 2f, 2f, 2f),
-                Path.Direction.CW,
-            )
-        }
-        if (outline) {
-            val paint = stroke(1.5f, color)
-            paint.pathEffect = DashPathEffect(floatArrayOf(4f, 3f), 0f)
-            canvas.drawPath(path, paint)
-        } else {
-            fill.color = color
-            canvas.drawPath(path, fill)
-        }
+    /** One bar of the day chart: rounder at the top. */
+    fun dayBar(left: Float, top: Float, right: Float, bottom: Float, color: Int) {
+        fill.color = color
+        val corners = floatArrayOf(4f, 4f, 4f, 4f, 2f, 2f, 2f, 2f)
+        canvas.drawPath(Path().apply { addRoundRect(left, top, right, bottom, corners, Path.Direction.CW) }, fill)
     }
 
     /** The add button: a rounded square [across] wide with its right edge and top at the given point. */

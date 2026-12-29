@@ -43,12 +43,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -323,11 +323,17 @@ fun openingFocus(instead: suspend () -> Boolean = { false }): FocusRequester {
 @Composable
 fun Modifier.fadedEdges(state: ScrollableState, color: Color, bottom: Boolean = true): Modifier {
     val glass = Qashy.glass != null
-    // Built on its own: hung on this chain, the chain would be taken twice.
-    val drawn = Modifier.drawWithContent {
+    return drawWithContent {
+        val above = state.canScrollBackward
+        val below = bottom && state.canScrollForward
+        // Under glass a band takes away from what is drawn, so that needs a layer of its own. Not a
+        // compositing layer: one stays blank if it is first drawn while a sheet growing out of the +
+        // still clips it away.
+        val layered = glass && (above || below)
+        if (layered) drawContext.canvas.saveLayer(Rect(Offset.Zero, size), Paint())
         drawContent()
         val edge = 16.dp.toPx()
-        // Under glass the band takes away from what is drawn; flat, it paints over it.
+        // Flat, the band paints over what is drawn instead.
         val solid = if (glass) Color.Black else color
         val clear = solid.copy(alpha = 0f)
         fun band(from: Color, to: Color, top: Float) {
@@ -335,14 +341,10 @@ fun Modifier.fadedEdges(state: ScrollableState, color: Color, bottom: Boolean = 
             val mode = if (glass) BlendMode.DstIn else BlendMode.SrcOver
             drawRect(brush, Offset(0f, top), Size(size.width, edge), blendMode = mode)
         }
-        if (state.canScrollBackward) band(if (glass) clear else solid, if (glass) solid else clear, 0f)
-        if (bottom && state.canScrollForward) band(if (glass) solid else clear, if (glass) clear else solid, size.height - edge)
+        if (above) band(if (glass) clear else solid, if (glass) solid else clear, 0f)
+        if (below) band(if (glass) solid else clear, if (glass) clear else solid, size.height - edge)
+        if (layered) drawContext.canvas.restore()
     }
-    if (!glass) return then(drawn)
-    return graphicsLayer {
-        val fading = state.canScrollBackward || bottom && state.canScrollForward
-        compositingStrategy = if (fading) CompositingStrategy.Offscreen else CompositingStrategy.Auto
-    }.then(drawn)
 }
 
 /** The top of a screen, where what scrolls up fades out. */

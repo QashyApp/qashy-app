@@ -43,6 +43,15 @@ data class BudgetCategory(val budgetId: String, val categoryId: String)
 @Entity(tableName = "budget_limit", primaryKeys = ["budgetId", "until"])
 data class BudgetLimit(val budgetId: String, val until: Long, val amountMinor: Long)
 
+/**
+ * The category of what was given none. It is built in: made when first needed and never offered for
+ * picking, and an ordinary record otherwise, so that backups and other phones know it.
+ */
+const val UNCATEGORIZED = "uncategorized"
+
+/** Its place is after any category of one's own, where a phone that lists it with the rest shows it. */
+val uncategorized = Category(UNCATEGORIZED, "Uncategorized", "icon:none", 1_000_000, 0, 0)
+
 @Entity(tableName = "category")
 data class Category(
     @PrimaryKey val id: String,
@@ -209,8 +218,11 @@ interface CategoryDao {
     @Query("SELECT COUNT(*) FROM category")
     suspend fun count(): Int
 
-    @Query("SELECT COALESCE(MAX(position), -1) FROM category")
+    @Query("SELECT COALESCE(MAX(position), -1) FROM category WHERE id != '$UNCATEGORIZED'")
     suspend fun lastPosition(): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfMissing(category: Category)
 
     @Upsert
     suspend fun save(category: Category)
@@ -259,10 +271,6 @@ interface ExpenseDao {
 
     @Query("SELECT day, categoryId, SUM(amountMinor) AS total FROM expense GROUP BY day, categoryId")
     suspend fun totals(): List<DayTotal>
-
-    /** The category of the expense written down last, leaving out subscription charges. */
-    @Query("SELECT categoryId FROM expense WHERE subscriptionId IS NULL ORDER BY createdAt DESC LIMIT 1")
-    fun watchLastCategory(): Flow<String?>
 
     @Query(
         "SELECT currency FROM (SELECT currency, createdAt FROM expense " +
@@ -365,6 +373,25 @@ interface SubscriptionDao {
         if (!paid) saveExpense(expense)
         save(next)
         return !paid
+    }
+
+    /**
+     * A subscription saved together with the charges it made before now. A charge that has its
+     * expense already keeps it. Returns the ids of the expenses that are new.
+     */
+    @Transaction
+    suspend fun saveWithPayments(subscription: Subscription, payments: List<Expense>): List<String> {
+        val new = payments.filterNot { hasExpense(it.id) }
+        new.forEach { saveExpense(it) }
+        save(subscription)
+        return new.map { it.id }
+    }
+
+    /** Takes that back: the [added] expenses go, and the subscription is as it was [before]. */
+    @Transaction
+    suspend fun unsaveWithPayments(id: String, before: Subscription?, added: List<String>) {
+        added.forEach { deleteExpense(it) }
+        if (before == null) deleteRow(id) else save(before)
     }
 
     @Transaction
@@ -482,7 +509,8 @@ interface BackupDao {
 
     @Query(
         "SELECT (SELECT COUNT(*) FROM expense) AS expenses, (SELECT COUNT(*) FROM budget) AS budgets, " +
-            "(SELECT COUNT(*) FROM subscription) AS subscriptions, (SELECT COUNT(*) FROM category) AS categories",
+            "(SELECT COUNT(*) FROM subscription) AS subscriptions, " +
+            "(SELECT COUNT(*) FROM category WHERE id != '$UNCATEGORIZED') AS categories",
     )
     suspend fun counts(): Counts
 
