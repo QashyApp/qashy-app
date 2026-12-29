@@ -16,7 +16,7 @@ android {
 
     defaultConfig {
         applicationId = "com.qashyapp.qashy"
-        minSdk = 36
+        minSdk = 33
         targetSdk = 37
         versionCode = providers.environmentVariable("QASHY_VERSION_CODE").orNull?.toInt() ?: 1
         versionName = appVersion
@@ -38,6 +38,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // Phones are ARM. Leaving out the x86 copies of the native libraries keeps the download small.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             // Without the signing key, a debug key keeps the APK installable.
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
@@ -46,15 +48,18 @@ android {
 
     buildFeatures { compose = true }
 
-    // A virtual phone for the encryption tests, at the oldest Android the app supports.
+    // Virtual phones for the tests that need one: the oldest Android the app supports, one still
+    // without the post-quantum exchange, and the first that has it.
     testOptions {
         managedDevices {
             localDevices {
-                create("phone") {
-                    device = "Pixel 6"
-                    apiLevel = 36
-                    systemImageSource = "aosp-atd"
-                    testedAbi = "x86_64"
+                mapOf("phone33" to 33, "phone" to 36, "phone37" to 37).forEach { (name, level) ->
+                    create(name) {
+                        device = "Pixel 6"
+                        apiLevel = level
+                        systemImageSource = "aosp-atd"
+                        testedAbi = "x86_64"
+                    }
                 }
             }
         }
@@ -77,6 +82,8 @@ dependencies {
     implementation(libs.sqlite)
     implementation(libs.sqlcipher)
     implementation(libs.argon2kt)
+    // The post-quantum exchange for sync, on phones older than Android 17.
+    implementation(libs.conscrypt)
     testImplementation(libs.junit)
     // Android's own JSON reader is only a stub on the computer running the tests.
     testImplementation(libs.json)

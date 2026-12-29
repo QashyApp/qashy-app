@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.sync
 
+import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import java.io.ByteArrayOutputStream
@@ -37,7 +38,7 @@ class SecureChannelTest {
         stranger.erase()
     }
 
-    private fun channel(of: Identity) = SecureChannel(of.keyManager()) { postQuantum() }
+    private fun channel(of: Identity, encryption: Encryption = postQuantum) = SecureChannel(of.keyManager(), encryption)
 
     private val loopback: InetAddress = InetAddress.getLoopbackAddress()
 
@@ -119,10 +120,33 @@ class SecureChannelTest {
     @Test
     fun aCallWithoutThePostQuantumExchangeFails() {
         val (address, heard) = answering(channel(tablet), { true }) { it.inputStream.receive() }
-        val ordinary = SecureChannel(phone.keyManager()) {}
+        val ordinary = SecureChannel(phone.keyManager(), object : Encryption {})
 
         assertThrows(IOException::class.java) { ordinary.connect(address) { true } }
         assertThrows(ExecutionException::class.java) { heard.get(10, TimeUnit.SECONDS) }
+    }
+
+    /** A phone on Android 13 to 16 talking to one on 17, whichever of them calls. */
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    fun theCarriedLibraryAndAndroidsOwnUnderstandEachOther() {
+        val phoneKey = phone.publicKey()
+        val tabletKey = tablet.publicKey()
+        listOf(CarriedEncryption to OwnEncryption, OwnEncryption to CarriedEncryption).forEach { (calling, answering) ->
+            val (address, heard) = answering(channel(tablet, answering), { it == phoneKey }) { socket ->
+                socket.outputStream.send(socket.inputStream.receive())
+                socket.peerKey
+            }
+            val wire = Listener(address)
+
+            channel(phone, calling).connect(wire.address) { it == tabletKey }.use { socket ->
+                socket.outputStream.send(JSONObject().put("from", "phone"))
+                assertEquals("phone", socket.inputStream.receive().getString("from"))
+            }
+
+            assertEquals(phoneKey, heard.get(10, TimeUnit.SECONDS))
+            assertEquals(0x11ec, wire.groupChosen())
+        }
     }
 
     @Test

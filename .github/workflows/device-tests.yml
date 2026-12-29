@@ -28,6 +28,11 @@ concurrency:
 
 jobs:
   phone:
+    # The oldest Android the app supports, the one in between and the newest sync encryption.
+    strategy:
+      fail-fast: false
+      matrix:
+        phone: [phone33, phone, phone37]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:
@@ -50,7 +55,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Test
-        run: ./gradlew :app:phoneDebugAndroidTest -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+        run: ./gradlew :app:${{ matrix.phone }}DebugAndroidTest -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
 
       # The log names no assertion, so say which tests failed and why.
       - name: Show what failed

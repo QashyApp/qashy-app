@@ -11,7 +11,6 @@ import com.qashyapp.qashy.db.QashyDatabase
 import com.qashyapp.qashy.lock.Locker
 import java.net.ServerSocket
 import java.net.Socket
-import javax.net.ssl.SSLParameters
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -57,7 +56,7 @@ class SyncHub(
     private val nearby by lazy { Nearby(context) }
 
     /** Made for each use: erasing deletes the key, and the next pairing makes a new one. */
-    private fun channel() = SecureChannel(identity.keyManager(), SSLParameters::postQuantum)
+    private fun channel() = SecureChannel(identity.keyManager(), postQuantum)
 
     /** One call at a time: two would only send the same things twice. */
     private val calls = Mutex()
