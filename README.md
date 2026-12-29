@@ -2,7 +2,7 @@
 
 A private, minimal budgeting app for Android.
 
-<a href="https://fdroid.link/#https://qashyapp.github.io/qashy-app/fdroid/repo"><img src=".github/badges/fdroid.svg" alt="Add to F-Droid" height="56"></a>
+<a href="https://fdroid.link/#https://qashyapp.github.io/qashy-app/fdroid/repo?fingerprint=65B85F2167C4E0B5A1C21BD93629BAF4BB851D966AF391258DB12984CEF42A19"><img src=".github/badges/fdroid.svg" alt="Add to F-Droid" height="56"></a>
 <a href="https://qashyapp.github.io/qashy-app/obtainx/"><img src=".github/badges/obtainx.svg" alt="Add to ObtainX" height="56"></a>
 
 Needs Android 16 or newer. The APK is also on the [latest release](https://github.com/QashyApp/qashy-app/releases/latest).
