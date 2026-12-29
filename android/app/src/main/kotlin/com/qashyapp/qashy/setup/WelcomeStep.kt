@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,7 +78,9 @@ internal fun WelcomeStep(problem: Int?, onStart: () -> Unit, onRestore: () -> Un
             val top = if (wide) 0f else -48.dp.toPx()
             // The drawing ends nine tenths of the way down its square, above which the name starts.
             val clear = (nameTop - top) / 0.9f
-            val side = if (wide) size.height else minOf(size.width * 1.385f, size.height * 0.64f, clear)
+            // A name scrolled above the top leaves no room, and a drawing cannot have a negative side.
+            val side = (if (wide) size.height else minOf(size.width * 1.385f, size.height * 0.64f, clear))
+                .coerceAtLeast(0f)
             val left = if (wide) size.width - side * 0.95f else -side * 0.219f
             val t = entry.value
             val grow = 0.8f + 0.2f * t
@@ -88,11 +93,14 @@ internal fun WelcomeStep(problem: Int?, onStart: () -> Unit, onRestore: () -> Un
                 with(mark) { draw(Size(side, side), alpha = t.coerceIn(0f, 1f), colorFilter = tint) }
             }
         }
+        val scroll = rememberScrollState()
         Column(
             Modifier
                 .align(Alignment.BottomStart)
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
+                .statusBarsPadding()
+                .verticalScroll(scroll)
                 .navigationBarsPadding()
                 .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

@@ -9,6 +9,7 @@ import com.qashyapp.qashy.db.Change
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.db.Image
 import com.qashyapp.qashy.db.Member
+import com.qashyapp.qashy.db.PENDING_PEER
 import com.qashyapp.qashy.db.Peer
 import com.qashyapp.qashy.db.QashyDatabase
 import com.qashyapp.qashy.db.Shared
@@ -17,6 +18,7 @@ import com.qashyapp.qashy.db.Tables
 import com.qashyapp.qashy.db.UNCATEGORIZED
 import com.qashyapp.qashy.db.uncategorized
 import java.util.UUID
+import java.util.concurrent.ThreadLocalRandom
 
 /** The kinds that are the user's records, which a restore replaces. */
 private val RECORDS = setOf("category", "expense", "budget", "subscription")
@@ -33,7 +35,7 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
 
     suspend fun members(): List<Member> = dao.members()
 
-    suspend fun peers(): List<Peer> = dao.peers()
+    suspend fun peers(): List<Peer> = dao.peers().filterNot { it.id.startsWith(PENDING_PEER) }
 
     suspend fun shared(): Map<String, String> = dao.shared().associate { it.name to it.value }
 
@@ -69,10 +71,14 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
 
     /** [phone] has said it holds everything up to [since], so it has the deletions among that. */
     suspend fun confirm(phone: String, since: Long) = database.withWriteTransaction {
+        confirmDeletions(phone, since)
+        purge()
+    }
+
+    private suspend fun confirmDeletions(phone: String, since: Long) {
         dao.deletions()
             .filter { it.seq <= since && phone !in it.seenBy.split(' ') }
             .forEach { dao.save(it.copy(seenBy = union(it.seenBy, phone))) }
-        purge()
     }
 
     /**
@@ -91,9 +97,9 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
 
     /**
      * Replaces everything here with [from]'s records, on joining its group. This phone keeps only its
-     * own id.
+     * own id. Returns its numbering once the group's records are in.
      */
-    suspend fun adopt(batch: Batch, from: String) = database.withWriteTransaction {
+    suspend fun adopt(batch: Batch, from: String): Long = database.withWriteTransaction {
         applying(true)
         database.backup().replace(Tables())
         dao.forgetChanges()
@@ -101,18 +107,51 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
         dao.deletePeers()
         dao.deleteAllShared()
         merge(batch, from)
+        dao.state().seq
     }
 
     /**
      * Brings [other] into the group. With no group yet, starts one of [me] and [other], holding the
-     * [settings] they are to share.
+     * [settings] they are to share. A new member gets a local-only marker, cleared when the handover
+     * finishes, so an interrupted pair can be cleaned up on the next opening. Returns the marker's
+     * token, or null when [other] was already a successfully paired member.
      */
-    suspend fun admit(me: Member, other: Member, settings: Map<String, String>) = database.withWriteTransaction {
-        if (dao.members().isEmpty()) {
-            dao.save(me)
-            settings.forEach { (name, value) -> dao.save(Shared(name, value)) }
+    suspend fun admit(me: Member, other: Member, settings: Map<String, String>): Long? =
+        database.withWriteTransaction {
+            if (dao.members().isEmpty()) {
+                dao.save(me)
+                settings.forEach { (name, value) -> dao.save(Shared(name, value)) }
+            }
+            val marker = dao.peers().firstOrNull { it.id == pendingId(other.id) }
+            val exists = dao.members().any { it.id == other.id }
+            val token = if (!exists || marker != null) {
+                ThreadLocalRandom.current().nextLong().also { token ->
+                    dao.save(Peer(pendingId(other.id), token, 0))
+                }
+            } else {
+                // A phone already paired stays a member even if a later pairing is cut off.
+                null
+            }
+            dao.save(other)
+            token
         }
-        dao.save(other)
+
+    /** Marks a handover as complete and clears [other]'s pending marker in the same transaction. */
+    suspend fun finishHandover(other: String, since: Long, got: Long) = database.withWriteTransaction {
+        dao.deletePeer(pendingId(other))
+        confirmDeletions(other, since)
+        dao.save(Peer(other, got, System.currentTimeMillis()))
+        purge()
+    }
+
+    /** Takes back a pending admission if this attempt is still the one that is pending. */
+    suspend fun unadmit(phone: String, token: Long) = database.withWriteTransaction {
+        val marker = dao.peers().firstOrNull { it.id == pendingId(phone) } ?: return@withWriteTransaction
+        if (marker.got != token) return@withWriteTransaction
+        dao.deletePeer(marker.id)
+        dao.deleteMember(phone)
+        dao.deletePeer(phone)
+        settle(dao.state().phone)
     }
 
     /** Keeps the group told whether this phone's records are behind a password. */
@@ -140,6 +179,7 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
     suspend fun remove(phone: String) = database.withWriteTransaction {
         dao.deleteMember(phone)
         dao.deletePeer(phone)
+        dao.deletePeer(pendingId(phone))
         settle(dao.state().phone)
     }
 
@@ -166,6 +206,8 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
     }
 
     private fun newId() = UUID.randomUUID().toString().replace("-", "")
+
+    private fun pendingId(phone: String) = PENDING_PEER + phone
 
     /** Forgets the group and keeps the records. */
     suspend fun leave() = database.withWriteTransaction { forgetGroup() }

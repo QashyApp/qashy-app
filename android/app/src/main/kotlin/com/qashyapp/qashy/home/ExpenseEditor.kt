@@ -42,6 +42,7 @@ fun ExpenseEditor(model: HomeViewModel, categories: CategoriesViewModel, rates: 
             category = null,
             others = all,
             expenses = 0,
+            model = categories,
             onSave = { name, logo, picture ->
                 val before = draft.category
                 draft.category = categories.save(null, name, logo, picture) {

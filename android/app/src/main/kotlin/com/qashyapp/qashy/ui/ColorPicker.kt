@@ -105,7 +105,7 @@ fun ColorPickerSheet(
     onDismiss: () -> Unit,
     onDrag: (Int) -> Unit = {},
     note: @Composable (Color) -> String? = { null },
-) = Sheet(title, onDismiss) { close -> Picker(color, ready, onPick, onDrag, note) { close {} } }
+) = Sheet(title, onDismiss) { close -> Picker(color, ready, onPick, onDrag, note) { close(onDismiss) } }
 
 @Composable
 private fun ColumnScope.Picker(

@@ -118,7 +118,6 @@ fun SubSheet(
             button = {
                 val need = when {
                     draft.priceMinor <= 0 -> if (draft.expression.isEmpty()) R.string.need_amount else R.string.need_positive
-                    !draft.named -> R.string.need_name_or_logo
                     else -> null
                 }
                 SaveFailed(draft.failures > 0)
@@ -194,7 +193,7 @@ fun SubSheet(
             LogoAndName(
                 draft.logo ?: category?.logo,
                 draft.name,
-                stringResource(R.string.sub_name),
+                category?.name ?: stringResource(R.string.name_optional),
                 onPickLogo = { picking = true },
             )
 

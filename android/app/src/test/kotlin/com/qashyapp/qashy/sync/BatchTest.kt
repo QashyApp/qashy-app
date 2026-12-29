@@ -3,6 +3,8 @@ package com.qashyapp.qashy.sync
 import com.qashyapp.qashy.db.Change
 import com.qashyapp.qashy.db.Image
 import com.qashyapp.qashy.db.Shared
+import com.qashyapp.qashy.db.Subscription
+import com.qashyapp.qashy.db.UNCATEGORIZED
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -31,5 +33,12 @@ class BatchTest {
     fun aPictureHasTheSizeOfOne() {
         assertArrayEquals(ByteArray(1000) { 7 }, read(picture(1000)).images.single().bytes)
         assertThrows(IllegalStateException::class.java) { read(picture(2 * 1024 * 1024 + 1)) }
+    }
+
+    @Test
+    fun aSubscriptionWithoutNameLogoOrCategoryTravels() {
+        val sub = Subscription("s", UNCATEGORIZED, "", null, "ILS", 500, "month", 1, 20_820, 0, false, null, null, 5, 6)
+        val batch = Batch(listOf(Entry(Change("subscription", "s", 1, 1, "a", false, 0), sub)), emptyList(), 1)
+        assertEquals(batch, read(batch))
     }
 }

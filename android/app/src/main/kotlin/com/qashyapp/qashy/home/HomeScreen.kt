@@ -21,7 +21,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
@@ -32,9 +32,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -117,6 +121,22 @@ private const val DAYS_ABOVE = 2
 internal fun monthTitle(month: YearMonth, today: LocalDate): String =
     month.format(if (month.year == today.year) monthName else monthAndYear)
 
+/** The page [month] lies on, counting back from [current], and never after it. */
+internal fun monthPage(month: YearMonth, current: YearMonth): Int =
+    ChronoUnit.MONTHS.between(month, current).toInt().coerceAtLeast(0)
+
+/** The month [page] shows, counting back from [current]. */
+internal fun pageMonth(page: Int, current: YearMonth): YearMonth =
+    current.minusMonths(page.toLong())
+
+/** The page to restore from a remembered month, or this month when none was kept. */
+internal fun restoredPage(remembered: String?, current: YearMonth, back: Int): Int =
+    if (remembered == null) 0 else monthPage(YearMonth.parse(remembered), current).coerceIn(0, back)
+
+/** The month to remember for [page]: none for this month, so it follows a new one. */
+internal fun rememberedMonth(page: Int, current: YearMonth): String? =
+    if (page == 0) null else pageMonth(page, current).toString()
+
 /** One month at a time: what is left, then the expenses by day. */
 @Composable
 fun HomeScreen(
@@ -133,34 +153,50 @@ fun HomeScreen(
     onSearch: () -> Unit,
     addFirst: () -> Boolean,
 ) {
-    LifecycleResumeEffect(Unit) {
+    LifecycleResumeEffect(model) {
         model.resume()
         onPauseOrDispose {}
     }
-    LaunchedEffect(Unit) { if (addFirst()) model.add() }
+    LaunchedEffect(model) { if (addFirst()) model.add() }
 
     val today = model.today
     val current = YearMonth.from(today)
     val weekStart = remember { regionWeekStart() }
     val first by model.firstDay.collectAsStateWithLifecycle(null)
-    val subscriptions by remember(today) { subs.state(today) }.collectAsStateWithLifecycle(null)
+    val subscriptions by remember(subs, today) { subs.state(today) }.collectAsStateWithLifecycle(null)
     // Pages count back from this month, so a new older month never moves the one on screen.
     val back = first?.day
         ?.let { ChronoUnit.MONTHS.between(YearMonth.from(LocalDate.ofEpochDay(it)), current).toInt() }
         ?.coerceAtLeast(0) ?: 0
-    val pager = rememberPagerState { back + 1 }
+    val ready = first != null
+    // The month looked at: null is this month, which follows a new one; a past one is kept by name.
+    var remembered by rememberSaveable { mutableStateOf<String?>(null) }
+    val pages = rememberUpdatedState(back + 1)
+    val now = rememberUpdatedState(current)
+    val pager = remember(ready) {
+        PagerState(
+            currentPage = restoredPage(remembered, current, back),
+            pageCount = { pages.value },
+        )
+    }
     val scope = rememberCoroutineScope()
 
     val arranger = rememberArranger(onLayout)
     BackHandler(model.arranging) { model.arranging = false }
 
+    LaunchedEffect(pager, ready) {
+        if (!ready) return@LaunchedEffect
+        snapshotFlow { pager.settledPage }.collect { page -> remembered = rememberedMonth(page, now.value) }
+    }
+
     fun go(page: Int) {
         scope.launch { pager.animateScrollToPage(page.coerceIn(0, back)) }
     }
 
-    LaunchedEffect(model.shown, back) {
+    LaunchedEffect(model, model.shown, back, current, pager, ready) {
+        if (!ready) return@LaunchedEffect
         val month = model.shown ?: return@LaunchedEffect
-        val page = ChronoUnit.MONTHS.between(month, current).toInt().coerceAtLeast(0)
+        val page = monthPage(month, current)
         // An expense older than any before it: wait to hear that the pages go that far back.
         if (page > back) return@LaunchedEffect
         try {
@@ -179,8 +215,10 @@ fun HomeScreen(
                 // The older month lies to the left, as on a timeline.
                 reverseLayout = true,
                 userScrollEnabled = !model.arranging,
+                // A new month leaves a past one on screen, while this month moves on with it.
+                key = { page -> if (page == 0) "current" else pageMonth(page, current).toString() },
             ) { page ->
-                val month = current.minusMonths(page.toLong())
+                val month = pageMonth(page, current)
                 MonthPage(
                     model,
                     month,
@@ -235,7 +273,7 @@ private fun MonthPage(
     newer: (() -> Unit)?,
     thisMonth: (() -> Unit)?,
 ) {
-    val state by remember(month, today) { model.month(month, today, weekStart) }.collectAsStateWithLifecycle(null)
+    val state by remember(model, month, today) { model.month(month, today, weekStart) }.collectAsStateWithLifecycle(null)
     val past = month != current
     val name = monthTitle(month, today)
 
@@ -248,7 +286,7 @@ private fun MonthPage(
     }
     val list = rememberLazyListState()
     // The tiles are read from the top.
-    LaunchedEffect(model.arranging) { if (model.arranging) list.requestScrollToItem(0) }
+    LaunchedEffect(model, model.arranging) { if (model.arranging) list.requestScrollToItem(0) }
     LazyColumn(
         Modifier.fillMaxSize().fadedTop(list),
         list,

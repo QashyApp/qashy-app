@@ -129,6 +129,9 @@ class SetupViewModel(
     }
 
     fun closePairing() {
+        val flow = pairing
+        // Once the handover is past cancellation, let it finish.
+        if (flow != null && !flow.cancel()) return
         pairingJob?.cancel()
         pairing = null
     }

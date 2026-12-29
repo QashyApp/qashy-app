@@ -441,8 +441,6 @@
         <item quantity="other">Every %1$d months</item>
     </plurals>
     <string name="subs_empty">Nothing yet. Tap + to add a subscription.</string>
-    <string name="need_name_or_logo">Add a name or a logo</string>
-    <string name="sub_name">Name</string>
     <string name="next_charge">Next charge</string>
     <string name="every">Every</string>
     <plurals name="unit_weeks">

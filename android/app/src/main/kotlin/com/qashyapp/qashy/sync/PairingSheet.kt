@@ -96,7 +96,7 @@ fun PairingSheet(flow: PairingFlow, onClose: () -> Unit, saveFirst: SaveFirst? =
     }
     Sheet(title, onClose, held = state is PairState.Copying) { close ->
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val cancel = { close(onClose) }
+            val cancel = { if (flow.cancel()) close(onClose) }
             when (val now = state) {
                 is PairState.Searching -> Searching(now.found, flow::pick)
                 is PairState.Comparing -> Comparing(now, flow::match, cancel)
@@ -110,6 +110,11 @@ fun PairingSheet(flow: PairingFlow, onClose: () -> Unit, saveFirst: SaveFirst? =
                 is PairState.Copying -> {
                     Note(stringResource(R.string.pair_copying_note))
                     Filling()
+                    if (!now.finishing) {
+                        QuietButton(stringResource(R.string.cancel), onClick = {
+                            if (flow.cancel()) close(onClose)
+                        })
+                    }
                 }
 
                 is PairState.Done -> {

@@ -26,6 +26,7 @@ import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.data.paints
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Subscription
+import com.qashyapp.qashy.db.uncategorized
 import com.qashyapp.qashy.logo.Art
 import com.qashyapp.qashy.money.convert
 import com.qashyapp.qashy.money.formatMoney
@@ -168,7 +169,7 @@ class Widgets(
     }
 
     private suspend fun upcoming(sub: Subscription, category: Category?, current: Settings, day: LocalDate): SubFigure {
-        val title = sub.name.ifEmpty { category?.name.orEmpty() }
+        val title = sub.name.ifEmpty { category?.name ?: uncategorized.name }
         val rate = rates.kept(sub.currency, current.currency, day)?.rate
         val amount = if (rate == null) {
             formatMoney(sub.priceMinor, sub.currency)

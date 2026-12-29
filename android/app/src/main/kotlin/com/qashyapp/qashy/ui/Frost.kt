@@ -12,6 +12,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.dropShadow
@@ -64,6 +65,16 @@ internal fun rememberBlurOn(): Boolean {
 }
 
 /**
+ * A shape a layer reads as state, so that the layer keeps up with a corner that moves. A layer asks
+ * for its shape again only when the shape it reads changes.
+ */
+@Composable
+internal fun rememberLiveShape(shape: () -> Shape): () -> Shape {
+    val live = rememberUpdatedState(shape())
+    return remember { { live.value } }
+}
+
+/**
  * A floating piece of glass, bending and blurring what [behind] holds. It must not be inside what
  * [behind] captures: glass that looks at itself crashes.
  */
@@ -89,9 +100,10 @@ internal fun Modifier.frosted(
         return dropShadow(shape(), shadow).background(solid, shape()).lit(shape(), glass)
     }
     val dark = Qashy.colors.isDark
+    val liveShape = rememberLiveShape(shape)
     return drawBackdrop(
         backdrop = behind,
-        shape = shape,
+        shape = liveShape,
         effects = {
             colorControls(saturation = 1.8f)
             blur(blur.toPx())

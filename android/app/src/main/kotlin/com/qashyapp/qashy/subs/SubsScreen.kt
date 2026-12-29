@@ -74,6 +74,7 @@ import com.qashyapp.qashy.category.CategorySheet
 import com.qashyapp.qashy.data.Swipes
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.UNCATEGORIZED
+import com.qashyapp.qashy.db.uncategorized
 import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.money.formatRounded
@@ -107,12 +108,12 @@ private val CARD: Shape
 /** What subscriptions come to, then each charge down a line of dates, soonest first. */
 @Composable
 fun SubsScreen(model: SubsViewModel, swipes: Swipes) {
-    LifecycleResumeEffect(Unit) {
+    LifecycleResumeEffect(model) {
         model.resume()
         onPauseOrDispose {}
     }
     val today = model.today
-    val state by remember(today) { model.state(today) }.collectAsStateWithLifecycle(null)
+    val state by remember(model, today) { model.state(today) }.collectAsStateWithLifecycle(null)
     var yearly by rememberSaveable { mutableStateOf(false) }
     // How many months back is compared with this one.
     var back by rememberSaveable { mutableIntStateOf(1) }
@@ -196,12 +197,12 @@ fun SubEditor(
             onSave = { model.save(draft) },
             onPause = {
                 val named = draft.name.text.trim().toString()
-                model.togglePause(draft, named.ifEmpty { all.firstOrNull { it.id == (draft.category ?: UNCATEGORIZED) }?.name.orEmpty() })
+                model.togglePause(draft, named.ifEmpty { all.firstOrNull { it.id == (draft.category ?: UNCATEGORIZED) }?.name ?: uncategorized.name })
             },
             onDelete = {
                 draft.editing?.let { sub ->
                     model.close()
-                    model.delete(sub, sub.name.ifEmpty { all.firstOrNull { it.id == sub.categoryId }?.name.orEmpty() })
+                    model.delete(sub, sub.name.ifEmpty { all.firstOrNull { it.id == sub.categoryId }?.name ?: uncategorized.name })
                 }
             },
             onDismiss = model::close,
@@ -212,6 +213,7 @@ fun SubEditor(
             category = null,
             others = all,
             expenses = 0,
+            model = categories,
             onSave = { name, logo, picture ->
                 val before = draft.category
                 draft.category = categories.save(null, name, logo, picture) {

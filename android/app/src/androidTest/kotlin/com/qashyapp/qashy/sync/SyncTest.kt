@@ -79,7 +79,9 @@ class SyncTest {
     /** [joining] takes [keeper]'s records and is in its group from then on. */
     private suspend fun join(keeper: Phone, joining: Phone) {
         keeper.store.admit(keeper.member, joining.member, mapOf("currency" to "ILS"))
-        joining.store.adopt(keeper.store.batch(0), keeper.id)
+        val batch = keeper.store.batch(0)
+        joining.store.adopt(batch, keeper.id)
+        keeper.store.finishHandover(joining.id, batch.upto, joining.store.seq())
     }
 
     private suspend fun sync(caller: Phone, answerer: Phone) = coroutineScope {
@@ -441,7 +443,9 @@ class SyncTest {
         join(a, b)
         // Through any member: here the second brings the third in.
         b.store.admit(b.member, c.member, emptyMap())
-        c.store.adopt(b.store.batch(0), b.id)
+        val toC = b.store.batch(0)
+        c.store.adopt(toC, b.id)
+        b.store.finishHandover(c.id, toC.upto, c.store.seq())
         sync(b, a)
         assertEquals(3, a.store.members().size)
 
@@ -630,5 +634,93 @@ class SyncTest {
         assertTrue(b.store.members().isEmpty())
         assertEquals("Coffee", b.expense("e1")?.name)
         assertTrue(b.store.phone() != b.id)
+    }
+
+    @Test
+    fun anAdmittedMemberCutOffBeforeHandoverIsRemovedOnOpening() = runBlocking {
+        val name = "ghost.db"
+        val before = DatabaseFile(context, name).open(null)
+        val store = SyncStore(before, "Other")
+        val me = Member(store.phone(), "Phone", "a".toByteArray(), false)
+        val other = Member("otherphone", "Tablet", "b".toByteArray(), false)
+        before.categories().save(Category("food", "Food", "icon:a", 0, 1, 1))
+        before.expenses().save(expense("e1"))
+        store.admit(me, other, mapOf("currency" to "ILS"))
+        assertEquals(setOf(me.id, other.id), store.members().map { it.id }.toSet())
+        before.close()
+
+        val after = DatabaseFile(context, name).open(null)
+        try {
+            val reopened = SyncStore(after, "Other")
+            assertTrue(reopened.members().isEmpty())
+            assertTrue(reopened.peers().isEmpty())
+            assertTrue(reopened.shared().isEmpty())
+            assertEquals("Coffee", after.expenses().find("e1")?.name)
+        } finally {
+            after.close()
+        }
+    }
+
+    @Test
+    fun aSuccessfulHandoverSurvivesOpeningTheDatabaseAgain() = runBlocking {
+        val a = phone("a")
+        val b = phone("b")
+        a.starts()
+        handOver(a, b) { b.store.take(it.inputStream, it.outputStream, a.id) }.getOrThrow()
+        a.database.close()
+
+        val reopened = DatabaseFile(context, "a.db").open(null)
+        try {
+            val store = SyncStore(reopened, "Other")
+            assertEquals(setOf(a.id, b.id), store.members().map { it.id }.toSet())
+            assertEquals(listOf(b.id), store.peers().map { it.id })
+        } finally {
+            reopened.close()
+        }
+    }
+
+    @Test
+    fun twoPairingsOfTheSamePhoneOnlyTheLatestCanTakeItBack() = runBlocking {
+        val a = phone("a")
+        val b = phone("b")
+        a.starts()
+        val first = a.store.admit(a.member, b.member, emptyMap())
+        val second = a.store.admit(a.member, b.member, emptyMap())
+        assertNotNull(first)
+        assertNotNull(second)
+        assertTrue(first != second)
+
+        a.store.unadmit(b.id, first!!)
+        assertTrue(a.store.members().any { it.id == b.id })
+
+        a.store.finishHandover(b.id, 0, 5)
+        a.store.unadmit(b.id, second!!)
+        assertTrue(a.store.members().any { it.id == b.id })
+        assertEquals(listOf(b.id), a.store.peers().map { it.id })
+    }
+
+    @Test
+    fun aMemberAlreadyPairedIsNotMarkedForRemovalByALaterPairing() = runBlocking {
+        val a = phone("a")
+        val b = phone("b")
+        a.starts()
+        handOver(a, b) { b.store.take(it.inputStream, it.outputStream, a.id) }.getOrThrow()
+
+        assertNull(a.store.admit(a.member, b.member, emptyMap()))
+        a.store.unadmit(b.id, 1)
+        assertTrue(a.store.members().any { it.id == b.id })
+        assertEquals(listOf(b.id), a.store.peers().map { it.id })
+    }
+
+    @Test
+    fun leavingTheGroupClearsAPendingMarker() = runBlocking {
+        val a = phone("a")
+        val b = phone("b")
+        a.starts()
+        assertNotNull(a.store.admit(a.member, b.member, emptyMap()))
+
+        a.store.leave()
+        assertTrue(a.store.members().isEmpty())
+        assertTrue(a.store.peers().isEmpty())
     }
 }

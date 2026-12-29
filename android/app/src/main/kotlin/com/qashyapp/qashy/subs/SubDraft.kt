@@ -58,7 +58,6 @@ class SubDraft(val editing: Subscription?, home: String, today: LocalDate) {
 
     val total: BigDecimal get() = Calculator.total(expression, fractionDigits(currency))
     val priceMinor: Long get() = toMinor(total, currency)
-    val named: Boolean get() = name.text.isNotBlank() || logo != null
 
     /** What the dates came from: the one being edited or copied. */
     private var dated = editing
@@ -119,7 +118,7 @@ class SubDraft(val editing: Subscription?, home: String, today: LocalDate) {
     /** The subscription to save, or null while an answer is missing. */
     fun build(today: LocalDate): Subscription? {
         val price = priceMinor
-        if (price <= 0 || !named) return null
+        if (price <= 0) return null
         // Its charges keep being counted from where they were unless the dates were touched.
         // Ones to be marked paid are counted from the date chosen, which is what the sheet listed.
         val same = dated?.takeIf { it.unit == chosenUnit && it.every == chosenEvery && it.due == next && past(today).isEmpty() }

@@ -13,6 +13,7 @@ import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.db.Subscription
+import com.qashyapp.qashy.db.uncategorized
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.opening
 import java.time.LocalDate
@@ -202,7 +203,7 @@ class Reminders(
             0,
             android.app.Notification.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_reminder)
-                .setContentTitle(subscription.name)
+                .setContentTitle(subscription.name.ifEmpty { uncategorized.name })
                 .setContentText(text)
                 .setContentIntent(context.opening(AppRequest.Subs))
                 .setAutoCancel(true)

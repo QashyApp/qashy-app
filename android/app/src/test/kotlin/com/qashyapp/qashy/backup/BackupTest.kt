@@ -25,6 +25,8 @@ import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.db.Image
 import com.qashyapp.qashy.db.Subscription
+import com.qashyapp.qashy.db.UNCATEGORIZED
+import com.qashyapp.qashy.db.uncategorized
 import com.qashyapp.qashy.lock.HashCost
 import java.security.MessageDigest
 import java.util.Base64
@@ -368,6 +370,19 @@ class BackupTest {
         )
         assertEquals("", read.expenses.first { it.id == "e1" }.subscriptionId)
         assertEquals(setOf("c1"), read.budgets.first { it.budget.id == "b1" }.categories)
+    }
+
+    @Test
+    fun `a subscription may have no name logo or category`() {
+        val unnamed = Subscription(
+            "s2", UNCATEGORIZED, "", null, "ILS", 500, "month", 1, 20_820, 0, false, 3, null, 5, 6,
+        )
+        val carried = backup.copy(categories = backup.categories + uncategorized, subscriptions = listOf(unnamed) + backup.subscriptions)
+        val entry = JSONObject(carried.toJson()).first("subscriptions")
+        assertEquals("", entry.getString("name"))
+        assertFalse(entry.has("logo"))
+        assertEquals(UNCATEGORIZED, entry.getString("categoryId"))
+        assertSame(carried, backupFromJson(carried.toJson()))
     }
 
     @Test

@@ -62,6 +62,9 @@ data class Member(
     val guarded: Boolean,
 )
 
+/** Marks a phone admitted for pairing whose handover has not finished. Local only. */
+const val PENDING_PEER = "pending:"
+
 /** How far this phone has come with another one. Not shared. */
 @Entity(tableName = "peer")
 data class Peer(
@@ -249,10 +252,40 @@ object SyncTriggers : RoomDatabase.Callback() {
                 triggers("budget", "id") + triggers("subscription", "id") + triggers("member", "id") +
                 triggers("shared", "name") + childTriggers("budget_category") + childTriggers("budget_limit")
             all.forEach { connection.execSQL(it) }
+            dropPending(connection)
             connection.execSQL("COMMIT")
         } catch (error: Throwable) {
             connection.execSQL("ROLLBACK")
             throw error
         }
     }
+}
+
+/**
+ * Removes members whose handover was cut off before it finished. Runs on every opening before
+ * anything else sees the records. The pending markers live only in [peer], never in a backup or a
+ * change sent to another phone.
+ */
+private fun dropPending(connection: SQLiteConnection) {
+    val prefix = PENDING_PEER
+    val length = prefix.length
+    val pending = "SELECT substr(id, ${length + 1}) FROM peer WHERE substr(id, 1, $length) = '$prefix'"
+    val any = connection.prepare("SELECT EXISTS(SELECT 1 FROM peer WHERE substr(id, 1, $length) = '$prefix')")
+        .use { it.step(); it.getLong(0) != 0L }
+    if (!any) return
+    // The member trigger notes the removal so other phones drop the ghost too, unless the group ends.
+    connection.execSQL("DELETE FROM member WHERE id IN ($pending)")
+    connection.execSQL("DELETE FROM peer WHERE substr(id, 1, $length) != '$prefix' AND id IN ($pending)")
+    connection.execSQL("DELETE FROM peer WHERE substr(id, 1, $length) = '$prefix'")
+    val over = connection.prepare(
+        "SELECT EXISTS(SELECT 1 FROM member) AND ((SELECT COUNT(*) FROM member) = 1 " +
+            "OR NOT EXISTS(SELECT 1 FROM member WHERE id = (SELECT phone FROM sync_state)))",
+    ).use { it.step(); it.getLong(0) != 0L }
+    if (!over) return
+    connection.execSQL("UPDATE sync_state SET applying = 1")
+    connection.execSQL("DELETE FROM member")
+    connection.execSQL("DELETE FROM peer")
+    connection.execSQL("DELETE FROM shared")
+    connection.execSQL("DELETE FROM change WHERE deleted OR kind IN ('member', 'shared')")
+    connection.execSQL("UPDATE sync_state SET applying = 0")
 }

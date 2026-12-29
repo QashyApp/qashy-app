@@ -13,6 +13,7 @@ import java.net.Socket
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -128,8 +129,8 @@ class SyncHub(
             inReach.forEach { seen ->
                 quietly {
                     // Only the phone taken out answers to this key. The rest turn the call down.
-                    channel().connect(seen.address) { it.encoded.contentEquals(member.key) }
-                        .use { dismiss(it.inputStream, it.outputStream) }
+                    val socket = channel().connect(seen.address) { it.encoded.contentEquals(member.key) }
+                    closing(socket) { dismiss(socket.inputStream, socket.outputStream) }
                 }
             }
         }
@@ -160,7 +161,7 @@ class SyncHub(
         store.guard(locker.passwordOn.value)
         val server = withContext(Dispatchers.IO) { ServerSocket(0) }
         // Closing it is what ends the wait for a caller.
-        launch {
+        launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 awaitCancellation()
             } finally {
@@ -195,11 +196,12 @@ class SyncHub(
         }
     }
 
-    private suspend fun answer(store: SyncStore, caller: Socket) = caller.use {
+    private suspend fun answer(store: SyncStore, caller: Socket) = closing(caller) {
         quietly {
             lockIfDue()
             val members = store.members()
-            channel().answer(caller) { key -> members.any { it.key.contentEquals(key.encoded) } }.use { socket ->
+            val socket = channel().answer(caller) { key -> members.any { it.key.contentEquals(key.encoded) } }
+            closing(socket) {
                 val peer = members.first { it.key.contentEquals(socket.peerKey.encoded) }.id
                 store.exchange(socket.inputStream, socket.outputStream, peer, calling = false)
             }
@@ -212,7 +214,8 @@ class SyncHub(
         quietly {
             lockIfDue()
             val members = store.members()
-            channel().connect(phone.address) { key -> members.any { it.key.contentEquals(key.encoded) } }.use { socket ->
+            val socket = channel().connect(phone.address) { key -> members.any { it.key.contentEquals(key.encoded) } }
+            closing(socket) {
                 val peer = members.first { it.key.contentEquals(socket.peerKey.encoded) }.id
                 store.exchange(socket.inputStream, socket.outputStream, peer, calling = true)
             }

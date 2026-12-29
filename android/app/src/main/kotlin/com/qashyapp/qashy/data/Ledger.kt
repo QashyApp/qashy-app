@@ -165,7 +165,8 @@ class Ledger(private val locker: Locker) {
         clean()
     }
 
-    suspend fun categoryName(id: String): String = locker.database().categories().name(id).orEmpty()
+    suspend fun categoryName(id: String): String =
+        locker.database().categories().name(id) ?: if (id == UNCATEGORIZED) uncategorized.name else ""
 
     suspend fun allPlans(): List<Plan> {
         val dao = locker.database().budgets()

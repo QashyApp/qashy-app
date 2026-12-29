@@ -63,6 +63,16 @@ class SyncViewModel(
     }
 
     fun closePairing() {
+        val flow = pairing
+        // Once the handover is past cancellation, let it finish. If a lock left it on a closed
+        // database and it ends Failed, close it so Try again can't stay stuck there.
+        if (flow != null && !flow.cancel()) {
+            viewModelScope.launch {
+                val ended = flow.state.first { it is PairState.Failed || it is PairState.Done }
+                if (ended is PairState.Failed) closePairing()
+            }
+            return
+        }
         job?.cancel()
         pairing = null
     }

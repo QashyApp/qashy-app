@@ -55,7 +55,7 @@ import java.time.YearMonth
 @Composable
 fun AllExpensesScreen(model: HomeViewModel, month: YearMonth?, category: String?, swipes: Swipes, onBack: () -> Unit) {
     // This screen can be the one that is come back to, on another day.
-    LifecycleResumeEffect(Unit) {
+    LifecycleResumeEffect(model) {
         model.resume()
         onPauseOrDispose {}
     }
@@ -66,7 +66,7 @@ fun AllExpensesScreen(model: HomeViewModel, month: YearMonth?, category: String?
 private fun Month(model: HomeViewModel, month: YearMonth, category: String?, swipes: Swipes, onBack: () -> Unit) {
     val today = model.today
     val weekStart = remember { regionWeekStart() }
-    val state by remember(month, today) { model.month(month, today, weekStart) }.collectAsStateWithLifecycle(null)
+    val state by remember(model, month, today) { model.month(month, today, weekStart) }.collectAsStateWithLifecycle(null)
     val name = monthTitle(month, today)
 
     val shown = state ?: return

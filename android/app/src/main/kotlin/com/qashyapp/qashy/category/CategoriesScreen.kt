@@ -137,6 +137,7 @@ fun CategoriesScreen(model: CategoriesViewModel, onDone: () -> Unit) {
             category = category,
             others = categories.filter { it.id != id },
             expenses = used[id] ?: 0,
+            model = model,
             subscriptions = subscribed[id] ?: 0,
             widens = widens,
             onSave = { name, logo, picture ->

@@ -1,11 +1,11 @@
 package com.qashyapp.qashy.sync
 
 import com.qashyapp.qashy.db.Member
-import java.io.Closeable
 import java.net.ServerSocket
 import java.security.PublicKey
 import javax.net.ssl.SSLSocket
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -22,8 +22,38 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-/** How long one phone waits for the other's owner to act. */
-private const val PATIENCE_MILLIS = 5 * 60_000
+/** The cancel/commit rules of one pairing attempt, apart from its socket and state. */
+internal class PairingGate {
+    private var finishing = false
+    private var cancelled = false
+
+    /** False once the handover is past cancellation. */
+    @Synchronized
+    fun cancel(): Boolean {
+        if (finishing) return false
+        cancelled = true
+        return true
+    }
+
+    /** False once a cancel has won. */
+    @Synchronized
+    fun commit(): Boolean {
+        if (cancelled) return false
+        finishing = true
+        return true
+    }
+
+    @Synchronized
+    fun finish() {
+        finishing = false
+    }
+
+    @Synchronized
+    fun isFinishing(): Boolean = finishing
+
+    @Synchronized
+    fun isCancelled(): Boolean = cancelled
+}
 
 /** Where pairing has got to, for the sheet that shows it. */
 sealed interface PairState {
@@ -40,7 +70,8 @@ sealed interface PairState {
     /** This phone gives its records, once the other's owner has said so. */
     data class Waiting(val name: String) : PairState
 
-    data class Copying(val name: String) : PairState
+    /** [finishing]: past cancellation (joiner replaced its records, or giver sent its last frame). */
+    data class Copying(val name: String, val finishing: Boolean = false) : PairState
 
     data class Done(val name: String, val formed: Boolean, val took: Boolean) : PairState
 
@@ -75,6 +106,9 @@ class PairingFlow(
     private val actions = Channel<Action>(Channel.UNLIMITED)
     private val _state = MutableStateFlow<PairState>(PairState.Searching())
     val state: StateFlow<PairState> = _state.asStateFlow()
+    private val stateLock = Any()
+    private val gate = PairingGate()
+    @Volatile private var active: SSLSocket? = null
 
     fun pick(found: Found) = send(Action.Pick(found))
 
@@ -91,21 +125,95 @@ class PairingFlow(
         actions.trySend(action)
     }
 
+    /**
+     * Stops pairing and closes its connection, unless the handover is finishing: the joiner has
+     * replaced its records, or the giver has sent its last frame. Returns false then, so it can finish.
+     */
+    fun cancel(): Boolean {
+        var socket: SSLSocket? = null
+        synchronized(stateLock) {
+            if (!gate.cancel()) return false
+            socket = active
+        }
+        socket?.abort()
+        return true
+    }
+
     /** Runs until cancelled, which also ends whatever connection is open. */
     suspend fun run(): Unit = withContext(Dispatchers.IO) {
         while (isActive) {
+            if (synchronized(stateLock) { gate.isCancelled() }) return@withContext
             // Whatever was tapped last time counts for nothing now.
             while (actions.tryReceive().isSuccess) Unit
             var name = ""
             try {
                 val (socket, calling) = find { name = it }
-                closing(socket) { meet(socket, calling) { name = it } }
+                if (!attach(socket)) {
+                    socket.closeNow()
+                    throw CancellationException("Pairing cancelled")
+                }
+                holding(socket) { meet(socket, calling) { name = it } }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                _state.value = PairState.Failed(name, PairProblem.Lost)
+                if (synchronized(stateLock) { gate.isCancelled() }) throw CancellationException("Pairing cancelled")
+                fail(name, PairProblem.Lost)
+            } finally {
+                detach()
             }
+            if (synchronized(stateLock) { gate.isCancelled() }) return@withContext
             await<Action.Again>()
+        }
+    }
+
+    private fun attach(socket: SSLSocket): Boolean = synchronized(stateLock) {
+        if (gate.isCancelled()) return false
+        active = socket
+        true
+    }
+
+    private fun detach() = synchronized(stateLock) {
+        active = null
+        gate.finish()
+    }
+
+    /** Locks in the handover; from here a cancel request is refused. */
+    private fun commit(name: String): Boolean = synchronized(stateLock) {
+        if (!gate.commit()) return false
+        _state.value = PairState.Copying(name, finishing = true)
+        true
+    }
+
+    private fun finish(state: PairState) = synchronized(stateLock) {
+        gate.finish()
+        _state.value = state
+    }
+
+    private fun fail(name: String, problem: PairProblem) = synchronized(stateLock) {
+        gate.finish()
+        _state.value = PairState.Failed(name, problem)
+    }
+
+    private fun uncommit(name: String) = synchronized(stateLock) {
+        gate.finish()
+        val now = _state.value
+        if (now is PairState.Copying && now.finishing) _state.value = now.copy(finishing = false)
+    }
+
+    private suspend fun holding(socket: SSLSocket, block: suspend () -> Unit) = coroutineScope {
+        val closer = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } catch (error: CancellationException) {
+                if (!synchronized(stateLock) { gate.isFinishing() }) socket.closeNow()
+                throw error
+            }
+        }
+        try {
+            block()
+        } finally {
+            closer.cancel()
+            socket.closeNow()
         }
     }
 
@@ -115,7 +223,7 @@ class PairingFlow(
         val server = ServerSocket(0)
         val arrived = Channel<SSLSocket>()
         // Closing it is what ends the wait for a caller.
-        launch {
+        launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 awaitCancellation()
             } finally {
@@ -161,7 +269,6 @@ class PairingFlow(
     }
 
     private suspend fun meet(socket: SSLSocket, calling: Boolean, named: (String) -> Unit) {
-        socket.soTimeout = PATIENCE_MILLIS
         val input = socket.inputStream
         val output = socket.outputStream
         val self = me()
@@ -218,8 +325,15 @@ class PairingFlow(
                 _state.value = PairState.Copying(name)
                 if (leftBehind(mine, theirs)) store.leave()
                 val other = Member(theirs.phone, name, otherKey.encoded, meeting.guarded)
-                store.give(input, output, self, other, settings())
-                _state.value = PairState.Done(name, formed, took = false)
+                try {
+                    store.give(input, output, self, other, settings(), beforeLast = {
+                        if (!commit(name)) throw CancellationException("Pairing cancelled")
+                    })
+                } catch (error: Throwable) {
+                    uncommit(name)
+                    throw error
+                }
+                finish(PairState.Done(name, formed, took = false))
             }
 
             Role.Take -> {
@@ -229,13 +343,29 @@ class PairingFlow(
                 }
                 _state.value = PairState.Copying(name)
                 output.send(JSONObject().put("join", true))
-                store.take(input, output, theirs.phone)
-                _state.value = PairState.Done(name, formed, took = true)
+                var adopted = false
+                try {
+                    store.take(
+                        input,
+                        output,
+                        theirs.phone,
+                        beforeAdopt = {
+                            if (!commit(name)) throw CancellationException("Pairing cancelled")
+                        },
+                        adopted = { adopted = true },
+                    )
+                } catch (error: Throwable) {
+                    if (!adopted) {
+                        uncommit(name)
+                        throw error
+                    }
+                }
+                finish(PairState.Done(name, formed, took = true))
             }
 
-            Role.Together -> _state.value = PairState.Failed(name, PairProblem.Together)
-            Role.Apart -> _state.value = PairState.Failed(name, PairProblem.Apart)
-            Role.Empty -> _state.value = PairState.Failed(name, PairProblem.Empty)
+            Role.Together -> fail(name, PairProblem.Together)
+            Role.Apart -> fail(name, PairProblem.Apart)
+            Role.Empty -> fail(name, PairProblem.Empty)
             Role.Choose, Role.Wait -> error("Nobody chose")
         }
     }
@@ -244,22 +374,6 @@ class PairingFlow(
         while (true) {
             val action = actions.receive()
             if (action is T) return action
-        }
-    }
-
-    /** Runs [block] on a connection that is closed with it, or as soon as it is cancelled. */
-    private suspend fun closing(socket: Closeable, block: suspend () -> Unit) = coroutineScope {
-        val closer = launch {
-            try {
-                awaitCancellation()
-            } finally {
-                socket.close()
-            }
-        }
-        try {
-            block()
-        } finally {
-            closer.cancel()
         }
     }
 }

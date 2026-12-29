@@ -1,7 +1,10 @@
 package com.qashyapp.qashy.subs
 
+import com.qashyapp.qashy.db.UNCATEGORIZED
+import com.qashyapp.qashy.db.uncategorized
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ReminderCopyTest {
@@ -20,6 +23,15 @@ class ReminderCopyTest {
         assertEquals(sub.reminderDays(), copied[0].reminderDays())
         assertEquals(null, copied[1].remindDays)
         assertEquals(null, copied[1].repeatDays)
+    }
+
+    @Test
+    fun anUnnamedChargeWithoutALogoOrCategoryKeepsItsTitle() {
+        val sub = subscription(day, remindDays = 3).copy(categoryId = UNCATEGORIZED, name = "", logo = null)
+        val copied = decode(encode(listOf(sub.forReminding(uncategorized.name)))).single()
+        assertEquals("Uncategorized", copied.name)
+        assertNull(copied.logo)
+        assertEquals("", copied.categoryId)
     }
 
     @Test
