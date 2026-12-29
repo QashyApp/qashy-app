@@ -1,0 +1,76 @@
+# Qashy's own F-Droid repository on GitHub Pages, made from the APKs of the published releases.
+# Publishing a release updates it. It also runs when its own files change on main, and by hand.
+name: F-Droid repo
+
+on:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths: [".github/fdroid/**", ".github/workflows/fdroid.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fdroid-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # A release runs on its tag, and Pages only takes a deployment from main, so hand over to a run there.
+  hand-over:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run fdroid.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  build:
+    if: github.event_name != 'release' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Every package is pinned by hash: this code runs next to the repository's signing key.
+      - name: Install the F-Droid tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/fdroid"
+          "$RUNNER_TEMP/fdroid/bin/pip" install -q --require-hashes -r .github/fdroid/requirements.txt
+          echo "$RUNNER_TEMP/fdroid/bin" >> "$GITHUB_PATH"
+          [ -x "$ANDROID_HOME/build-tools/37.0.0/apksigner" ] ||
+            { yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;37.0.0" >/dev/null || true; }
+
+      - name: Build the repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QASHY_FDROID_KEYSTORE_BASE64: ${{ secrets.QASHY_FDROID_KEYSTORE_BASE64 }}
+          QASHY_FDROID_PASSWORD: ${{ secrets.QASHY_FDROID_PASSWORD }}
+        run: bash .github/fdroid/build-site.sh "$RUNNER_TEMP/site"
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
