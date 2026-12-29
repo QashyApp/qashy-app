@@ -25,7 +25,6 @@ import org.junit.runner.RunWith
 
 /** The secure connection as a phone runs it: keys in its hardware and the post-quantum exchange. */
 @RunWith(AndroidJUnit4::class)
-@SdkSuppress(minSdkVersion = SYNC_ANDROID)
 class SecureChannelTest {
     private val phone = Identity("test-phone")
     private val tablet = Identity("test-tablet")

@@ -3,7 +3,6 @@ package com.qashyapp.qashy.sync
 import com.qashyapp.qashy.theme.held
 import com.qashyapp.qashy.theme.pane
 import android.icu.text.ListFormatter
-import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -82,7 +81,6 @@ import kotlinx.coroutines.delay
 class SaveFirst(val saved: Boolean, val save: () -> Unit)
 
 /** Adding a device, from looking for it to the same records on both. */
-@RequiresApi(SYNC_ANDROID)
 @Composable
 fun PairingSheet(flow: PairingFlow, onClose: () -> Unit, saveFirst: SaveFirst? = null, onDone: () -> Unit = onClose) {
     val state by flow.state.collectAsStateWithLifecycle()

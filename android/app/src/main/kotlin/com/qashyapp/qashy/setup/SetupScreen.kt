@@ -1,6 +1,5 @@
 package com.qashyapp.qashy.setup
 
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -56,7 +55,6 @@ import com.qashyapp.qashy.data.Settings
 import com.qashyapp.qashy.backup.OpenBackupSheet
 import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.sync.PairingSheet
-import com.qashyapp.qashy.sync.SYNC_ANDROID
 import com.qashyapp.qashy.sync.rememberNearby
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyText
@@ -85,16 +83,11 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics, settings: Setting
             note = null
         }
     }
-    val copy: () -> Unit
-    if (Build.VERSION.SDK_INT >= SYNC_ANDROID) {
-        val nearby = rememberNearby(onGranted = {}, onDenied = { note = R.string.sync_permission })
-        copy = {
-            setup.startFresh()
-            setup.opener.problem = null
-            nearby { setup.openPairing() }
-        }
-    } else {
-        copy = { note = R.string.copy_needs_android }
+    val nearby = rememberNearby(onGranted = {}, onDenied = { note = R.string.sync_permission })
+    val copy: () -> Unit = {
+        setup.startFresh()
+        setup.opener.problem = null
+        nearby { setup.openPairing() }
     }
     // Once copied there is no way back: the records are here, and only the lock is left to choose.
     LaunchedEffect(setup.copied, setup.pairing) {
@@ -202,9 +195,7 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics, settings: Setting
         }
     }
     OpenBackupSheet(setup.opener)
-    if (Build.VERSION.SDK_INT >= SYNC_ANDROID) {
-        setup.pairing?.let { PairingSheet(it, setup::closePairing) }
-    }
+    setup.pairing?.let { PairingSheet(it, setup::closePairing) }
 }
 
 /** Back button and four progress segments, staying put while the steps slide. */

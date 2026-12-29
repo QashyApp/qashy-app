@@ -1,6 +1,5 @@
 package com.qashyapp.qashy.setup
 
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.getValue
@@ -24,7 +23,6 @@ import com.qashyapp.qashy.lock.Locker
 import com.qashyapp.qashy.money.toMinor
 import com.qashyapp.qashy.sync.PairState
 import com.qashyapp.qashy.sync.PairingFlow
-import com.qashyapp.qashy.sync.SYNC_ANDROID
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -52,7 +50,7 @@ class SetupViewModel(
     private val locker: Locker,
     private val backups: Backups,
     documents: Documents,
-    /** Starts adding this phone to another's sync group, where Android is new enough. */
+    /** Starts adding this phone to another's sync group. */
     private val pairUp: (suspend () -> PairingFlow)? = null,
     private val onFinishing: () -> Unit = {},
 ) : ViewModel() {
@@ -97,7 +95,6 @@ class SetupViewModel(
     var copied by mutableStateOf<Int?>(null)
         private set
 
-    @RequiresApi(SYNC_ANDROID)
     fun openPairing() {
         val start = pairUp ?: return
         if (pairingJob?.isActive == true) return

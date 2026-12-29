@@ -1,6 +1,5 @@
 package com.qashyapp.qashy.sync
 
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,7 +24,6 @@ enum class SyncNow { Idle, Busy, Done, Nobody }
 private const val SHOWN_MILLIS = 4_000L
 
 /** The sync group in Settings, and the sheet that adds to it. */
-@RequiresApi(SYNC_ANDROID)
 class SyncViewModel(
     private val hub: SyncHub,
     ledger: Ledger,

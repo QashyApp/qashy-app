@@ -29,7 +29,7 @@ The key file holds three keys, all under the same password:
 
 | Alias | Key | Used for |
 |---|---|---|
-| `qashy` | RSA 4096 | The signature Android 16 checks |
+| `qashy` | RSA 4096 | The signature Android 13 to 16 check |
 | `qashy2` | RSA 4096 | The classical half of the newer signature |
 | `qashy-pqc` | ML-DSA-87 | The post-quantum half |
 
@@ -38,7 +38,7 @@ The key file holds three keys, all under the same password:
 ## GitHub
 
 - **Pull requests** ([`check.yml`](../.github/workflows/check.yml)): no build. It checks the dependencies, compiles and runs the lint checks that can block a release.
-- **Phone tests** ([`device-tests.yml`](../.github/workflows/device-tests.yml)): the tests on a virtual phone, for the pull requests named under Test.
+- **Phone tests** ([`device-tests.yml`](../.github/workflows/device-tests.yml)): the tests on virtual phones with Android 13, 16 and 17, for the pull requests named under Test.
 - **Pushes to `main`** ([`build.yml`](../.github/workflows/build.yml)): the quick tests, then a signed APK to install and a signed bundle for production. A version with no release yet is then tagged and drafted as a GitHub Release with the APK and its notes from [`../release-notes/`](../release-notes/), for the owner to publish. It needs the repository secrets `QASHY_KEYSTORE_BASE64` and `QASHY_KEYSTORE_PASSWORD`.
 - **Published releases** ([`fdroid.yml`](../.github/workflows/fdroid.yml)): the three newest go into Qashy's own F-Droid repository on GitHub Pages, at `https://qashyapp.github.io/qashy-app/fdroid/repo`. It needs Pages set to "GitHub Actions" and the secrets `QASHY_FDROID_KEYSTORE_BASE64` and `QASHY_FDROID_PASSWORD`. The repository has its own signing key (alias `repo`): lose it and everyone has to add the repository again.
 
@@ -50,7 +50,9 @@ The logo library is one file, `app/src/main/assets/logos.bin`, committed to the 
 
 ## Decided
 
-- Application ID: `com.qashyapp.qashy`. Minimum Android 16 (API 36), targeting Android 17 (API 37).
+- Application ID: `com.qashyapp.qashy`. Minimum Android 13 (API 33), targeting Android 17 (API 37).
+- The release APK carries native code for ARM only.
+- Sync before Android 17 uses Conscrypt for the post-quantum exchange. It gets security fixes only with a Qashy update, so keep it current.
 - Kotlin and Jetpack Compose, with Navigation 3 and ViewModels.
 - One Gradle module, with a folder per feature.
 - Parts are created and passed in by hand. No dependency injection library.

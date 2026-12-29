@@ -7,15 +7,26 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What a phone on the Wi-Fi says it is there for. */
 enum class Purpose(val type: String) {
@@ -31,6 +42,12 @@ data class Found(val id: String, val address: InetSocketAddress, val name: Strin
 
 private const val NAME = "name"
 private const val KEPT_NAMES = 10
+private const val TRIES = 3
+private const val ANSWER_MILLIS = 5_000L
+private const val AGAIN_MILLIS = 500L
+
+/** Shared by every search: the limit on questions is the app's. */
+private val resolving = Mutex()
 
 /** This phone's announcement: [name] is what it goes by until this is closed. */
 class Announced(val name: String, private val withdraw: () -> Unit) : AutoCloseable {
@@ -38,7 +55,6 @@ class Announced(val name: String, private val withdraw: () -> Unit) : AutoClosea
 }
 
 /** Finding phones on the same Wi-Fi, and being found. Nothing goes beyond it. */
-@RequiresApi(SYNC_ANDROID)
 class Nearby(context: Context) {
     // Android can still report to a search that was stopped, so this must be one that never shuts.
     private val executor = context.mainExecutor
@@ -78,41 +94,33 @@ class Nearby(context: Context) {
 
     /** The other phones announcing [purpose], as they come and go. [own] is this one's name. */
     fun find(purpose: Purpose, own: String): Flow<List<Found>> = callbackFlow {
-        // Both are touched only on the executor, one callback at a time.
+        // Both are touched only on the main thread, one callback at a time.
         val found = LinkedHashMap<String, Found>()
-        val watches = HashMap<String, NsdManager.ServiceInfoCallback>()
+        val watches = HashMap<String, AutoCloseable>()
         var closed = false
-
-        fun unwatch(watch: NsdManager.ServiceInfoCallback) {
-            runCatching { nsd.unregisterServiceInfoCallback(watch) }
-        }
 
         fun publish() {
             trySend(found.values.toList())
         }
 
-        fun watch(service: NsdServiceInfo): NsdManager.ServiceInfoCallback {
+        fun seen(info: NsdServiceInfo, id: String, addresses: List<InetAddress>) {
+            val address = addresses.firstOrNull { it is Inet4Address } ?: addresses.firstOrNull() ?: return
+            val name = Pairing.clean(info.attributes[NAME]?.decodeToString().orEmpty())
+            found[id] = Found(id, InetSocketAddress(address, info.port), name)
+            publish()
+        }
+
+        fun lost(id: String) {
+            if (found.remove(id) != null) publish()
+        }
+
+        fun watch(service: NsdServiceInfo): AutoCloseable {
             val id = service.serviceName
-            val callback = object : NsdManager.ServiceInfoCallback {
-                override fun onServiceInfoCallbackRegistrationFailed(error: Int) = fail("resolve", error)
-
-                override fun onServiceUpdated(info: NsdServiceInfo) {
-                    val addresses = info.hostAddresses
-                    val address = addresses.firstOrNull { it is Inet4Address } ?: addresses.firstOrNull() ?: return
-                    val name = Pairing.clean(info.attributes[NAME]?.decodeToString().orEmpty())
-                    found[id] = Found(id, InetSocketAddress(address, info.port), name)
-                    publish()
-                }
-
-                override fun onServiceLost() {
-                    found.remove(id)
-                    publish()
-                }
-
-                override fun onServiceInfoCallbackUnregistered() = Unit
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                follow(service, { seen(it, id, it.hostAddresses) }, { lost(id) })
+            } else {
+                lookUp(service) { seen(it, id, listOfNotNull(it.host)) }
             }
-            nsd.registerServiceInfoCallback(service, executor, callback)
-            return callback
         }
 
         val discovery = object : NsdManager.DiscoveryListener {
@@ -124,8 +132,8 @@ class Nearby(context: Context) {
             }
 
             override fun onServiceLost(service: NsdServiceInfo) {
-                watches.remove(service.serviceName)?.let(::unwatch)
-                if (found.remove(service.serviceName) != null) publish()
+                watches.remove(service.serviceName)?.close()
+                lost(service.serviceName)
             }
 
             override fun onDiscoveryStopped(type: String) = Unit
@@ -142,10 +150,54 @@ class Nearby(context: Context) {
             runCatching { nsd.stopServiceDiscovery(discovery) }
             executor.execute {
                 closed = true
-                watches.values.forEach(::unwatch)
+                watches.values.forEach { it.close() }
                 watches.clear()
             }
         }
+    }
+
+    /** Keeps saying where [service] is, until closed. */
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun follow(service: NsdServiceInfo, seen: (NsdServiceInfo) -> Unit, lost: () -> Unit): AutoCloseable {
+        val callback = object : NsdManager.ServiceInfoCallback {
+            override fun onServiceInfoCallbackRegistrationFailed(error: Int) = fail("resolve", error)
+
+            override fun onServiceUpdated(info: NsdServiceInfo) = seen(info)
+
+            override fun onServiceLost() = lost()
+
+            override fun onServiceInfoCallbackUnregistered() = Unit
+        }
+        nsd.registerServiceInfoCallback(service, executor, callback)
+        return AutoCloseable { runCatching { nsd.unregisterServiceInfoCallback(callback) } }
+    }
+
+    /**
+     * Android 13 can only be asked once where [service] is, and refuses a second question while
+     * one is open. So they take turns, and one that gets no answer is asked again.
+     */
+    private fun CoroutineScope.lookUp(service: NsdServiceInfo, seen: (NsdServiceInfo) -> Unit): AutoCloseable {
+        val asking = launch(Dispatchers.Main) {
+            repeat(TRIES) {
+                val info = resolving.withLock { withTimeoutOrNull(ANSWER_MILLIS) { resolve(service) } }
+                if (info != null) {
+                    seen(info)
+                    return@launch
+                }
+                delay(AGAIN_MILLIS)
+            }
+        }
+        return AutoCloseable { asking.cancel() }
+    }
+
+    private suspend fun resolve(service: NsdServiceInfo): NsdServiceInfo? = suspendCancellableCoroutine { answer ->
+        val listener = object : NsdManager.ResolveListener {
+            override fun onResolveFailed(info: NsdServiceInfo, error: Int) = answer.resume(null)
+
+            override fun onServiceResolved(info: NsdServiceInfo) = answer.resume(info)
+        }
+        @Suppress("DEPRECATION")
+        nsd.resolveService(service, executor, listener)
     }
 
     /** A signal each time the phone moves from one Wi-Fi to another. */

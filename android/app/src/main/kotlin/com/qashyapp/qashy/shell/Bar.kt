@@ -58,10 +58,10 @@ import com.qashyapp.qashy.data.BarStyle
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.PlusPlace
 import com.qashyapp.qashy.theme.Qashy
+import com.qashyapp.qashy.ui.Haptics
 import com.qashyapp.qashy.ui.AddButton
 import com.qashyapp.qashy.ui.LocalBlurOn
 import com.qashyapp.qashy.ui.Plus
-import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -530,7 +530,7 @@ private fun dragging(
                     val under = to.roundToInt()
                     if (under != over) {
                         over = under
-                        view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+                        view.performHapticFeedback(Haptics.step)
                     }
                 }
                 var dragged = false

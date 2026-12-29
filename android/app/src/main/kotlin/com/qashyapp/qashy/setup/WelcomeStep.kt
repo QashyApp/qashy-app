@@ -98,7 +98,7 @@ internal fun WelcomeStep(problem: Int?, onStart: () -> Unit, onRestore: () -> Un
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // The last line stays while it fades away.
-            var line by remember { mutableIntStateOf(R.string.copy_needs_android) }
+            var line by remember { mutableIntStateOf(R.string.sync_permission) }
             if (problem != null) line = problem
             AnimatedVisibility(problem != null, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
                 Text(

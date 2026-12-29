@@ -1,6 +1,5 @@
 package com.qashyapp.qashy.shell
 
-import android.os.Build
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.Spring
@@ -78,7 +77,6 @@ import com.qashyapp.qashy.settings.SettingsScreen
 import com.qashyapp.qashy.subs.SubEditor
 import com.qashyapp.qashy.subs.SubsScreen
 import com.qashyapp.qashy.subs.SubsViewModel
-import com.qashyapp.qashy.sync.SYNC_ANDROID
 import com.qashyapp.qashy.sync.SyncViewModel
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.ambient
@@ -170,12 +168,8 @@ fun MainShell(
     val categories = viewModel { CategoriesViewModel(container.ledger) }
     val looks = viewModel { LooksViewModel(container.settings) }
     val backup = viewModel { BackupViewModel(container.backups, container.documents, container.gate.locks) }
-    val sync = if (Build.VERSION.SDK_INT >= SYNC_ANDROID) {
-        viewModel {
-            SyncViewModel(container.sync, container.ledger, container.settings, container.locker.opened.map { it != null })
-        }
-    } else {
-        null
+    val sync = viewModel {
+        SyncViewModel(container.sync, container.ledger, container.settings, container.locker.opened.map { it != null })
     }
     val passwordOn by container.locker.passwordOn.collectAsStateWithLifecycle()
     val subs = viewModel(key = "subs${settings.currency}") {

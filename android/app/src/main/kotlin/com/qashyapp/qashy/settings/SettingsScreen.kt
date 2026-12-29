@@ -59,7 +59,7 @@ fun SettingsScreen(
     categories: CategoriesViewModel,
     budgets: BudgetViewModel,
     backup: BackupViewModel,
-    sync: SyncViewModel?,
+    sync: SyncViewModel,
     passwordOn: Boolean,
     onStartTab: (StartTab) -> Unit,
     onCategories: () -> Unit,

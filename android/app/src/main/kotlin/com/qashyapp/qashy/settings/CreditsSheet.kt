@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 private val LICENCES = listOf(
     "logos.txt",
     "backdrop.txt",
+    "conscrypt.txt",
     "sqlcipher.txt",
     "argon2kt.txt",
     "material-symbols-Apache-2.0.txt",

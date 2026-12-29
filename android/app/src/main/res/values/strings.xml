@@ -107,7 +107,6 @@
     <string name="choose_yourself_detail">Pick every part, then save.</string>
     <string name="get_started">Get started</string>
     <string name="copy_device">Copy from another device</string>
-    <string name="copy_needs_android">Copying needs Android 17 or newer.</string>
     <string name="summary_copied">From your other phone</string>
 
     <string name="currency_title">What do you spend in?</string>
@@ -594,7 +593,6 @@
     <string name="sync_start">Sync with another device</string>
     <string name="sync_start_detail">Over your Wi-Fi. Nothing goes to a server.</string>
     <string name="sync_pair_again">This phone was moved or restored. Pair it again to keep syncing.</string>
-    <string name="sync_needs_android">Needs Android 17 or newer</string>
     <string name="sync_now">Sync now</string>
     <string name="sync_now_detail">Check for changes right away</string>
     <string name="sync_busy">Syncing…</string>

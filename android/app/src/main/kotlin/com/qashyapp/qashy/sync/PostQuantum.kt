@@ -6,9 +6,6 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import org.conscrypt.Conscrypt
 
-/** Syncing needs this version of Android. */
-const val SYNC_ANDROID = Build.VERSION_CODES.TIRAMISU
-
 /** Which code runs a secure connection, and what it is limited to. As it stands: the phone's own. */
 interface Encryption {
     fun context(): SSLContext = SSLContext.getInstance("TLSv1.3")

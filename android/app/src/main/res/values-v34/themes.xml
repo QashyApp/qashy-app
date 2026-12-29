@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The wallpaper's own page colors, which Android has had since 14. -->
+    <style name="Theme.Qashy.Wallpaper">
+        <item name="android:windowBackground">@android:color/system_surface_dark</item>
+        <item name="android:windowSplashScreenBackground">@android:color/system_surface_dark</item>
+    </style>
+
+    <style name="Theme.Qashy.Wallpaper.Light" parent="Theme.Qashy.Light">
+        <item name="android:windowBackground">@android:color/system_surface_container_light</item>
+        <item name="android:windowSplashScreenBackground">@android:color/system_surface_container_light</item>
+    </style>
+</resources>

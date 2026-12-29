@@ -12,7 +12,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# The certificate Qashy's APKs are signed with, as Android 16 and F-Droid see it.
+# The certificate Qashy's APKs are signed with, as Android 13 to 16 and F-Droid see it.
 signer=016baca7e2af9dd680d3c8ddc7df5ece9b741a927762ee6e655353d7b2229454
 
 if [ -z "${QASHY_FDROID_KEYSTORE_BASE64:-}" ] || [ -z "${QASHY_FDROID_PASSWORD:-}" ]; then

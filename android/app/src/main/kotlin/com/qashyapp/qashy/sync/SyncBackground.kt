@@ -15,7 +15,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import com.qashyapp.qashy.QashyApp
@@ -37,7 +36,6 @@ class SyncJob : JobService() {
     private val scope = MainScope()
 
     override fun onStartJob(params: JobParameters): Boolean {
-        if (Build.VERSION.SDK_INT < SYNC_ANDROID) return false
         val container = (application as QashyApp).container
         scope.launch {
             if (container.openForSync()) withTimeoutOrNull(WINDOW) { container.sync.keepRunning() }
@@ -87,10 +85,6 @@ class SyncService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForeground(NOTIFICATION, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
-        if (Build.VERSION.SDK_INT < SYNC_ANDROID) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
         if (!started) {
             started = true
             scope.launch {

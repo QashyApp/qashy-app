@@ -3,7 +3,6 @@ package com.qashyapp.qashy
 import com.qashyapp.qashy.ui.centered
 import androidx.compose.foundation.layout.Box
 import android.graphics.Color
-import android.os.Build
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -42,7 +41,6 @@ import com.qashyapp.qashy.setup.OfferScreen
 import com.qashyapp.qashy.setup.SetupScreen
 import com.qashyapp.qashy.setup.SetupViewModel
 import com.qashyapp.qashy.shell.MainShell
-import com.qashyapp.qashy.sync.SYNC_ANDROID
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyTheme
 import com.qashyapp.qashy.theme.ambient
@@ -134,11 +132,7 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                                         container.locker,
                                         container.backups,
                                         container.documents,
-                                        pairUp = if (Build.VERSION.SDK_INT >= SYNC_ANDROID) {
-                                            { container.sync.pairing(fresh = true) { emptyMap() } }
-                                        } else {
-                                            null
-                                        },
+                                        pairUp = { container.sync.pairing(fresh = true) { emptyMap() } },
                                     ) {
                                         container.addFirstExpense = true
                                     }

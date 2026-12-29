@@ -3,7 +3,6 @@ package com.qashyapp.qashy
 import android.app.Application
 import android.content.Context
 import android.content.res.Configuration
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -28,7 +27,6 @@ import com.qashyapp.qashy.rates.Rates
 import com.qashyapp.qashy.subs.ReminderCopy
 import com.qashyapp.qashy.subs.Reminders
 import com.qashyapp.qashy.sync.Identity
-import com.qashyapp.qashy.sync.SYNC_ANDROID
 import com.qashyapp.qashy.sync.SyncHub
 import com.qashyapp.qashy.sync.SyncJob
 import com.qashyapp.qashy.sync.SyncService
@@ -70,8 +68,6 @@ class AppContainer(context: Context) {
     val reminders = Reminders(context, ledger, settings, ReminderCopy(context), { locker.passwordOn.value })
     val widgets = Widgets(context, ledger, settings, rates, art, { locker.passwordOn.value })
 
-    /** Only used where Android is new enough to sync. */
-    @delegate:RequiresApi(SYNC_ANDROID)
     val sync by lazy { SyncHub(context, locker, ledger, ::lockIfDue) }
 
     init {

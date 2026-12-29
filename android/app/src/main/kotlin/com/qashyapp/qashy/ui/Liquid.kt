@@ -2,7 +2,6 @@ package com.qashyapp.qashy.ui
 
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
-import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -253,7 +252,7 @@ internal fun <T> Modifier.draggedOver(choices: Choices<T>, selected: T, enabled:
             }?.key
             if (under != null && under != choices.over) {
                 choices.over = under
-                view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+                view.performHapticFeedback(Haptics.step)
             }
         }
     }

@@ -2,7 +2,6 @@ package com.qashyapp.qashy.home
 
 import androidx.compose.ui.graphics.compositeOver
 import com.qashyapp.qashy.theme.held
-import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.clickable
@@ -59,6 +58,7 @@ import com.qashyapp.qashy.data.HomeLayout
 import com.qashyapp.qashy.theme.pane
 import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.rounded
+import com.qashyapp.qashy.ui.Haptics
 import com.qashyapp.qashy.ui.Icons
 import com.qashyapp.qashy.ui.PrimaryButton
 import kotlinx.coroutines.CoroutineScope
@@ -147,7 +147,7 @@ internal class Arranger(
         if (dragged != block) lift = 0f
         grabbed = true
         dragged = block
-        view.performHapticFeedback(HapticFeedbackConstants.DRAG_START)
+        view.performHapticFeedback(Haptics.lift)
     }
 
     fun holds(block: HomeBlock) = grabbed && dragged == block
@@ -160,7 +160,7 @@ internal class Arranger(
         lift = left
         if (next == order) return false
         held = Held(layout, next)
-        view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+        view.performHapticFeedback(Haptics.step)
         return true
     }
 

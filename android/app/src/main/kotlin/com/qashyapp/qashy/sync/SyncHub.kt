@@ -3,7 +3,6 @@ package com.qashyapp.qashy.sync
 import android.content.Context
 import android.os.Build
 import android.util.Log
-import androidx.annotation.RequiresApi
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.db.Member
@@ -43,7 +42,6 @@ private val LOOK = 4.seconds
  * check-in. It listens for the group's phones, looks for them, and sends them what changes. It can
  * do none of it while a password keeps the records shut.
  */
-@RequiresApi(SYNC_ANDROID)
 class SyncHub(
     private val context: Context,
     private val locker: Locker,

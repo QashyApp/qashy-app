@@ -1,6 +1,7 @@
 package com.qashyapp.qashy.sync
 
-import android.annotation.SuppressLint
+import android.Manifest
+import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlin.time.Duration.Companion.seconds
@@ -11,13 +12,21 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The real search of the network. Nothing it uses is newer than the oldest Android the app runs on. */
-@SuppressLint("NewApi")
+/** The real search of the network. */
 @RunWith(AndroidJUnit4::class)
 class NearbyTest {
+
+    @Before
+    fun letOntoTheWifi() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.uiAutomation
+            .grantRuntimePermission(instrumentation.targetContext.packageName, Manifest.permission.ACCESS_LOCAL_NETWORK)
+    }
 
     /** Android still reports on a search after it is stopped, which must not bring the app down. */
     @Test
