@@ -144,7 +144,8 @@ class SyncHub(
             // Locking closes the database under the query.
             .catch { if (locker.opened.value === database) throw it }
             .collectLatest { grouped ->
-                if (grouped) try {
+                // Without Android's leave there is no being found; [restart] comes once it is given.
+                if (grouped && nearby.allowed()) try {
                     run(database)
                 } catch (error: Exception) {
                     if (error is CancellationException || locker.opened.value === database) throw error

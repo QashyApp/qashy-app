@@ -1,15 +1,19 @@
 package com.qashyapp.qashy.sync
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.ext.SdkExtensions
 import android.util.Log
-import androidx.annotation.RequiresApi
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -55,11 +59,31 @@ class Announced(val name: String, private val withdraw: () -> Unit) : AutoClosea
 }
 
 /** Finding phones on the same Wi-Fi, and being found. Nothing goes beyond it. */
-class Nearby(context: Context) {
+class Nearby(private val context: Context) {
     // Android can still report to a search that was stopped, so this must be one that never shuts.
     private val executor = context.mainExecutor
     private val nsd = context.getSystemService(NsdManager::class.java)
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
+
+    // Android 14, and a 13 that has had its update: it keeps telling where a phone is, and hears
+    // other phones without being asked to. A 13 from before does neither.
+    private val updated = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+        SdkExtensions.getExtensionVersion(Build.VERSION_CODES.TIRAMISU) >= 7
+
+    /** What a 13 from before is asked with. Replaced after a question it leaves open. */
+    private var asker = nsd
+
+    /** Whether Android lets the app look for phones and be found: from 17 it has to be asked. */
+    fun allowed(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN ||
+        context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+
+    /** Lets an old 13 hear what other phones send to the whole Wi-Fi, until closed. */
+    private fun hearing(): AutoCloseable {
+        if (updated) return AutoCloseable {}
+        val lock = context.getSystemService(WifiManager::class.java).createMulticastLock("qashy")
+        lock.acquire()
+        return AutoCloseable { lock.release() }
+    }
 
     // An announcement can linger after it is withdrawn, and is no other phone.
     private val ownNames = CopyOnWriteArrayList<String>()
@@ -87,9 +111,13 @@ class Nearby(context: Context) {
         }
         ownNames += own
         if (ownNames.size > KEPT_NAMES) ownNames.removeAt(0)
+        val hearing = hearing()
         nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
         // Android has already forgotten one it could not announce, and objects to being told.
-        return Announced(own) { runCatching { nsd.unregisterService(listener) } }
+        return Announced(own) {
+            runCatching { nsd.unregisterService(listener) }
+            hearing.close()
+        }
     }
 
     /** The other phones announcing [purpose], as they come and go. [own] is this one's name. */
@@ -116,10 +144,11 @@ class Nearby(context: Context) {
 
         fun watch(service: NsdServiceInfo): AutoCloseable {
             val id = service.serviceName
-            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return if (updated) {
                 follow(service, { seen(it, id, it.hostAddresses) }, { lost(id) })
             } else {
-                lookUp(service) { seen(it, id, listOfNotNull(it.host)) }
+                // Given up on, it may be asked about again when it is next found.
+                lookUp(service, { seen(it, id, listOfNotNull(it.host)) }, { watches.remove(id) })
             }
         }
 
@@ -145,9 +174,11 @@ class Nearby(context: Context) {
             override fun onStopDiscoveryFailed(type: String, error: Int) = fail("stop searching", error)
         }
         publish()
+        val hearing = hearing()
         nsd.discoverServices(purpose.type, NsdManager.PROTOCOL_DNS_SD, null as Network?, executor, discovery)
         awaitClose {
             runCatching { nsd.stopServiceDiscovery(discovery) }
+            hearing.close()
             executor.execute {
                 closed = true
                 watches.values.forEach { it.close() }
@@ -157,7 +188,7 @@ class Nearby(context: Context) {
     }
 
     /** Keeps saying where [service] is, until closed. */
-    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @SuppressLint("NewApi") // Only called where [updated]: these came with 13's update too.
     private fun follow(service: NsdServiceInfo, seen: (NsdServiceInfo) -> Unit, lost: () -> Unit): AutoCloseable {
         val callback = object : NsdManager.ServiceInfoCallback {
             override fun onServiceInfoCallbackRegistrationFailed(error: Int) = fail("resolve", error)
@@ -176,18 +207,36 @@ class Nearby(context: Context) {
      * Android 13 can only be asked once where [service] is, and refuses a second question while
      * one is open. So they take turns, and one that gets no answer is asked again.
      */
-    private fun CoroutineScope.lookUp(service: NsdServiceInfo, seen: (NsdServiceInfo) -> Unit): AutoCloseable {
+    private fun CoroutineScope.lookUp(
+        service: NsdServiceInfo,
+        seen: (NsdServiceInfo) -> Unit,
+        gaveUp: () -> Unit,
+    ): AutoCloseable {
         val asking = launch(Dispatchers.Main) {
             repeat(TRIES) {
-                val info = resolving.withLock { withTimeoutOrNull(ANSWER_MILLIS) { resolve(service) } }
+                val info = resolving.withLock { ask(service) }
                 if (info != null) {
                     seen(info)
                     return@launch
                 }
                 delay(AGAIN_MILLIS)
             }
+            gaveUp()
         }
         return AutoCloseable { asking.cancel() }
+    }
+
+    /**
+     * One question. One left without an answer stays open, and would have every later one refused,
+     * so the next is asked afresh.
+     */
+    private suspend fun ask(service: NsdServiceInfo): NsdServiceInfo? {
+        var answered = false
+        try {
+            return withTimeoutOrNull(ANSWER_MILLIS) { resolve(service).also { answered = true } }
+        } finally {
+            if (!answered) asker = context.createAttributionContext(null).getSystemService(NsdManager::class.java)
+        }
     }
 
     private suspend fun resolve(service: NsdServiceInfo): NsdServiceInfo? = suspendCancellableCoroutine { answer ->
@@ -197,7 +246,7 @@ class Nearby(context: Context) {
             override fun onServiceResolved(info: NsdServiceInfo) = answer.resume(info)
         }
         @Suppress("DEPRECATION")
-        nsd.resolveService(service, executor, listener)
+        asker.resolveService(service, executor, listener)
     }
 
     /** A signal each time the phone moves from one Wi-Fi to another. */
