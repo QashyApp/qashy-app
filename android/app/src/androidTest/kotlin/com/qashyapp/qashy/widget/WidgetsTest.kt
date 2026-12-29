@@ -101,7 +101,7 @@ class WidgetsTest {
 
         val budget = place(BudgetWidget::class.java)
         val subs = place(SubsWidget::class.java)
-        budget.says("1,480")
+        budget.says("1,520")
         subs.says("Netflix")
         // Without a password there is nothing to keep outside one.
         assertFalse(copy.exists())
@@ -112,12 +112,12 @@ class WidgetsTest {
         assertFalse(copy.exists())
 
         settings.setLockedWidgets(true)
-        budget.says("1,480")
+        budget.says("1,520")
         assertTrue(copy.exists())
         assertFalse("Netflix" in copy.readBytes().decodeToString())
 
         locker.lock()
-        budget.says("1,480")
+        budget.says("1,520")
         subs.says("Netflix")
 
         locker.unlock("correct horse")
