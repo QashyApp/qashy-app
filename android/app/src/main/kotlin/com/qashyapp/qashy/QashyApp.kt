@@ -89,7 +89,7 @@ class AppContainer(context: Context) {
                 settings.settings.map {
                     listOf(
                         it.setupDone, it.currency, it.theme, it.paints, it.homeBudget, it.budgetLook, it.lockedWidgets,
-                        it.widgetLooks, it.look.style, it.look.clarity,
+                        it.widgetLooks, it.look.style, it.look.clarity, it.look.edges,
                     )
                 }.distinctUntilChanged(),
                 ledger.budgets,

@@ -8,6 +8,8 @@ import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.Clarity
 import com.qashyapp.qashy.data.Corners
 import com.qashyapp.qashy.data.Ground
+import com.qashyapp.qashy.data.Letters
+import com.qashyapp.qashy.data.Edges
 import com.qashyapp.qashy.data.HomeBlock
 import com.qashyapp.qashy.data.HomeLayout
 import com.qashyapp.qashy.data.Look
@@ -45,6 +47,8 @@ data class BackupLook(
     val clarity: Clarity? = null,
     val bend: Bend? = null,
     val ground: Ground? = null,
+    val letters: Letters? = null,
+    val edges: Edges? = null,
 ) {
     fun over(look: Look) = Look(
         corners ?: look.corners,
@@ -64,6 +68,8 @@ data class BackupLook(
         clarity ?: look.clarity,
         bend ?: look.bend,
         ground ?: look.ground,
+        letters ?: look.letters,
+        edges ?: look.edges,
     )
 }
 

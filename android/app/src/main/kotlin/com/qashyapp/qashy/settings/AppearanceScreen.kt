@@ -76,6 +76,8 @@ import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.Clarity
 import com.qashyapp.qashy.data.Corners
 import com.qashyapp.qashy.data.Ground
+import com.qashyapp.qashy.data.Letters
+import com.qashyapp.qashy.data.Edges
 import com.qashyapp.qashy.data.Look
 import com.qashyapp.qashy.data.Paints
 import com.qashyapp.qashy.data.PlusPlace
@@ -208,6 +210,41 @@ internal fun ColorChoices(
                         )
                     },
                     onSelect = { bend -> onLook { it.copy(bend = bend) } },
+                )
+            }
+        }
+        AnimatedVisibility(settings.look.style == Style.Glass) {
+            Choice(stringResource(R.string.letters)) {
+                Segmented(
+                    options = Letters.entries,
+                    selected = settings.look.letters,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                Letters.AtOnce -> R.string.letters_at_once
+                                Letters.Follow -> R.string.letters_follow
+                            },
+                        )
+                    },
+                    onSelect = { letters -> onLook { it.copy(letters = letters) } },
+                )
+            }
+        }
+        AnimatedVisibility(settings.look.style == Style.Glass) {
+            Choice(stringResource(R.string.edges)) {
+                Segmented(
+                    options = Edges.entries,
+                    selected = settings.look.edges,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                Edges.Bright -> R.string.edges_bright
+                                Edges.Soft -> R.string.edges_soft
+                                Edges.Faint -> R.string.edges_faint
+                            },
+                        )
+                    },
+                    onSelect = { edges -> onLook { it.copy(edges = edges) } },
                 )
             }
         }

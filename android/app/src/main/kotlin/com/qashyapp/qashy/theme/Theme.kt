@@ -400,8 +400,8 @@ fun QashyTheme(
         null
     } else {
         val glows = glowsFor(context, own.isDark, paints, own.accent)
-        remember(own, look.clarity, look.bend, look.ground, glows) {
-            glassFor(own, look.clarity, look.bend, glows, look.ground)
+        remember(own, look.clarity, look.bend, look.ground, look.edges, look.letters, glows) {
+            glassFor(own, look.clarity, look.bend, glows, look.ground, look.edges, look.letters)
         }
     }
     Changing(Shown(if (glassNow != null) own.underGlass() else own, glassNow)) { (colors, glass) ->

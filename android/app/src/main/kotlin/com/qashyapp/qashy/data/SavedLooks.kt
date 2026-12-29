@@ -65,6 +65,8 @@ fun Settings.mixed(random: Random): Settings {
                 clarity = Clarity.entries.random(random),
                 bend = Bend.entries.random(random),
                 ground = Ground.entries.random(random),
+                letters = Letters.entries.random(random),
+                edges = Edges.entries.random(random),
             ),
         )
         if (!wears(mix.dress())) return mix
@@ -86,6 +88,8 @@ internal fun SavedLook.toJson(): JSONObject = JSONObject()
     .put("clarity", look.clarity.name)
     .put("bend", look.bend.name)
     .put("ground", look.ground.name)
+    .put("letters", look.letters.name)
+    .put("edges", look.edges.name)
     .putOpt("customAccent", customAccent?.let(::hexColor))
     .putOpt("customBackground", customBackground?.let(::hexColor))
 
@@ -117,6 +121,8 @@ private fun savedLook(json: JSONObject): SavedLook? {
             clarity = enumOr(json.opt("clarity") as? String, plain.clarity),
             bend = enumOr(json.opt("bend") as? String, plain.bend),
             ground = enumOr(json.opt("ground") as? String, plain.ground),
+            letters = enumOr(json.opt("letters") as? String, plain.letters),
+            edges = enumOr(json.opt("edges") as? String, plain.edges),
         ),
         readColor(json.opt("customAccent")),
         readColor(json.opt("customBackground")),

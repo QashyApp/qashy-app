@@ -136,6 +136,8 @@ private val HOME_HIDDEN = stringSetPreferencesKey("home_hidden")
 private val STYLE = stringPreferencesKey("style")
 private val CLARITY = stringPreferencesKey("clarity")
 private val BEND = stringPreferencesKey("bend")
+private val LETTERS = stringPreferencesKey("letters")
+private val EDGES = stringPreferencesKey("edges")
 private val LOOK_OFFERED = booleanPreferencesKey("look_offered")
 private val SAVED_LOOKS = stringPreferencesKey("saved_looks")
 private const val WIDGET_LOOK = "widget_look_"
@@ -428,6 +430,8 @@ class SettingsStore(context: Context) {
         this[CLARITY] = look.clarity.name
         this[BEND] = look.bend.name
         this[GROUND] = look.ground.name
+        this[LETTERS] = look.letters.name
+        this[EDGES] = look.edges.name
     }
 
     private fun MutablePreferences.put(keys: SwipeKeys, swipes: Swipes) {
@@ -462,6 +466,8 @@ class SettingsStore(context: Context) {
             enumOr(this[CLARITY], plain.clarity),
             enumOr(this[BEND], plain.bend),
             enumOr(this[GROUND], plain.ground),
+            enumOr(this[LETTERS], plain.letters),
+            enumOr(this[EDGES], plain.edges),
         )
     }
 

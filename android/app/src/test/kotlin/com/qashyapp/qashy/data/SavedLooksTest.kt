@@ -33,8 +33,11 @@ class SavedLooksTest {
         // A dock has no place beside it, so its + is in the corner all the same.
         assertTrue(settings.copy(look = settings.look.copy(plus = PlusPlace.Beside)).wears(dock))
         assertTrue(settings.copy(look = settings.look.copy(clarity = Clarity.Tinted, bend = Bend.High)).wears(dock))
+        assertTrue(settings.copy(look = settings.look.copy(letters = Letters.Follow, edges = Edges.Faint)).wears(dock))
         val glass = settings.copy(look = settings.look.inGlass())
         assertFalse(glass.copy(look = glass.look.copy(bend = Bend.High)).wears(glass.dress()))
+        assertFalse(glass.copy(look = glass.look.copy(letters = Letters.Follow)).wears(glass.dress()))
+        assertFalse(glass.copy(look = glass.look.copy(edges = Edges.Faint)).wears(glass.dress()))
     }
 
     @Test

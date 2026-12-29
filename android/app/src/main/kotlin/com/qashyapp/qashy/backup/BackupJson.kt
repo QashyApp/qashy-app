@@ -295,6 +295,8 @@ private fun look(json: JSONObject) = BackupLook(
     clarity = json.choice("clarity"),
     bend = json.choice("bend"),
     ground = json.choice("ground"),
+    letters = json.choice("letters"),
+    edges = json.choice("edges"),
 )
 
 private inline fun <reified T : Enum<T>> JSONObject.choice(key: String): T? = enumValues<T>().firstOrNull { it.name == opt(key) }
@@ -322,6 +324,8 @@ private fun BackupLook.toJson() = JSONObject()
     .putOpt("clarity", clarity?.name)
     .putOpt("bend", bend?.name)
     .putOpt("ground", ground?.name)
+    .putOpt("letters", letters?.name)
+    .putOpt("edges", edges?.name)
 
 internal fun category(json: JSONObject) = Category(
     id = json.text("id"),

@@ -189,6 +189,9 @@ half4 main(float2 coord) {
 /** Where each choice of a pick-one row lies, and what a finger is doing with the drop behind them. */
 internal class Choices<T> {
     val places = mutableStateMapOf<T, Rect>()
+
+    /** Where the drop is drawn just now. */
+    var drop by mutableStateOf<Rect?>(null)
     var room: LayoutCoordinates? = null
 
     /** Where a dragging finger has the middle of the drop, and the choice it is over. */
@@ -214,6 +217,8 @@ internal fun <T> Modifier.draggedOver(choices: Choices<T>, selected: T, enabled:
     val chosen by rememberUpdatedState(selected)
     val allowed by rememberUpdatedState(enabled)
     val select by rememberUpdatedState(onSelect)
+    // When letters follow the glass they are felt one by one instead.
+    val follows by rememberUpdatedState(Qashy.glass?.follows == true)
     // Once let go, the drop waits where it was left until that is the choice.
     val waiting by remember(choices) { derivedStateOf { if (choices.dragged == null) choices.over else null } }
     LaunchedEffect(waiting, selected) {
@@ -252,7 +257,7 @@ internal fun <T> Modifier.draggedOver(choices: Choices<T>, selected: T, enabled:
             }?.key
             if (under != null && under != choices.over) {
                 choices.over = under
-                view.performHapticFeedback(Haptics.step)
+                if (!follows) view.performHapticFeedback(Haptics.step)
             }
         }
     }
@@ -263,7 +268,7 @@ internal fun <T> Modifier.draggedOver(choices: Choices<T>, selected: T, enabled:
  * runs ahead of its back, so that it stretches like liquid; while a finger has it, it swells.
  */
 @Composable
-internal fun <T> Drop(choices: Choices<T>, at: Rect, color: Color, shape: Shape) {
+internal fun <T> Drop(choices: Choices<T>, at: Rect, color: Color, shape: Shape, ridges: Ridges?) {
     val left = remember { Animatable(at.left) }
     val right = remember { Animatable(at.right) }
     val top = remember { Animatable(at.top) }
@@ -295,7 +300,13 @@ internal fun <T> Drop(choices: Choices<T>, at: Rect, color: Color, shape: Shape)
                 val wide = (right.value - left.value + 2 * grow).roundToInt().coerceAtLeast(0)
                 val tall = (height.value + 2 * grow).roundToInt().coerceAtLeast(0)
                 val drop = measurable.measure(Constraints.fixed(wide, tall))
-                layout(0, 0) { drop.place((left.value - grow).roundToInt(), (top.value - grow).roundToInt()) }
+                val x = (left.value - grow).roundToInt()
+                val y = (top.value - grow).roundToInt()
+                val now = Rect(x.toFloat(), y.toFloat(), (x + wide).toFloat(), (y + tall).toFloat())
+                choices.drop = now
+                ridges?.live = choices.dragged != null
+                ridges?.under(now)
+                layout(0, 0) { drop.place(x, y) }
             }
             .pane(color, shape, filled = true),
     )
@@ -347,7 +358,7 @@ internal fun GlassSwitch(checked: Boolean, source: InteractionSource) {
                     backdrop = track,
                     shape = { CircleShape },
                     effects = { lens(8.dp.toPx(), 12.dp.toPx(), depthEffect = true) },
-                    highlight = { Highlight.Default },
+                    highlight = { Highlight.Default.copy(alpha = glass.shine) },
                     shadow = { Shadow(radius = 8.dp, color = glass.shade) },
                     onDrawSurface = { drawRect(Color.White.copy(alpha = (1f - 0.9f * lift).coerceIn(0.1f, 1f))) },
                 )
