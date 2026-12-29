@@ -1,0 +1,11 @@
+Name: Qashy
+Summary: A private, minimal budgeting app
+Description: |-
+  Log what you spend, keep budgets and follow your subscriptions. Everything stays on your
+  phone, with sync between your own devices over Wi-Fi.
+Categories:
+  - Money
+AuthorName: Qashy
+SourceCode: https://github.com/QashyApp/qashy-app
+IssueTracker: https://github.com/QashyApp/qashy-app/issues
+Changelog: https://github.com/QashyApp/qashy-app/releases

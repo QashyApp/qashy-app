@@ -1,0 +1,8 @@
+# Settings for `fdroid update`. build-site.sh puts the key file beside a copy of this.
+repo_url: https://qashyapp.github.io/qashy-app/fdroid/repo
+repo_name: Qashy
+repo_description: A private, minimal budgeting app, straight from its GitHub releases.
+keystore: keystore.p12
+repo_keyalias: repo
+keystorepass: {env: QASHY_FDROID_PASSWORD}
+keypass: {env: QASHY_FDROID_PASSWORD}

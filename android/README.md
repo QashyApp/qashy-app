@@ -40,6 +40,7 @@ The key file holds three keys, all under the same password:
 - **Pull requests** ([`check.yml`](../.github/workflows/check.yml)): no build. It checks the dependencies, compiles and runs the lint checks that can block a release.
 - **Phone tests** ([`device-tests.yml`](../.github/workflows/device-tests.yml)): the tests on a virtual phone, for the pull requests named under Test.
 - **Pushes to `main`** ([`build.yml`](../.github/workflows/build.yml)): the quick tests, then a signed APK to install and a signed bundle for production. A version with no release yet is then tagged and drafted as a GitHub Release with the APK and its notes from [`../release-notes/`](../release-notes/), for the owner to publish. It needs the repository secrets `QASHY_KEYSTORE_BASE64` and `QASHY_KEYSTORE_PASSWORD`.
+- **Published releases** ([`fdroid.yml`](../.github/workflows/fdroid.yml)): the three newest go into Qashy's own F-Droid repository on GitHub Pages, at `https://qashyapp.github.io/qashy-app/fdroid/repo`. It needs Pages set to "GitHub Actions" and the secrets `QASHY_FDROID_KEYSTORE_BASE64` and `QASHY_FDROID_PASSWORD`. The repository has its own signing key (alias `repo`): lose it and everyone has to add the repository again.
 
 ## Code
 
