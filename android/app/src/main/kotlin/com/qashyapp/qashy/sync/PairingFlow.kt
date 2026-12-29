@@ -1,6 +1,5 @@
 package com.qashyapp.qashy.sync
 
-import androidx.annotation.RequiresApi
 import com.qashyapp.qashy.db.Member
 import java.io.Closeable
 import java.net.ServerSocket
@@ -56,7 +55,6 @@ enum class PairProblem { Lost, Together, Apart, Empty }
  *
  * [fresh] is a phone still in first setup.
  */
-@RequiresApi(SYNC_ANDROID)
 class PairingFlow(
     private val store: SyncStore,
     private val nearby: Nearby,

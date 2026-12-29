@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -65,7 +64,7 @@ import kotlinx.coroutines.delay
 /** Settings' sync group: the other phones, and how readily this one hears from them. */
 @Composable
 fun SyncSection(
-    sync: SyncViewModel?,
+    sync: SyncViewModel,
     backup: BackupViewModel,
     background: Boolean,
     instant: Boolean,
@@ -78,14 +77,9 @@ fun SyncSection(
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(start = 4.dp, top = Qashy.room.section, bottom = Qashy.room.gap).semantics { heading() },
     )
-    if (Build.VERSION.SDK_INT >= SYNC_ANDROID && sync != null) {
-        Group(sync, backup, background, instant, locked, pairAgain)
-    } else {
-        Card { Line(stringResource(R.string.sync_start), stringResource(R.string.sync_needs_android)) }
-    }
+    Group(sync, backup, background, instant, locked, pairAgain)
 }
 
-@RequiresApi(SYNC_ANDROID)
 @Composable
 private fun Group(
     sync: SyncViewModel,
@@ -194,7 +188,6 @@ private fun Group(
  * Runs what it is handed once Android lets Qashy see the other phones on the Wi-Fi, asking first
  * if it has to.
  */
-@RequiresApi(SYNC_ANDROID)
 @Composable
 fun rememberNearby(onGranted: () -> Unit, onDenied: () -> Unit): (() -> Unit) -> Unit {
     val context = LocalContext.current
@@ -209,7 +202,10 @@ fun rememberNearby(onGranted: () -> Unit, onDenied: () -> Unit): (() -> Unit) ->
         waiting = null
     }
     return { then ->
-        if (context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) {
+        // Before Android 17, being on the Wi-Fi was enough.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN ||
+            context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+        ) {
             then()
         } else {
             waiting = then
@@ -231,7 +227,6 @@ private fun ago(syncedAt: Long?, now: Long): String {
     }
 }
 
-@RequiresApi(SYNC_ANDROID)
 @Composable
 private fun DeviceSheet(device: Device, synced: String, sync: SyncViewModel, onDismiss: () -> Unit) {
     Sheet(device.name, onDismiss) { close ->

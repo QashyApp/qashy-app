@@ -13,15 +13,16 @@
     <!-- Light or dark as the phone is: values-night has the dark ones. -->
     <style name="Theme.Qashy.System" parent="Theme.Qashy.Light" />
 
-    <!-- With Material You, the start shows the wallpaper's background too. -->
+    <!-- With Material You, the start shows the wallpaper's background too. Android 14 has the exact
+         colors (values-v34); these are the closest on 13. -->
     <style name="Theme.Qashy.Wallpaper">
-        <item name="android:windowBackground">@android:color/system_surface_dark</item>
-        <item name="android:windowSplashScreenBackground">@android:color/system_surface_dark</item>
+        <item name="android:windowBackground">@android:color/system_neutral1_900</item>
+        <item name="android:windowSplashScreenBackground">@android:color/system_neutral1_900</item>
     </style>
 
     <style name="Theme.Qashy.Wallpaper.Light" parent="Theme.Qashy.Light">
-        <item name="android:windowBackground">@android:color/system_surface_container_light</item>
-        <item name="android:windowSplashScreenBackground">@android:color/system_surface_container_light</item>
+        <item name="android:windowBackground">@android:color/system_neutral1_50</item>
+        <item name="android:windowSplashScreenBackground">@android:color/system_neutral1_50</item>
     </style>
 
     <style name="Theme.Qashy.Wallpaper.System" parent="Theme.Qashy.Wallpaper.Light" />

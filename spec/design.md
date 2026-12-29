@@ -4,7 +4,7 @@ Approved on 2026-12-25 for version 0.1.0, first setup included. The screens in [
 
 ## Product
 
-- Android only, Android 16 (API 36) and up, in Kotlin and Jetpack Compose.
+- Android only, Android 13 (API 33) and up, in Kotlin and Jetpack Compose.
 - For the owner's own devices.
 - Records expenses only. No accounts or income.
 - Several currencies, with automatic exchange rates.
@@ -242,7 +242,7 @@ Settings, under Your data.
 ## Sync
 
 - Optional, between the owner's devices on the same Wi-Fi. No relay, account or server. Bluetooth is left for later.
-- Needs Android 17 or newer, the first with post-quantum connections built in. The rest of the app works on Android 16.
+- Every connection is post-quantum. Android 17 does that itself; Android 13 to 16 do it with Conscrypt, the engine Android is built on, carried by the app. A connection that can't is refused.
 - Devices form one group, of any size. Joining through any member joins them all, and any member can remove another, after being asked a second time. A removed device keeps its copy and stops syncing.
 - Pairing: both screens show the same six digits, to be compared.
 - Starting a group between two devices that both hold records asks which to keep. The other is replaced, after offering a backup.

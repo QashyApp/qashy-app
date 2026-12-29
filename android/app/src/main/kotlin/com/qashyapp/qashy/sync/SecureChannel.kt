@@ -12,8 +12,6 @@ import java.security.cert.X509Certificate
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.KeyManager
-import javax.net.ssl.SSLContext
-import javax.net.ssl.SSLParameters
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509KeyManager
 import javax.net.ssl.X509TrustManager
@@ -54,9 +52,9 @@ suspend fun ServerSocket.callers(answer: suspend (Socket) -> Unit): Unit = corou
 /**
  * An encrypted connection between two of the owner's phones: TLS 1.3, where each side proves it
  * holds its own key. No certificate authority is involved. [trusted] alone decides which public
- * key is let in, and [exchange] limits how the two agree on the encryption.
+ * key is let in, and [encryption] says how the two may agree on it.
  */
-class SecureChannel(private val own: KeyManager, private val exchange: SSLParameters.() -> Unit) {
+class SecureChannel(private val own: KeyManager, private val encryption: Encryption) {
     /** Calls a phone that is listening. */
     fun connect(address: InetSocketAddress, trusted: (PublicKey) -> Boolean): SSLSocket {
         val plain = Socket()
@@ -82,7 +80,7 @@ class SecureChannel(private val own: KeyManager, private val exchange: SSLParame
 
     private fun handshake(plain: Socket, calling: Boolean, trusted: (PublicKey) -> Boolean): SSLSocket {
         plain.soTimeout = TIMEOUT_MILLIS
-        val context = SSLContext.getInstance("TLSv1.3")
+        val context = encryption.context()
         context.init(arrayOf(own), arrayOf(Pinned(trusted)), null)
         val socket = context.socketFactory
             .createSocket(plain, plain.inetAddress.hostAddress, plain.port, true) as SSLSocket
@@ -90,8 +88,8 @@ class SecureChannel(private val own: KeyManager, private val exchange: SSLParame
         socket.sslParameters = socket.sslParameters.apply {
             protocols = arrayOf("TLSv1.3")
             if (!calling) needClientAuth = true
-            exchange()
         }
+        encryption.limit(socket)
         socket.startHandshake()
         return socket
     }

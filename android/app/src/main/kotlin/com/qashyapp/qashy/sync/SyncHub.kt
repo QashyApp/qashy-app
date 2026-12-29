@@ -3,7 +3,6 @@ package com.qashyapp.qashy.sync
 import android.content.Context
 import android.os.Build
 import android.util.Log
-import androidx.annotation.RequiresApi
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.db.Member
@@ -11,7 +10,6 @@ import com.qashyapp.qashy.db.QashyDatabase
 import com.qashyapp.qashy.lock.Locker
 import java.net.ServerSocket
 import java.net.Socket
-import javax.net.ssl.SSLParameters
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -44,7 +42,6 @@ private val LOOK = 4.seconds
  * check-in. It listens for the group's phones, looks for them, and sends them what changes. It can
  * do none of it while a password keeps the records shut.
  */
-@RequiresApi(SYNC_ANDROID)
 class SyncHub(
     private val context: Context,
     private val locker: Locker,
@@ -57,7 +54,7 @@ class SyncHub(
     private val nearby by lazy { Nearby(context) }
 
     /** Made for each use: erasing deletes the key, and the next pairing makes a new one. */
-    private fun channel() = SecureChannel(identity.keyManager(), SSLParameters::postQuantum)
+    private fun channel() = SecureChannel(identity.keyManager(), postQuantum)
 
     /** One call at a time: two would only send the same things twice. */
     private val calls = Mutex()
@@ -147,7 +144,8 @@ class SyncHub(
             // Locking closes the database under the query.
             .catch { if (locker.opened.value === database) throw it }
             .collectLatest { grouped ->
-                if (grouped) try {
+                // Without Android's leave there is no being found; [restart] comes once it is given.
+                if (grouped && nearby.allowed()) try {
                     run(database)
                 } catch (error: Exception) {
                     if (error is CancellationException || locker.opened.value === database) throw error
