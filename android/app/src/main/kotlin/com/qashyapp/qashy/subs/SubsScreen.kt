@@ -247,12 +247,21 @@ private fun Header(yearly: Boolean, onChoose: (Boolean) -> Unit) {
 @Composable
 private fun Total(state: SubsState, yearly: Boolean, home: String, today: LocalDate) {
     Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Switching between a month and a year shows the other figure at once.
-            val total = key(yearly) { rolling(if (yearly) state.yearly else state.monthly) }
-            val figure = formatRounded(total, home)
-            val size = Qashy.room.total
-            Text(figure, Modifier.alignByBaseline(), style = QashyText.number, fontSize = size, lineHeight = size * (50f / 46f))
+        // Switching between a month and a year shows the other figure at once.
+        val total = key(yearly) { rolling(if (yearly) state.yearly else state.monthly) }
+        val figure = formatRounded(total, home)
+        val size = Qashy.room.totalFor(figure)
+        // The word goes under a long or large figure that leaves it no room, and the figure shrinks only to fit.
+        FlowRow(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                figure,
+                Modifier.alignByBaseline(),
+                style = QashyText.number,
+                fontSize = size,
+                lineHeight = size * (50f / 46f),
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = size),
+            )
             Text(
                 stringResource(if (yearly) R.string.a_year else R.string.a_month),
                 Modifier.alignByBaseline(),

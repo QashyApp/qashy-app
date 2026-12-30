@@ -1,5 +1,6 @@
 package com.qashyapp.qashy
 
+import android.os.Bundle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,11 +13,14 @@ import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.data.StartTab
 import com.qashyapp.qashy.data.Style
 import com.qashyapp.qashy.data.ThemeMode
+import com.qashyapp.qashy.data.readTrial
+import com.qashyapp.qashy.data.trialJson
 import com.qashyapp.qashy.lock.Gate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -44,10 +48,40 @@ class AppViewModel(
 
     val screens = Screens()
 
+    /** Half-typed sheets and setup answers, kept by the activity's saved instance state. */
+    val drafts = Drafts()
+    private var attached = false
+
+    /** Takes the activity's saved instance state once, after Android rebuilt the process. */
+    fun attach(state: Bundle?) {
+        if (attached) return
+        attached = true
+        val values = if (state == null) emptyMap() else DRAFT_KEYS.mapNotNull { key ->
+            state.getString(key)?.let { key to it }
+        }.toMap()
+        drafts.load(values)
+        state?.getString(KEY_TRIAL)?.let { trying.value = readTrial(it) }
+        state?.getString(KEY_BEFORE)?.let { beforeOwn = readTrial(it) }
+    }
+
+    /** What Android keeps for a rebuilt process. Never image bytes or passwords. */
+    fun saveState(): Bundle = Bundle().apply {
+        drafts.strings().forEach { (key, value) -> putString(key, value) }
+        trying.value?.let { putString(KEY_TRIAL, it.trialJson()) }
+        beforeOwn?.let { putString(KEY_BEFORE, it.trialJson()) }
+    }
+
     init {
+        viewModelScope.launch {
+            store.restores.filter { it > 0 }.collect {
+                drafts.clear()
+                dropTried()
+            }
+        }
         viewModelScope.launch {
             prepare()
             val now = store.settings.first()
+            if (now.setupDone) drafts.forgetSetup()
             // Whoever found Glass by themselves isn't offered it.
             if (now.setupDone && !now.lookOffered && now.look.style == Style.Glass) {
                 store.setLookOffered()
@@ -72,6 +106,7 @@ class AppViewModel(
 
     fun erase() {
         dropTried()
+        drafts.clear()
         viewModelScope.launch {
             // First, so that nothing still on its way can write what it holds into a new database.
             screens.startAfresh()
@@ -85,6 +120,8 @@ class AppViewModel(
     fun recover(currency: String, biometricLock: Boolean, recovered: () -> Unit) {
         viewModelScope.launch {
             store.recover(currency, biometricLock)
+            drafts.clear()
+            dropTried()
             recovered()
         }
     }
@@ -161,4 +198,9 @@ class AppViewModel(
         )
 
     override fun onCleared() = screens.clear()
+
+    private companion object {
+        const val KEY_TRIAL = "trial"
+        const val KEY_BEFORE = "beforeOwn"
+    }
 }

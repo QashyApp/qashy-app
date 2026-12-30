@@ -278,6 +278,16 @@ class BackupTest {
     }
 
     @Test
+    fun `a protected file cut off before its tag is damaged, not a wrong password`() {
+        val file = files.write(backup, "maple river 42")
+        for (size in 49..63) {
+            assertThrows("size $size", BadBackup::class.java) {
+                files.read(file.copyOf(size), "maple river 42")
+            }
+        }
+    }
+
+    @Test
     fun `other files and cut off ones are refused`() {
         for (file in listOf("", "Date,Name", "{}", "{\"format\":\"other\"}", "QASHYBK1")) {
             val bytes = file.toByteArray()
@@ -294,6 +304,39 @@ class BackupTest {
     @Test
     fun `a newer backup says so`() {
         assertThrows(NewerBackup::class.java) { backupFromJson(changed { put("version", 2) }) }
+    }
+
+    @Test
+    fun `nested deeper than any real file is refused`() {
+        val deep = "[".repeat(100) + "null" + "]".repeat(100)
+        val text = backup.toJson().replaceFirst("{", "{\"extra\":$deep,")
+        assertThrows(BadBackup::class.java) { backupFromJson(text) }
+    }
+
+    @Test
+    fun `a key must start with a quote`() {
+        val text = backup.toJson()
+        assertThrows(BadBackup::class.java) {
+            backupFromJson(text.replaceFirst("\"format\":", "format:"))
+        }
+        assertThrows(BadBackup::class.java) {
+            backupFromJson(text.replaceFirst("\"theme\":\"Light\"", "theme:\"Light\""))
+        }
+        val nestedKey = "[".repeat(100_000) + "]".repeat(100_000)
+        assertThrows(BadBackup::class.java) { backupFromJson("{\"settings\":{$nestedKey}}") }
+    }
+
+    @Test
+    fun `a repeated key in a nested object and anything after the file are refused`() {
+        val text = backup.toJson()
+        assertThrows(BadBackup::class.java) {
+            backupFromJson(text.replaceFirst("\"theme\":\"Light\"", "\"theme\":\"Dark\",\"theme\":\"Light\""))
+        }
+        assertThrows(BadBackup::class.java) {
+            backupFromJson(text.replaceFirst("\"amountMinor\":500", "\"amountMinor\":500,\"amountMinor\":501"))
+        }
+        assertThrows(BadBackup::class.java) { backupFromJson("$text {}") }
+        assertThrows(BadBackup::class.java) { backupFromJson("${text}trailing") }
     }
 
     @Test

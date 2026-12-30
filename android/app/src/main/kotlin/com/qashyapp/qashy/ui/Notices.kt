@@ -86,24 +86,29 @@ class Notices(private val scope: CoroutineScope, private val onClosed: suspend (
         private set
 
     fun show(notice: Notice) {
+        val replaced = current != null
         job?.cancel()
         current = notice
         speaker = WeakReference(this)
         stamp = ++said
+        if (replaced) closed()
         job = scope.launch {
             delay(noticeMillis(NOTICE_MILLIS, notice.undo != null))
-            current = null
-            onClosed()
+            if (current === notice) {
+                current = null
+                closed()
+            }
         }
     }
 
     fun undo() {
         val undo = current?.undo ?: return
-        clear()
+        job?.cancel()
+        current = null
         scope.launch {
             try {
                 undo()
-                onClosed()
+                closed()
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -114,7 +119,15 @@ class Notices(private val scope: CoroutineScope, private val onClosed: suspend (
 
     fun clear() {
         job?.cancel()
-        current = null
+        if (current != null) {
+            current = null
+            closed()
+        }
+    }
+
+    /** Cleans up only while no offered Undo can still need what it removes. */
+    private fun closed() {
+        scope.launch { if (current?.undo == null) onClosed() }
     }
 }
 

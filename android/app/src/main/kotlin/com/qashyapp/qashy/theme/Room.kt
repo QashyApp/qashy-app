@@ -37,10 +37,14 @@ class Room(val compact: Float) {
     /** The ring on Home. */
     val ring = lerp(108.dp, 90.dp, compact)
 
-    /** The big figure on Home, a long one, and the total on Subs. */
+    /** The big figure on Home, a long one, and the total on Subs, and a long one. */
     val figure = lerp(62.sp, 48.sp, compact)
     val longFigure = lerp(46.sp, 40.sp, compact)
     val total = lerp(46.sp, 38.sp, compact)
+    val longTotal = lerp(38.sp, 32.sp, compact)
+
+    /** The total's size, smaller once the figure grows past eight characters. */
+    fun totalFor(figure: String) = if (figure.length > 8) longTotal else total
 
     /** Between cards, and inside one. */
     val between = lerp(12.dp, 8.dp, compact)

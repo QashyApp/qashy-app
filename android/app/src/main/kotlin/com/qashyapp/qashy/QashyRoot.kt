@@ -133,6 +133,7 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                                         container.backups,
                                         container.documents,
                                         pairUp = { container.sync.pairing(fresh = true) { emptyMap() } },
+                                        drafts = app.drafts,
                                     ) {
                                         container.addFirstExpense = true
                                     }
@@ -154,6 +155,7 @@ fun QashyRoot(container: AppContainer, app: AppViewModel, biometrics: Biometrics
                                 viewModel { SecurityViewModel(container.locker, container.settings) },
                                 biometrics,
                                 container,
+                                app.drafts,
                             )
                         }
                     } }

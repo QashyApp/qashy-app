@@ -26,7 +26,7 @@ class GateTest {
     }
 
     private fun awayFor(seconds: Long) {
-        gate.leave(locked)
+        gate.leave()
         time += seconds * 1000
         gate.comeBack()
     }
@@ -58,7 +58,7 @@ class GateTest {
     fun leavingWithAPromptOpenStillLocks() {
         unlocked()
         gate.promptOpened()
-        gate.leave(locked)
+        gate.leave()
         gate.promptClosed(passed = false)
         time += 60_000
         gate.comeBack()
@@ -85,7 +85,7 @@ class GateTest {
         assertFalse(gate.locked!!)
 
         gate.promptOpened()
-        gate.leave(locked)
+        gate.leave()
         time += 90_000
         gate.promptClosed(passed = true)
         gate.comeBack()
@@ -96,7 +96,7 @@ class GateTest {
     fun underAPasswordTheRecordsShutWhenTheTimeRunsOutWithoutAnyoneComingBack() {
         password = true
         unlocked()
-        gate.leave(locked)
+        gate.leave()
         time += 59_000
         gate.expire()
         assertEquals(0, closed)
@@ -113,14 +113,15 @@ class GateTest {
     fun lockingRightAwayShutsAPasswordsRecordsOnLeaving() {
         password = true
         unlocked()
-        gate.leave(rightAway)
+        gate.follow(rightAway)
+        gate.leave()
         assertEquals(1, closed)
     }
 
     @Test
     fun withoutAPasswordTheRecordsStayOpenForSync() {
         unlocked()
-        gate.leave(rightAway)
+        gate.leave()
         time += 120_000
         gate.expire()
         assertEquals(0, closed)
@@ -131,7 +132,7 @@ class GateTest {
         password = true
         unlocked()
         gate.promptOpened()
-        gate.leave(locked)
+        gate.leave()
         time += 90_000
         gate.expire()
         assertEquals(0, closed)
@@ -140,7 +141,7 @@ class GateTest {
     @Test
     fun aScreenMadeAnewStillJudgesTheTimeAway() {
         unlocked()
-        gate.leave(locked)
+        gate.leave()
         time += 60_000
         // It has yet to read the settings.
         gate.comeBack()
@@ -150,11 +151,11 @@ class GateTest {
     @Test
     fun leavingBeforeTheSettingsAreReadGoesByTheLastOnesSeen() {
         unlocked()
-        gate.leave(null)
+        gate.leave()
         time += 59_000
         gate.comeBack()
         assertFalse(gate.locked!!)
-        gate.leave(null)
+        gate.leave()
         time += 60_000
         gate.comeBack()
         assertTrue(gate.locked!!)
@@ -166,7 +167,7 @@ class GateTest {
         val timed = Gate({ true }, { closed++ }, scope, { time })
         timed.start(locked)
         timed.open()
-        timed.leave(locked)
+        timed.leave()
         assertEquals(1, scope.coroutineContext.job.children.count())
         timed.comeBack()
         assertTrue(scope.coroutineContext.job.children.all { it.isCancelled })
@@ -177,13 +178,119 @@ class GateTest {
         password = true
         unlocked()
         gate.promptOpened()
-        gate.leave(locked)
+        gate.leave()
         time += 60_000
         gate.expire()
         assertEquals(0, closed)
         gate.promptClosed(passed = false)
         assertEquals(1, closed)
         assertTrue(gate.locked!!)
+    }
+
+    @Test
+    fun settingsArrivingWhileAwayStillLockOnReturn() {
+        gate.start(Settings(setupDone = true))
+        gate.open()
+        gate.leave()
+        time += 60_000
+        gate.follow(locked)
+        gate.comeBack()
+        assertTrue(gate.locked!!)
+    }
+
+    @Test
+    fun shorteningTheDelayWhileAwayUsesTheNewOne() {
+        gate.start(locked.copy(lockDelay = LockDelay.FiveMinutes))
+        gate.open()
+        gate.leave()
+        time += 1_000
+        gate.follow(locked.copy(lockDelay = LockDelay.Now))
+        gate.comeBack()
+        assertTrue(gate.locked!!)
+    }
+
+    @Test
+    fun aPasswordSetJustBeforeLeavingArmsTheTimer() {
+        gate.start(Settings(setupDone = true))
+        gate.open()
+        password = true
+        gate.leave()
+        time += 60_000
+        gate.expire()
+        assertEquals(1, closed)
+        assertTrue(gate.locked!!)
+    }
+
+    @Test
+    fun aPasswordTurnedOnWhileAwayArmsTheTimer() {
+        val open = locked.copy(biometricLock = false)
+        gate.start(open)
+        gate.open()
+        gate.leave()
+        password = true
+        gate.follow(open)
+        time += 60_000
+        gate.expire()
+        assertEquals(1, closed)
+        assertTrue(gate.locked!!)
+    }
+
+    @Test
+    fun lengtheningTheDelayWhileAwayRestartsTheTimerForWhatIsLeft() {
+        password = true
+        gate.start(locked)
+        gate.open()
+        gate.leave()
+        time += 40_000
+        gate.follow(locked.copy(lockDelay = LockDelay.FiveMinutes))
+        time += 259_000
+        gate.expire()
+        assertEquals(0, closed)
+        time += 1_000
+        gate.expire()
+        assertEquals(1, closed)
+        assertTrue(gate.locked!!)
+    }
+
+    @Test
+    fun removingThePasswordWhileAwayStopsTheShutdownTimer() {
+        password = true
+        val open = Settings(setupDone = true)
+        gate.start(open)
+        gate.open()
+        gate.leave()
+        password = false
+        gate.follow(open)
+        time += 60_000
+        gate.expire()
+        assertEquals(0, closed)
+        gate.comeBack()
+        assertFalse(gate.locked!!)
+    }
+
+    @Test
+    fun afterErasingTheLockNoLongerCatchesSomeone() {
+        gate.start(locked)
+        gate.open()
+        gate.leave()
+        time += 30_000
+        gate.follow(Settings())
+        time += 30_000
+        gate.comeBack()
+        assertFalse(gate.locked!!)
+    }
+
+    @Test
+    fun settingsBeforeSetupNeverLock() {
+        val early = Settings(setupDone = false, biometricLock = true)
+        gate.start(early)
+        assertFalse(gate.locked!!)
+        gate.open()
+        gate.leave()
+        time += 60_000
+        gate.follow(early)
+        gate.comeBack()
+        assertFalse(gate.locked!!)
     }
 
     @Test

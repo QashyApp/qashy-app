@@ -37,7 +37,6 @@ class Gate(
     private var known: Settings? = null
 
     private var leftAt: Long? = null
-    private var wait = LockDelay.Now
     private var timer: Job? = null
 
     /** The phone's prompt is up. */
@@ -52,19 +51,34 @@ class Gate(
         if (locked == null) locked = needsLock(settings)
     }
 
+    /** A saved change to the settings, as the screen reads them. */
+    fun follow(settings: Settings) {
+        known = settings
+        if (leftAt != null) arm()
+    }
+
     /** Noted even during a prompt: someone can walk away with it open. */
-    fun leave(settings: Settings?) {
-        if (settings != null) known = settings
+    fun leave() {
         leftAt = now()
-        wait = known?.lockDelay ?: LockDelay.Now
         returned = false
+        arm()
+    }
+
+    /** Keeps a password's shut-down timer running for the time left, or starts it late. */
+    private fun arm() {
         timer?.cancel()
-        // Under a password the records are shut when the time runs out, not only on the way back.
-        if (passwordOn()) {
-            timer = scope.launch {
-                delay(wait.millis)
-                expire()
-            }
+        timer = null
+        if (!passwordOn()) return
+        val left = leftAt ?: return
+        val wait = lockDelay()
+        val at = now()
+        if (shouldLock(left, at, wait)) {
+            expire()
+            return
+        }
+        timer = scope.launch {
+            delay(wait.millis - (at - left))
+            expire()
         }
     }
 
@@ -74,7 +88,7 @@ class Gate(
      */
     fun expire(): Job? {
         val left = leftAt ?: return null
-        if (prompting || !passwordOn() || !shouldLock(left, now(), wait)) return null
+        if (prompting || !passwordOn() || !shouldLock(left, now(), lockDelay())) return null
         leftAt = null
         return lock()
     }
@@ -86,9 +100,10 @@ class Gate(
             return
         }
         timer?.cancel()
+        timer = null
         val left = leftAt ?: return
         leftAt = null
-        if (known?.let(::needsLock) == true && shouldLock(left, now(), wait)) lock()
+        if (known?.let(::needsLock) == true && shouldLock(left, now(), lockDelay())) lock()
     }
 
     fun promptOpened() {
@@ -118,4 +133,6 @@ class Gate(
 
     private fun needsLock(settings: Settings) =
         passwordOn() || unsure() || (settings.setupDone && settings.biometricLock)
+
+    private fun lockDelay() = known?.lockDelay ?: LockDelay.Now
 }

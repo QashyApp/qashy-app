@@ -9,6 +9,7 @@ import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.data.SHARED_CURRENCY
 import com.qashyapp.qashy.data.SHARED_HISTORY
 import com.qashyapp.qashy.data.SettingsStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -52,7 +53,13 @@ class SyncViewModel(
     fun openPairing() {
         if (job?.isActive == true) return
         job = viewModelScope.launch {
-            val flow = hub.pairing(fresh = false, ::shared)
+            val flow = try {
+                hub.pairing(fresh = false, ::shared)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                return@launch
+            }
             pairing = flow
             launch {
                 flow.state.first { it is PairState.Done }

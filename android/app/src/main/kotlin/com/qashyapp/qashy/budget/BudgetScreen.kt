@@ -222,7 +222,7 @@ private fun BudgetItem(
     } else {
         categories.filter { it.id in plan.categories }.joinToString(", ") { it.name }
     }
-    val amount = formatMoney(budget.amountMinor, currency)
+    val amount = formatMoney(row.shownAmount, currency)
     val every = when (standing.kind) {
         BudgetKind.Week -> stringResource(R.string.summary_week, amount)
         BudgetKind.Month -> stringResource(R.string.summary_month, amount)

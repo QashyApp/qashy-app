@@ -2,6 +2,8 @@ package com.qashyapp.qashy.subs
 
 import com.qashyapp.qashy.db.UNCATEGORIZED
 import com.qashyapp.qashy.db.uncategorized
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -41,5 +43,42 @@ class ReminderCopyTest {
         // The unpaid one is what is kept.
         assertEquals(LocalDate.of(2026, 10, 31), copied[0].due)
         assertEquals(LocalDate.of(2027, 2, 25), copied.nextReminder(LocalDate.of(2027, 2, 1)))
+    }
+
+    @Test
+    fun aReminderOnTheDueDayIsKeptApartFromNone() {
+        val onDueDay = subscription(day, remindDays = 0).forReminding("Food")
+        val none = subscription(day).forReminding("Netflix")
+        val copied = decode(encode(listOf(onDueDay, none)))
+
+        assertEquals(0, copied[0].remindDays)
+        assertEquals(listOf(copied[0].due), copied[0].reminderDays())
+        assertNull(copied[1].remindDays)
+    }
+
+    @Test
+    fun anOldCopyOnDiskStillReadsWithZeroAsNoReminder() {
+        val old = ByteArrayOutputStream().also { bytes ->
+            DataOutputStream(bytes).apply {
+                writeInt(1)
+                writeUTF("old")
+                writeUTF("Food")
+                writeUTF("ILS")
+                writeLong(5_000)
+                writeUTF(MONTH)
+                writeInt(1)
+                writeLong(day.toEpochDay())
+                writeInt(0)
+                // Older copies had no marker and wrote zero for no reminder.
+                writeInt(0)
+                writeInt(0)
+            }
+        }.toByteArray()
+        val copied = decode(old).single()
+
+        assertEquals("Food", copied.name)
+        assertEquals(5_000, copied.priceMinor)
+        assertNull(copied.remindDays)
+        assertNull(copied.repeatDays)
     }
 }

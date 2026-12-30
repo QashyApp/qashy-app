@@ -129,6 +129,7 @@ fun PairingSheet(flow: PairingFlow, onClose: () -> Unit, saveFirst: SaveFirst? =
                             PairProblem.Together -> stringResource(R.string.pair_together, now.name)
                             PairProblem.Apart -> stringResource(R.string.pair_apart, now.name)
                             PairProblem.Empty -> stringResource(R.string.pair_empty)
+                            PairProblem.Network -> stringResource(R.string.pair_network)
                         },
                     )
                     SheetButton(stringResource(R.string.pair_again), flow::again, Modifier.fillMaxWidth(), filled = true)

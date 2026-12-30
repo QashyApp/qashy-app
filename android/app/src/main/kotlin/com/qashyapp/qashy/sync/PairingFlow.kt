@@ -15,7 +15,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
@@ -78,7 +77,7 @@ sealed interface PairState {
     data class Failed(val name: String, val problem: PairProblem) : PairState
 }
 
-enum class PairProblem { Lost, Together, Apart, Empty }
+enum class PairProblem { Lost, Together, Apart, Empty, Network }
 
 /**
  * Adding a phone, from looking for it to having the same records. Both phones run this: whichever
@@ -155,6 +154,9 @@ class PairingFlow(
                 holding(socket) { meet(socket, calling) { name = it } }
             } catch (error: CancellationException) {
                 throw error
+            } catch (error: NearbyFailure) {
+                if (synchronized(stateLock) { gate.isCancelled() }) throw CancellationException("Pairing cancelled")
+                fail(name, PairProblem.Network)
             } catch (error: Exception) {
                 if (synchronized(stateLock) { gate.isCancelled() }) throw CancellationException("Pairing cancelled")
                 fail(name, PairProblem.Lost)
@@ -244,14 +246,22 @@ class PairingFlow(
                 }
             }
         }
-        val announced = nearby.announce(Purpose.Pair, server.localPort, me().name)
+        val announceFailed = Channel<Unit>(1)
+        val announced = nearby.announce(
+            Purpose.Pair,
+            server.localPort,
+            me().name,
+            failed = { announceFailed.trySend(Unit) },
+        )
         try {
             launch {
-                nearby.find(Purpose.Pair, announced.name).catch { }.collect { _state.value = PairState.Searching(it) }
+                nearby.find(Purpose.Pair, announced.name)
+                    .collect { _state.value = PairState.Searching(it) }
             }
             var met: Pair<SSLSocket, Boolean>? = null
             while (met == null) {
                 met = select {
+                    announceFailed.onReceive { throw NearbyFailure("announce") }
                     arrived.onReceive { it to false }
                     actions.onReceive { action ->
                         (action as? Action.Pick)?.let {

@@ -5,7 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.qashyapp.qashy.DRAFT_BUDGET
+import com.qashyapp.qashy.Drafts
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.editId
 import com.qashyapp.qashy.data.BudgetLook
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.data.SHARED_HISTORY
@@ -19,7 +22,6 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -33,14 +35,19 @@ class BudgetViewModel(
     opened: Flow<Boolean>,
     /** The currency totals are in. */
     val currency: String,
+    private val drafts: Drafts = Drafts(),
 ) : ViewModel() {
 
     var today by mutableStateOf(LocalDate.now())
         private set
 
     /** The budget being added or edited, or null. */
-    var draft by mutableStateOf<BudgetDraft?>(null)
-        private set
+    var draft: BudgetDraft?
+        get() = drafts.budget
+        private set(value) {
+            drafts.budget = value
+            drafts.save(DRAFT_BUDGET, null)
+        }
 
     val notices = Notices(viewModelScope) { ledger.clean() }
 
@@ -49,19 +56,63 @@ class BudgetViewModel(
 
     /** Whether any budget still remembers an amount it no longer has. */
     val hasHistory: Flow<Boolean> = ledger.budgets.map { plans -> plans.any { it.limits.isNotEmpty() } }
+    private var restoring = false
 
     init {
-        // Locking closes the database, and nothing read from it may linger.
+        useCurrency(currency)
+        restoreBudget()
         viewModelScope.launch {
-            opened.drop(1).filter { !it }.collect {
-                draft = null
-                notices.clear()
+            opened.drop(1).collect { open ->
+                if (open) {
+                    restoreBudget()
+                } else {
+                    drafts.park()
+                    notices.clear()
+                }
             }
+        }
+    }
+
+    /** A home-currency change drops an edit, keeping new drafts; otherwise the day follows today. */
+    fun useCurrency(value: String) {
+        drafts.budget?.let { if (it.changeCurrency(value)) it.follow(today) else draft = null }
+    }
+
+    private fun restoreBudget() {
+        if (draft != null || restoring) return
+        val json = drafts.take(DRAFT_BUDGET) ?: return
+        val id = editId(json)
+        if (id == null) {
+            val restored = BudgetDraft.restore(json, null, currency, today)
+            if (restored != null) draft = restored else drafts.save(DRAFT_BUDGET, null)
+            return
+        }
+        restoring = true
+        viewModelScope.launch {
+            val current = try {
+                ledger.allPlans().firstOrNull { it.budget.id == id }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+            if (current == null) {
+                if (ledger.isOpen) drafts.save(DRAFT_BUDGET, null)
+                restoring = false
+                return@launch
+            }
+            val restored = BudgetDraft.restore(json, current, currency, LocalDate.now())
+            if (ledger.isOpen) {
+                if (restored == null) drafts.save(DRAFT_BUDGET, null)
+                else if (draft == null) draft = restored
+            }
+            restoring = false
         }
     }
 
     fun resume() {
         today = LocalDate.now()
+        draft?.follow(today)
     }
 
     fun rows(today: LocalDate, weekStart: DayOfWeek): Flow<List<BudgetRow>> =
@@ -94,9 +145,12 @@ class BudgetViewModel(
     fun save(draft: BudgetDraft) {
         if (this.draft !== draft) return
         this.draft = null
+        val day = LocalDate.now()
+        today = day
+        draft.follow(day)
         viewModelScope.launch {
             try {
-                val plan = draft.build(today, settings.settings.first().preserveHistory)
+                val plan = draft.build(day, settings.settings.first().preserveHistory)
                 ledger.saveBudget(plan)
                 if (draft.onHome) settings.setHomeBudget(plan.budget.id)
                 // What an edit replaced is gone for good.

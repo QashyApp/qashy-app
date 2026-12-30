@@ -674,6 +674,7 @@
     <string name="pair_joined_note">This phone is in the group. Changes on any phone now reach the others.</string>
     <string name="pair_failed">Couldn\'t pair</string>
     <string name="pair_lost">The connection was lost. Keep both phones on the same Wi-Fi with Qashy open.</string>
+    <string name="pair_network">Couldn\'t search the network. Keep both phones on the same Wi-Fi and try again.</string>
     <string name="pair_together">%1$s is already in your sync group.</string>
     <string name="pair_apart">%1$s is in another sync group. Remove it from that group first.</string>
     <string name="pair_empty">Neither phone has records to copy yet. Set one of them up first.</string>

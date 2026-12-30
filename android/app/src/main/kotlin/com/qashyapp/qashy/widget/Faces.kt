@@ -11,10 +11,12 @@ import com.qashyapp.qashy.budget.BudgetKind
 import com.qashyapp.qashy.budget.Standing
 import com.qashyapp.qashy.data.WidgetChart
 import com.qashyapp.qashy.home.DayState
+import com.qashyapp.qashy.home.dayBarAlpha
 import com.qashyapp.qashy.home.dayBars
 import com.qashyapp.qashy.money.formatRounded
 import com.qashyapp.qashy.subs.daysUntil
 import com.qashyapp.qashy.ui.shortDate
+import com.qashyapp.qashy.ui.widgetDayLabels
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.max
@@ -224,21 +226,29 @@ internal fun Painter.budget(chart: WidgetChart, filled: Boolean, standing: Stand
             }
             val to = height - pad - 16
             val bars = dayBars(standing, today, if (standing.gone == null) 4f else 2.2f)
+            val hasToday = bars.any { it.state == DayState.Today }
             // Many bars on a small widget get thinner gaps, so that they don't take all the width.
             val gap = min(if (bars.size > 40 || !wide) 1f else 3f, (width - 2 * pad) / bars.size * 0.3f)
             val each = (width - 2 * pad - gap * (bars.size - 1)) / bars.size
             bars.forEachIndexed { i, bar ->
                 val x = pad + i * (each + gap)
                 val color = when (bar.state) {
-                    DayState.Past -> if (filled) on.copy(alpha = 0.55f).toArgb() else meter
-                    DayState.Today -> ink
+                    DayState.Past -> when {
+                        filled -> on.copy(alpha = if (hasToday) 0.55f else 1f).toArgb()
+                        over -> Color(meter).copy(alpha = dayBarAlpha(bar.state, over, hasToday)).toArgb()
+                        else -> meter
+                    }
+                    DayState.Today -> if (over && !filled) meter else ink
                     // A day to come is a stub.
                     DayState.Ahead -> if (filled) on.copy(alpha = 0.3f).toArgb() else colors.muted.copy(alpha = 0.4f).toArgb()
                 }
                 if (to > from) dayBar(x, to - (to - from) * bar.height, x + each, to, color)
             }
-            text(shortDate(standing.period.first, today), pad, bottom + 1, 11f, label, muted)
-            text(shortDate(standing.period.last, today), width - pad, bottom + 1, 11f, label, muted, Paint.Align.RIGHT)
+            val ends = widgetDayLabels(standing.period.first, standing.period.last, today, width - 2 * pad, 8f) {
+                measure(it, 11f, label)
+            }
+            ends.first?.let { text(it, pad, bottom + 1, 11f, label, muted, room = ends.room) }
+            ends.last?.let { text(it, width - pad, bottom + 1, 11f, label, muted, Paint.Align.RIGHT, room = ends.room) }
             plus(width - pad, pad, button, accent, onAccent)
             return Add.Top
         }

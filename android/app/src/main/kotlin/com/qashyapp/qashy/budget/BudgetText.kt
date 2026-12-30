@@ -6,6 +6,10 @@ import com.qashyapp.qashy.R
 import com.qashyapp.qashy.db.Category
 import java.util.Locale
 
+/** The amount a budget row shows: the one its period ran under, which a finished one keeps. */
+val BudgetRow.shownAmount: Long
+    get() = standing.amount
+
 /** What a budget goes by: its name, else what it counts, else how often it comes round. */
 @Composable
 fun budgetTitle(name: String, counted: Set<String>, kind: BudgetKind, categories: List<Category>): String {

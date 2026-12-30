@@ -40,6 +40,8 @@ private const val MOST_EVERY = 1200
 private const val MOST_SETTLED = 100_000
 private const val MOST_REMIND_DAYS = 365
 internal const val MOST_PERIOD_DAYS = 36_600
+// The deepest a real file reaches is five: an array, a record, an array of past amounts, an object.
+private const val MOST_DEPTH = 32
 private const val MOST_IMAGE_BYTES = 2 * 1024 * 1024
 private val DAYS = LocalDate.of(1900, 1, 1).toEpochDay()..LocalDate.of(2200, 12, 31).toEpochDay()
 
@@ -191,33 +193,86 @@ private fun walk(text: String, arrays: Map<String, (JSONObject) -> Unit>): JSONO
     val tokens = JSONTokener(text)
     val root = JSONObject()
     val seen = mutableSetOf<String>()
-    fun more(end: Char): Boolean = tokens.nextClean().let { mark ->
-        check(mark == ',' || mark == end)
-        mark == ','
-    }
-    /** False for a list with nothing in it. */
-    fun begins(end: Char): Boolean = (tokens.nextClean() != end).also { if (it) tokens.back() }
 
     check(tokens.nextClean() == '{')
-    if (begins('}')) {
+    if (tokens.begins('}')) {
         do {
-            val key = tokens.nextValue() as String
+            val key = tokens.readKey()
             check(tokens.nextClean() == ':' && seen.add(key))
             val each = arrays[key]
             if (each == null) {
-                root.put(key, tokens.nextValue())
+                root.put(key, tokens.value(2))
                 // Said at once: a newer file's records need not read at all.
                 if (key == "version" && root.int(key) > VERSION) throw NewerBackup()
             } else {
                 check(tokens.nextClean() == '[')
-                if (begins(']')) {
-                    do each(tokens.nextValue() as JSONObject) while (more(']'))
+                if (tokens.begins(']')) {
+                    do each(tokens.value(3) as JSONObject) while (tokens.more(']'))
                 }
             }
-        } while (more('}'))
+        } while (tokens.more('}'))
     }
     check(seen.containsAll(arrays.keys))
+    check(tokens.nextClean() == '\u0000')
     return root
+}
+
+private fun JSONTokener.more(end: Char): Boolean = nextClean().let { mark ->
+    check(mark == ',' || mark == end)
+    mark == ','
+}
+
+/** False for a list with nothing in it. */
+private fun JSONTokener.begins(end: Char): Boolean {
+    val mark = nextClean()
+    if (mark == '\u0000') return true
+    return (mark != end).also { if (it) back() }
+}
+
+/** A key must be a quoted string before it is read, so it can never recurse into a value. */
+private fun JSONTokener.readKey(): String {
+    val quote = nextClean()
+    check(quote == '"' || quote == '\'')
+    return nextString(quote)
+}
+
+/**
+ * Reads one value, checking depth and duplicate keys itself rather than leaving nested objects to
+ * the platform's JSON library, which differs by Android version.
+ */
+private fun JSONTokener.value(depth: Int): Any? {
+    val mark = nextClean()
+    return when (mark) {
+        '{' -> {
+            check(depth <= MOST_DEPTH)
+            val keys = mutableSetOf<String>()
+            val result = JSONObject()
+            if (begins('}')) {
+                do {
+                    val key = readKey()
+                    check(nextClean() == ':' && keys.add(key))
+                    result.put(key, value(depth + 1))
+                } while (more('}'))
+            }
+            result
+        }
+        '[' -> {
+            check(depth <= MOST_DEPTH)
+            val result = JSONArray()
+            if (begins(']')) {
+                do {
+                    result.put(value(depth + 1))
+                } while (more(']'))
+            }
+            result
+        }
+        '"', '\'' -> nextString(mark)
+        else -> {
+            check(mark != '\u0000' && mark != '}' && mark != ']' && mark != ',' && mark != ':')
+            back()
+            nextValue()
+        }
+    }
 }
 
 private fun <T> JSONObject.list(key: String, one: (JSONObject) -> T): List<T> =
@@ -266,7 +321,7 @@ private fun settings(json: JSONObject) = BackupSettings(
     budgetLook = enumValueOf<BudgetLook>(json.text("budgetLook")),
     homeBudget = json.maybe("homeBudget") { text(it) },
     preserveHistory = json.flag("preserveHistory"),
-    look = json.maybe("look") { look(getJSONObject(it)) } ?: BackupLook(),
+    look = json.maybe("look") { readBackupLook(getJSONObject(it)) } ?: BackupLook(),
     savedLooks = json.optJSONArray("savedLooks")?.let(::readSavedLooks),
     customAccent = readColor(json.opt("customAccent")),
     customBackground = readColor(json.opt("customBackground")),
@@ -277,7 +332,7 @@ private fun settings(json: JSONObject) = BackupSettings(
  * A choice that is missing, or that only a newer Qashy knows, is left unsaid: a look is never worth
  * refusing a backup over.
  */
-private fun look(json: JSONObject) = BackupLook(
+internal fun readBackupLook(json: JSONObject) = BackupLook(
     corners = json.choice("corners"),
     spacing = json.choice("spacing"),
     bar = json.choice("bar"),
@@ -306,7 +361,7 @@ private inline fun <reified T : Enum<T>> JSONObject.choices(key: String): List<T
     (0 until names.length()).mapNotNull { index -> enumValues<T>().firstOrNull { it.name == names.opt(index) } }
 }
 
-private fun BackupLook.toJson() = JSONObject()
+internal fun BackupLook.toJson() = JSONObject()
     .putOpt("corners", corners?.name)
     .putOpt("spacing", spacing?.name)
     .putOpt("bar", bar?.name)

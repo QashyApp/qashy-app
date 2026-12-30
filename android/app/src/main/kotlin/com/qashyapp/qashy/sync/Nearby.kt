@@ -49,6 +49,18 @@ private const val KEPT_NAMES = 10
 private const val TRIES = 3
 private const val ANSWER_MILLIS = 5_000L
 private const val AGAIN_MILLIS = 500L
+private const val FIRST_RETRY_MILLIS = 1_000L
+private const val MAX_RETRY_MILLIS = 30_000L
+
+/** A failure of the phone's own network discovery, worth telling the person about. */
+internal class NearbyFailure(val what: String, val error: Int? = null, cause: Throwable? = null) :
+    Exception(if (error != null) "Could not $what on the network: $error" else "Could not $what on the network", cause)
+
+/** Waits longer after each failure, up to half a minute, so a broken network is not polled in a loop. */
+internal fun retryMillis(attempt: Int): Long {
+    val shift = (attempt - 1).coerceIn(0, 5)
+    return (FIRST_RETRY_MILLIS shl shift).coerceAtMost(MAX_RETRY_MILLIS)
+}
 
 /** Shared by every search: the limit on questions is the app's. */
 private val resolving = Mutex()
@@ -92,7 +104,13 @@ class Nearby(private val context: Context) {
      * Says that this phone answers on [port], until closed. The name it goes by is made up for this
      * once, so that nothing on the network can follow it.
      */
-    fun announce(purpose: Purpose, port: Int, name: String = ""): Announced {
+    fun announce(
+        purpose: Purpose,
+        port: Int,
+        name: String = "",
+        failed: () -> Unit = {},
+        registered: () -> Unit = {},
+    ): Announced {
         val own = "qashy-" + UUID.randomUUID().toString().take(8)
         val info = NsdServiceInfo().apply {
             serviceName = own
@@ -101,9 +119,12 @@ class Nearby(private val context: Context) {
             if (name.isNotEmpty()) setAttribute(NAME, name)
         }
         val listener = object : NsdManager.RegistrationListener {
-            override fun onServiceRegistered(info: NsdServiceInfo) = Unit
+            override fun onServiceRegistered(info: NsdServiceInfo) = registered()
 
-            override fun onRegistrationFailed(info: NsdServiceInfo, error: Int) = fail("announce", error)
+            override fun onRegistrationFailed(info: NsdServiceInfo, error: Int) {
+                fail("announce", error)
+                failed()
+            }
 
             override fun onServiceUnregistered(info: NsdServiceInfo) = Unit
 
@@ -112,7 +133,14 @@ class Nearby(private val context: Context) {
         ownNames += own
         if (ownNames.size > KEPT_NAMES) ownNames.removeAt(0)
         val hearing = hearing()
-        nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
+        try {
+            nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, executor, listener)
+        } catch (error: Exception) {
+            Log.w("Qashy", "Could not announce on the network", error)
+            hearing.close()
+            failed()
+            return Announced(own) {}
+        }
         // Android has already forgotten one it could not announce, and objects to being told.
         return Announced(own) {
             runCatching { nsd.unregisterService(listener) }
@@ -142,10 +170,15 @@ class Nearby(private val context: Context) {
             if (found.remove(id) != null) publish()
         }
 
-        fun watch(service: NsdServiceInfo): AutoCloseable {
+        fun watch(service: NsdServiceInfo): AutoCloseable? {
             val id = service.serviceName
             return if (updated) {
-                follow(service, { seen(it, id, it.hostAddresses) }, { lost(id) })
+                follow(
+                    service,
+                    { seen(it, id, it.hostAddresses) },
+                    { lost(id) },
+                    { watches.remove(id)?.close() },
+                )
             } else {
                 // Given up on, it may be asked about again when it is next found.
                 lookUp(service, { seen(it, id, listOfNotNull(it.host)) }, { watches.remove(id) })
@@ -157,7 +190,9 @@ class Nearby(private val context: Context) {
 
             override fun onServiceFound(service: NsdServiceInfo) {
                 val id = service.serviceName
-                if (!closed && id != own && id !in ownNames && id !in watches) watches[id] = watch(service)
+                if (!closed && id != own && id !in ownNames && id !in watches) {
+                    watch(service)?.let { watches[id] = it }
+                }
             }
 
             override fun onServiceLost(service: NsdServiceInfo) {
@@ -168,14 +203,20 @@ class Nearby(private val context: Context) {
             override fun onDiscoveryStopped(type: String) = Unit
 
             override fun onStartDiscoveryFailed(type: String, error: Int) {
-                close(IllegalStateException("Could not search: $error"))
+                fail("search", error)
+                close(NearbyFailure("search", error))
             }
 
             override fun onStopDiscoveryFailed(type: String, error: Int) = fail("stop searching", error)
         }
         publish()
         val hearing = hearing()
-        nsd.discoverServices(purpose.type, NsdManager.PROTOCOL_DNS_SD, null as Network?, executor, discovery)
+        try {
+            nsd.discoverServices(purpose.type, NsdManager.PROTOCOL_DNS_SD, null as Network?, executor, discovery)
+        } catch (error: Exception) {
+            hearing.close()
+            throw NearbyFailure("search", cause = error)
+        }
         awaitClose {
             runCatching { nsd.stopServiceDiscovery(discovery) }
             hearing.close()
@@ -189,9 +230,17 @@ class Nearby(private val context: Context) {
 
     /** Keeps saying where [service] is, until closed. */
     @SuppressLint("NewApi") // Only called where [updated]: these came with 13's update too.
-    private fun follow(service: NsdServiceInfo, seen: (NsdServiceInfo) -> Unit, lost: () -> Unit): AutoCloseable {
+    private fun follow(
+        service: NsdServiceInfo,
+        seen: (NsdServiceInfo) -> Unit,
+        lost: () -> Unit,
+        dropped: () -> Unit,
+    ): AutoCloseable? {
         val callback = object : NsdManager.ServiceInfoCallback {
-            override fun onServiceInfoCallbackRegistrationFailed(error: Int) = fail("resolve", error)
+            override fun onServiceInfoCallbackRegistrationFailed(error: Int) {
+                fail("resolve", error)
+                dropped()
+            }
 
             override fun onServiceUpdated(info: NsdServiceInfo) = seen(info)
 
@@ -199,8 +248,14 @@ class Nearby(private val context: Context) {
 
             override fun onServiceInfoCallbackUnregistered() = Unit
         }
-        nsd.registerServiceInfoCallback(service, executor, callback)
-        return AutoCloseable { runCatching { nsd.unregisterServiceInfoCallback(callback) } }
+        return try {
+            nsd.registerServiceInfoCallback(service, executor, callback)
+            AutoCloseable { runCatching { nsd.unregisterServiceInfoCallback(callback) } }
+        } catch (error: Exception) {
+            Log.w("Qashy", "Could not resolve on the network", error)
+            dropped()
+            null
+        }
     }
 
     /**

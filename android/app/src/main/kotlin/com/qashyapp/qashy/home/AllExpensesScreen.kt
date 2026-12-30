@@ -36,6 +36,9 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.data.Swipes
+import com.qashyapp.qashy.db.Category
+import com.qashyapp.qashy.db.Expense
+import com.qashyapp.qashy.db.UNCATEGORIZED
 import com.qashyapp.qashy.money.addCapped
 import com.qashyapp.qashy.money.formatRounded
 import com.qashyapp.qashy.theme.Qashy
@@ -47,6 +50,14 @@ import com.qashyapp.qashy.ui.fadedTop
 import com.qashyapp.qashy.ui.regionWeekStart
 import java.time.LocalDate
 import java.time.YearMonth
+
+/** [expenses] matching [query] by their name or their category's, never by the built-in Uncategorized name. */
+internal fun searchExpenses(expenses: List<Expense>, categories: List<Category>, query: String): List<Expense> {
+    val named = categories
+        .filter { it.id != UNCATEGORIZED && it.name.contains(query, ignoreCase = true) }
+        .mapTo(HashSet()) { it.id }
+    return expenses.filter { query.isEmpty() || it.categoryId in named || it.name.contains(query, ignoreCase = true) }
+}
 
 /**
  * A month's expenses on their own, or those of one [category] in it. With no [month] it searches all
@@ -115,8 +126,7 @@ private fun Search(model: HomeViewModel, swipes: Swipes, onBack: () -> Unit) {
     val field = rememberTextFieldState()
     val query = field.text.toString().trim()
     val days = remember(all, categories, query) {
-        val named = categories.filter { it.name.contains(query, ignoreCase = true) }.mapTo(HashSet()) { it.id }
-        all.filter { query.isEmpty() || it.categoryId in named || it.name.contains(query, ignoreCase = true) }
+        searchExpenses(all, categories, query)
             .groupBy { LocalDate.ofEpochDay(it.day) }
             .toList()
     }

@@ -94,6 +94,7 @@ import com.qashyapp.qashy.theme.Qashy
 import com.qashyapp.qashy.theme.QashyColors
 import com.qashyapp.qashy.theme.QashyText
 import com.qashyapp.qashy.theme.SEEN
+import com.qashyapp.qashy.theme.accentFor
 import com.qashyapp.qashy.theme.color
 import com.qashyapp.qashy.theme.colorsFor
 import com.qashyapp.qashy.theme.contrast
@@ -304,7 +305,7 @@ internal fun ColorChoices(
             title = stringResource(R.string.accent),
             color = settings.customAccent?.let(::rgbColor) ?: Qashy.colors.accent,
             ready = remember { Accent.entries.filter { it != Accent.Wallpaper }.map { Ready(it.color, it.label) } },
-            onPick = { onAccent(settings.accent, it) },
+            onPick = { rgb -> accentFor(rgb)?.let { onAccent(it, null) } ?: onAccent(settings.accent, rgb) },
             onDismiss = { picking = null },
             note = {
                 // The theme shifts a color that would be lost on a card until it shows.

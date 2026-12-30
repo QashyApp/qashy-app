@@ -145,6 +145,18 @@ class BudgetsTest {
     }
 
     @Test
+    fun aFinishedBudgetShowsTheAmountItsPeriodHad() {
+        val trip = Plan(budget(1_000, "custom", first = date(12, 1), last = date(12, 10)))
+        val edited = revise(trip, trip.budget.copy(amountMinor = 2_000), emptySet(), carries = false, today, preserveHistory = true)
+        val standing = edited.on(today, spent(1_500, date(12, 5)))
+
+        assertEquals(-500, standing.left)
+        assertEquals(1_000, BudgetRow(edited, standing, onHome = false).shownAmount)
+        val unfiltered = revise(trip, trip.budget.copy(amountMinor = 2_000), emptySet(), carries = false, today, preserveHistory = false)
+        assertEquals(2_000, BudgetRow(unfiltered, unfiltered.on(today), onHome = false).shownAmount)
+    }
+
+    @Test
     fun homeShowsTheDefaultElseOneThatCountsEverything() {
         val food = Plan(budget(id = "food"), categories = setOf("food"))
         val all = Plan(budget(id = "all"))
