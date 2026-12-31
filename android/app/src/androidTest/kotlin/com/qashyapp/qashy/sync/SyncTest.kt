@@ -26,6 +26,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -136,13 +137,18 @@ class SyncTest {
     }
 
     /** [keeper] gives and [joining] takes, as the pairing sheet has them do. */
-    private suspend fun handOver(keeper: Phone, joining: Phone, take: suspend (Socket) -> Unit) = coroutineScope {
+    private suspend fun handOver(
+        keeper: Phone,
+        joining: Phone,
+        beforeLast: () -> Unit = {},
+        take: suspend (Socket) -> Unit,
+    ) = coroutineScope {
         ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
             val taking = async(Dispatchers.IO) { server.accept().use { take(it) } }
             val given = async(Dispatchers.IO) {
                 Socket(server.inetAddress, server.localPort).use {
                     runCatching {
-                        keeper.store.give(it.inputStream, it.outputStream, keeper.member, joining.member, emptyMap())
+                        keeper.store.give(it.inputStream, it.outputStream, keeper.member, joining.member, emptyMap(), beforeLast)
                     }
                 }
             }.await()
@@ -170,16 +176,35 @@ class SyncTest {
     }
 
     @Test
-    fun aHandOverThatDoesNotGetThroughIsTakenBack() = runBlocking {
+    fun aHandOverThatStopsBeforeTheLastFrameIsTakenBack() = runBlocking {
         val a = phone("a")
         val b = phone("b")
         a.starts()
 
-        // The other phone hangs up without saying it has the records.
-        val given = handOver(a, b) { }
+        val given = handOver(a, b, beforeLast = { error("cancelled") }) { }
 
         assertTrue(given.isFailure)
         assertEquals(emptyList<String>(), a.store.members().map { it.id })
+    }
+
+    @Test
+    fun aPhoneThatMayHaveTheRecordsStaysWhenItsReplyIsLost() = runBlocking {
+        val a = phone("a")
+        val b = phone("b")
+        a.starts()
+
+        // The other phone reads everything and hangs up without saying it has the records.
+        val given = handOver(a, b) { readBatch(it.inputStream::receive) }
+
+        assertTrue(given.exceptionOrNull() is Unconfirmed)
+        assertEquals(setOf(a.id, b.id), a.store.members().map { it.id }.toSet())
+        a.database.close()
+        val reopened = DatabaseFile(context, "a.db").open(null)
+        try {
+            assertEquals(2, SyncStore(reopened, "Other").members().size)
+        } finally {
+            reopened.close()
+        }
     }
 
     @Test
@@ -680,34 +705,13 @@ class SyncTest {
     }
 
     @Test
-    fun twoPairingsOfTheSamePhoneOnlyTheLatestCanTakeItBack() = runBlocking {
-        val a = phone("a")
-        val b = phone("b")
-        a.starts()
-        val first = a.store.admit(a.member, b.member, emptyMap())
-        val second = a.store.admit(a.member, b.member, emptyMap())
-        assertNotNull(first)
-        assertNotNull(second)
-        assertTrue(first != second)
-
-        a.store.unadmit(b.id, first!!)
-        assertTrue(a.store.members().any { it.id == b.id })
-
-        a.store.finishHandover(b.id, 0, 5)
-        a.store.unadmit(b.id, second!!)
-        assertTrue(a.store.members().any { it.id == b.id })
-        assertEquals(listOf(b.id), a.store.peers().map { it.id })
-    }
-
-    @Test
     fun aMemberAlreadyPairedIsNotMarkedForRemovalByALaterPairing() = runBlocking {
         val a = phone("a")
         val b = phone("b")
         a.starts()
         handOver(a, b) { b.store.take(it.inputStream, it.outputStream, a.id) }.getOrThrow()
 
-        assertNull(a.store.admit(a.member, b.member, emptyMap()))
-        a.store.unadmit(b.id, 1)
+        assertFalse(a.store.admit(a.member, b.member, emptyMap()))
         assertTrue(a.store.members().any { it.id == b.id })
         assertEquals(listOf(b.id), a.store.peers().map { it.id })
     }
@@ -717,7 +721,7 @@ class SyncTest {
         val a = phone("a")
         val b = phone("b")
         a.starts()
-        assertNotNull(a.store.admit(a.member, b.member, emptyMap()))
+        assertTrue(a.store.admit(a.member, b.member, emptyMap()))
 
         a.store.leave()
         assertTrue(a.store.members().isEmpty())

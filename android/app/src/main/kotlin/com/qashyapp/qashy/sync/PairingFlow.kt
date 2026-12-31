@@ -77,7 +77,7 @@ sealed interface PairState {
     data class Failed(val name: String, val problem: PairProblem) : PairState
 }
 
-enum class PairProblem { Lost, Together, Apart, Empty, Network }
+enum class PairProblem { Lost, Unconfirmed, Together, Apart, Empty, Network }
 
 /**
  * Adding a phone, from looking for it to having the same records. Both phones run this: whichever
@@ -154,6 +154,9 @@ class PairingFlow(
                 holding(socket) { meet(socket, calling) { name = it } }
             } catch (error: CancellationException) {
                 throw error
+            } catch (_: Unconfirmed) {
+                // Past cancellation, so there is no cancel to look for.
+                fail(name, PairProblem.Unconfirmed)
             } catch (error: NearbyFailure) {
                 if (synchronized(stateLock) { gate.isCancelled() }) throw CancellationException("Pairing cancelled")
                 fail(name, PairProblem.Network)

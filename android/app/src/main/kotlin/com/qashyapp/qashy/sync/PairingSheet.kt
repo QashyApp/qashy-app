@@ -92,7 +92,9 @@ fun PairingSheet(flow: PairingFlow, onClose: () -> Unit, saveFirst: SaveFirst? =
         is PairState.Waiting -> stringResource(R.string.pair_waiting, now.name)
         is PairState.Copying -> stringResource(R.string.pair_copying)
         is PairState.Done -> stringResource(if (now.formed) R.string.pair_paired else R.string.pair_joined)
-        is PairState.Failed -> stringResource(R.string.pair_failed)
+        is PairState.Failed -> stringResource(
+            if (now.problem == PairProblem.Unconfirmed) R.string.pair_unconfirmed else R.string.pair_failed,
+        )
     }
     Sheet(title, onClose, held = state is PairState.Copying) { close ->
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -126,6 +128,7 @@ fun PairingSheet(flow: PairingFlow, onClose: () -> Unit, saveFirst: SaveFirst? =
                     Note(
                         when (now.problem) {
                             PairProblem.Lost -> stringResource(R.string.pair_lost)
+                            PairProblem.Unconfirmed -> stringResource(R.string.pair_unconfirmed_note, now.name)
                             PairProblem.Together -> stringResource(R.string.pair_together, now.name)
                             PairProblem.Apart -> stringResource(R.string.pair_apart, now.name)
                             PairProblem.Empty -> stringResource(R.string.pair_empty)

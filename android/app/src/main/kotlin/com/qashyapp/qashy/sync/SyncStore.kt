@@ -18,7 +18,6 @@ import com.qashyapp.qashy.db.Tables
 import com.qashyapp.qashy.db.UNCATEGORIZED
 import com.qashyapp.qashy.db.uncategorized
 import java.util.UUID
-import java.util.concurrent.ThreadLocalRandom
 
 /** The kinds that are the user's records, which a restore replaces. */
 private val RECORDS = setOf("category", "expense", "budget", "subscription")
@@ -112,29 +111,25 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
 
     /**
      * Brings [other] into the group. With no group yet, starts one of [me] and [other], holding the
-     * [settings] they are to share. A new member gets a local-only marker, cleared when the handover
-     * finishes, so an interrupted pair can be cleaned up on the next opening. Returns the marker's
-     * token, or null when [other] was already a successfully paired member.
+     * [settings] they are to share. A new member gets a local-only marker until [keep], so that a
+     * pairing cut off before then is cleaned up on the next opening. Returns false when [other] was
+     * already a paired member, which a failed pairing must not take out.
      */
-    suspend fun admit(me: Member, other: Member, settings: Map<String, String>): Long? =
+    suspend fun admit(me: Member, other: Member, settings: Map<String, String>): Boolean =
         database.withWriteTransaction {
             if (dao.members().isEmpty()) {
                 dao.save(me)
                 settings.forEach { (name, value) -> dao.save(Shared(name, value)) }
             }
-            val marker = dao.peers().firstOrNull { it.id == pendingId(other.id) }
-            val exists = dao.members().any { it.id == other.id }
-            val token = if (!exists || marker != null) {
-                ThreadLocalRandom.current().nextLong().also { token ->
-                    dao.save(Peer(pendingId(other.id), token, 0))
-                }
-            } else {
-                // A phone already paired stays a member even if a later pairing is cut off.
-                null
-            }
+            val marked = dao.peers().any { it.id == pendingId(other.id) }
+            val new = marked || dao.members().none { it.id == other.id }
+            if (new) dao.save(Peer(pendingId(other.id), 0, 0))
             dao.save(other)
-            token
+            new
         }
+
+    /** [phone] is about to get the last of the records: from here on it stays a member. */
+    suspend fun keep(phone: String) = database.withWriteTransaction { dao.deletePeer(pendingId(phone)) }
 
     /** Marks a handover as complete and clears [other]'s pending marker in the same transaction. */
     suspend fun finishHandover(other: String, since: Long, got: Long) = database.withWriteTransaction {
@@ -142,16 +137,6 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
         confirmDeletions(other, since)
         dao.save(Peer(other, got, System.currentTimeMillis()))
         purge()
-    }
-
-    /** Takes back a pending admission if this attempt is still the one that is pending. */
-    suspend fun unadmit(phone: String, token: Long) = database.withWriteTransaction {
-        val marker = dao.peers().firstOrNull { it.id == pendingId(phone) } ?: return@withWriteTransaction
-        if (marker.got != token) return@withWriteTransaction
-        dao.deletePeer(marker.id)
-        dao.deleteMember(phone)
-        dao.deletePeer(phone)
-        settle(dao.state().phone)
     }
 
     /** Keeps the group told whether this phone's records are behind a password. */
