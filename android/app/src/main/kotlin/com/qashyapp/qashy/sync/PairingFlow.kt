@@ -279,6 +279,8 @@ class PairingFlow(
     }
 
     private suspend fun meet(socket: SSLSocket, calling: Boolean, named: (String) -> Unit) {
+        // Everyday sync gives up much sooner, so this is set only here.
+        socket.soTimeout = PAIRING_TIMEOUT_MILLIS
         val input = socket.inputStream
         val output = socket.outputStream
         val self = me()

@@ -27,8 +27,8 @@ import kotlinx.coroutines.sync.Semaphore
 private const val TIMEOUT_MILLIS = 20_000
 private const val CALLERS = 4
 
-/** How long a paired phone may be idle while records are copied. */
-internal const val IDLE_TIMEOUT_MILLIS = 5 * 60_000
+/** How long one phone waits for the other while pairing: for its owner to act, or its copy to finish. */
+internal const val PAIRING_TIMEOUT_MILLIS = 5 * 60_000
 
 /**
  * The plain socket under each SSLSocket, so that it can be closed from another thread: closing the
@@ -106,8 +106,6 @@ class SecureChannel(private val own: KeyManager, private val encryption: Encrypt
         }
         encryption.limit(socket)
         socket.startHandshake()
-        // The handshake is over and the phone is known: copying may be idle for much longer.
-        socket.soTimeout = IDLE_TIMEOUT_MILLIS
         rawSockets[socket] = plain
         rawStreams[socket.outputStream] = plain
         return socket
