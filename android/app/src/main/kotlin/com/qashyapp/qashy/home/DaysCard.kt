@@ -60,7 +60,9 @@ fun DaysCard(standing: Standing, today: LocalDate, past: Boolean, line: String, 
             }
         }
     }
-    val spent = if (standing.left < 0) Qashy.colors.over else Qashy.colors.mark
+    val over = standing.left < 0
+    val now = bars.indexOfFirst { it.state == DayState.Today }
+    val spent = if (over) Qashy.colors.over else Qashy.colors.mark
     val ink = Qashy.colors.ink
     val muted = Qashy.colors.muted
 
@@ -96,18 +98,25 @@ fun DaysCard(standing: Standing, today: LocalDate, past: Boolean, line: String, 
                         bottomLeft = foot,
                     ),
                 )
-                val color = if (bar.state == DayState.Today) ink else spent
+                val color = if (bar.state == DayState.Today && !over) ink else spent
+                val alpha = dayBarAlpha(bar.state, over, now >= 0)
                 if (bar.state == DayState.Ahead) {
                     drawPath(path, muted.copy(alpha = 0.35f))
                 } else if (glows) {
                     // A column of glass: bright at its top, thinner toward its foot.
-                    drawPath(path, Brush.verticalGradient(listOf(color, color.copy(alpha = 0.5f)), size.height - height, size.height))
+                    drawPath(
+                        path,
+                        Brush.verticalGradient(
+                            listOf(color.copy(alpha = alpha), color.copy(alpha = alpha * 0.5f)),
+                            size.height - height,
+                            size.height,
+                        ),
+                    )
                 } else {
-                    drawPath(path, color)
+                    drawPath(path, color.copy(alpha = alpha))
                 }
             }
         }
-        val now = bars.indexOfFirst { it.state == DayState.Today }
         Axis(
             first = shortDate(standing.period.first, today),
             today = if (now < 0) "" else stringResource(R.string.today_on, shortDate(today, today)),
@@ -116,6 +125,10 @@ fun DaysCard(standing: Standing, today: LocalDate, past: Boolean, line: String, 
         )
     }
 }
+
+/** How strong a bar is drawn. Over budget the past ones are washed while there is a today to stand out. */
+internal fun dayBarAlpha(state: DayState, over: Boolean, hasToday: Boolean): Float =
+    if (over && hasToday && state == DayState.Past) 0.55f else 1f
 
 /** The first and last days at the ends, today's under its own bar. An end makes way for it. */
 @Composable

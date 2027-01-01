@@ -119,6 +119,22 @@ class CyclesTest {
     }
 
     @Test
+    fun aReminderForTheNextChargeIsNotSkippedWhileAnOlderOneIsUnpaid() {
+        // Last week's charge was never paid; today's is the next one, due today.
+        val dueToday = subscription(TODAY.minusDays(7), unit = WEEK, remindDays = 3)
+        val upcoming = listOf(dueToday).map { it.from(TODAY) }
+        assertEquals(TODAY, upcoming.single().due)
+        assertEquals(TODAY, upcoming.nextReminder(TODAY))
+        // Once today's has gone out, the next alarm is the next reminder, not today again.
+        assertEquals(TODAY.plusDays(4), upcoming.nextReminder(TODAY.plusDays(1)))
+
+        // The same when today is the first reminder before a later next charge.
+        val early = subscription(TODAY.minusDays(11), unit = WEEK, remindDays = 3).from(TODAY)
+        assertEquals(TODAY.plusDays(3), early.due)
+        assertEquals(TODAY, listOf(early).nextReminder(TODAY))
+    }
+
+    @Test
     fun aRepeatedReminderStopsAtTheDueDay() {
         val sub = subscription(day(12, 28), remindDays = 5, repeatDays = 2)
 

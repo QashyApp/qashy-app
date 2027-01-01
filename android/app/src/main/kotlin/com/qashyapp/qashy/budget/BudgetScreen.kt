@@ -79,13 +79,13 @@ private val CARD: Shape
 /** Every budget, how it stands now, and the way to change them. */
 @Composable
 fun BudgetScreen(model: BudgetViewModel, categories: CategoriesViewModel, look: BudgetLook, swipes: Swipes) {
-    LifecycleResumeEffect(Unit) {
+    LifecycleResumeEffect(model) {
         model.resume()
         onPauseOrDispose {}
     }
     val today = model.today
     val weekStart = remember { regionWeekStart() }
-    val rows by remember(today) { model.rows(today, weekStart) }.collectAsStateWithLifecycle(null)
+    val rows by remember(model, today) { model.rows(today, weekStart) }.collectAsStateWithLifecycle(null)
     val names by categories.categories.collectAsStateWithLifecycle(null)
 
     Box(Modifier.fillMaxSize()) {
@@ -162,6 +162,7 @@ fun BudgetEditor(model: BudgetViewModel, categories: CategoriesViewModel) {
             category = null,
             others = all,
             expenses = 0,
+            model = categories,
             onSave = { name, logo, picture ->
                 draft.toggle(
                     categories.save(null, name, logo, picture) { id ->
@@ -221,7 +222,7 @@ private fun BudgetItem(
     } else {
         categories.filter { it.id in plan.categories }.joinToString(", ") { it.name }
     }
-    val amount = formatMoney(budget.amountMinor, currency)
+    val amount = formatMoney(row.shownAmount, currency)
     val every = when (standing.kind) {
         BudgetKind.Week -> stringResource(R.string.summary_week, amount)
         BudgetKind.Month -> stringResource(R.string.summary_month, amount)

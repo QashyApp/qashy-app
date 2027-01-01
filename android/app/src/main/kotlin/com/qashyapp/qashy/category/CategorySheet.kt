@@ -39,6 +39,10 @@ import com.qashyapp.qashy.ui.rememberConfirm
 
 private const val NEW_LOGO = "icon:more_horiz"
 
+/** [logo] as it can be saved: an image with neither picked bytes nor [stored] falls back to the category's own. */
+internal fun safeLogo(logo: String, stored: String?, picture: PickedImage?): String =
+    if (logo.startsWith("image:") && logo != stored && picture?.id != logo) stored ?: NEW_LOGO else logo
+
 /**
  * Makes a category, or changes [category]. Deleting asks where its expenses should go, and needs
  * another category to exist.
@@ -48,6 +52,7 @@ fun CategorySheet(
     category: Category?,
     others: List<Category>,
     expenses: Int,
+    model: CategoriesViewModel,
     onSave: (name: String, logo: String, picture: PickedImage?) -> Unit,
     onDelete: (moveTo: String) -> Unit,
     onDismiss: () -> Unit,
@@ -57,17 +62,25 @@ fun CategorySheet(
 ) {
     val field = rememberTextFieldState(category?.name.orEmpty())
     val name = field.text.toString()
-    var logo by rememberSaveable { mutableStateOf(category?.logo ?: NEW_LOGO) }
-    var picture by remember { mutableStateOf<PickedImage?>(null) }
+    val id = category?.id
+    var logo by rememberSaveable(id) { mutableStateOf(category?.logo ?: NEW_LOGO) }
+    var picture by remember(id) { mutableStateOf(model.pictureFor(id)) }
+    val kept = safeLogo(logo, category?.logo, picture)
     var picking by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     val confirm = rememberConfirm()
 
-    Sheet(stringResource(if (category == null) R.string.category_new else R.string.category_edit), onDismiss) { close ->
+    Sheet(
+        stringResource(if (category == null) R.string.category_new else R.string.category_edit),
+        onDismiss = {
+            model.forgetPicture()
+            onDismiss()
+        },
+    ) { close ->
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             val change = stringResource(R.string.choose_logo)
             LogoTile(
-                logo,
+                kept,
                 name,
                 96.dp,
                 Modifier
@@ -82,7 +95,10 @@ fun CategorySheet(
             stringResource(if (category == null) R.string.category_add else R.string.save),
             onClick = {
                 confirm()
-                close { onSave(name, logo, picture) }
+                close {
+                    model.forgetPicture()
+                    onSave(name, kept, picture?.takeIf { it.id == kept })
+                }
             },
             Modifier.fillMaxWidth(),
             filled = true,
@@ -114,7 +130,10 @@ fun CategorySheet(
                     stringResource(R.string.category_delete_confirm, category.name),
                     onClick = {
                         confirm()
-                        close { onDelete(others.first().id) }
+                        close {
+                            model.forgetPicture()
+                            onDelete(others.first().id)
+                        }
                     },
                     Modifier.fillMaxWidth(),
                     color = Qashy.colors.over,
@@ -135,7 +154,10 @@ fun CategorySheet(
                             other.name,
                             onClick = {
                                 confirm()
-                                close { onDelete(other.id) }
+                                close {
+                                    model.forgetPicture()
+                                    onDelete(other.id)
+                                }
                             },
                         )
                     }
@@ -148,10 +170,13 @@ fun CategorySheet(
         LogoPicker(
             onPick = {
                 logo = it
+                picture = null
+                model.forgetPicture()
                 picking = false
             },
             onPicture = {
                 picture = it
+                model.holdPicture(id, it)
                 logo = it.id
                 picking = false
             },

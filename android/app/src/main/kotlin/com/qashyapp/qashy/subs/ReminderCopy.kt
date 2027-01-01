@@ -28,8 +28,13 @@ class ReminderCopy(context: Context, alias: String = "qashy-reminders") {
 fun Subscription.forReminding(title: String): Subscription =
     copy(categoryId = "", name = title, logo = null, createdAt = 0, updatedAt = 0)
 
+// Copies from before this marker start straight with a positive count and write 0 for no reminder.
+private const val MARKER = -1
+private const val NONE = -1
+
 internal fun encode(subscriptions: List<Subscription>): ByteArray = ByteArrayOutputStream().also { bytes ->
     DataOutputStream(bytes).apply {
+        writeInt(MARKER)
         writeInt(subscriptions.size)
         subscriptions.forEach {
             writeUTF(it.id)
@@ -40,8 +45,8 @@ internal fun encode(subscriptions: List<Subscription>): ByteArray = ByteArrayOut
             writeInt(it.every)
             writeLong(it.anchorDay)
             writeInt(it.settled)
-            // Zero stands for none: neither is ever zero when set.
-            writeInt(it.remindDays ?: 0)
+            // A reminder on the due day is 0, which older copies used for none.
+            writeInt(it.remindDays ?: NONE)
             writeInt(it.repeatDays ?: 0)
         }
     }
@@ -49,7 +54,10 @@ internal fun encode(subscriptions: List<Subscription>): ByteArray = ByteArrayOut
 
 internal fun decode(bytes: ByteArray): List<Subscription> {
     val input = DataInputStream(ByteArrayInputStream(bytes))
-    return List(input.readInt()) {
+    val head = input.readInt()
+    val current = head == MARKER
+    val count = if (current) input.readInt() else head
+    return List(count) {
         Subscription(
             id = input.readUTF(),
             categoryId = "",
@@ -62,7 +70,9 @@ internal fun decode(bytes: ByteArray): List<Subscription> {
             anchorDay = input.readLong(),
             settled = input.readInt(),
             paused = false,
-            remindDays = input.readInt().takeIf { it > 0 },
+            remindDays = input.readInt().let { days ->
+                if (current) days.takeIf { it >= 0 } else days.takeIf { it > 0 }
+            },
             repeatDays = input.readInt().takeIf { it > 0 },
             createdAt = 0,
             updatedAt = 0,

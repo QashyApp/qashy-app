@@ -78,7 +78,7 @@ fun ExpenseSheet(
     val category = categories.firstOrNull { it.id == draft.category }
     val confirm = rememberConfirm()
 
-    LaunchedEffect(draft, draft.currency, draft.day) {
+    LaunchedEffect(draft, draft.home, draft.currency, draft.day) {
         if (draft.currency == draft.home) return@LaunchedEffect
         draft.found = rates.kept(draft.currency, draft.home, draft.day)
         rates.rate(draft.currency, draft.home, draft.day)?.let { draft.found = it }

@@ -62,6 +62,7 @@ import com.qashyapp.qashy.ui.Haptics
 import com.qashyapp.qashy.ui.Ridges
 import com.qashyapp.qashy.ui.inked
 import com.qashyapp.qashy.ui.rememberConfirm
+import com.qashyapp.qashy.ui.rememberLiveShape
 import com.qashyapp.qashy.ui.rememberRidge
 import com.qashyapp.qashy.ui.rememberRidges
 import com.qashyapp.qashy.ui.AddButton
@@ -512,12 +513,13 @@ private fun Tabs(
         }
         if (lensOn && glass != null && pane != null) {
             val through = rememberCombinedBackdrop(pane, labels)
+            val lensShape = rememberLiveShape { markShape }
             // It bends, shines and casts its shadow as far as it has lifted, while the mark it was fades.
             fun raised() = lift.coerceIn(0f, 1f)
             Box(
                 placed.drawBackdrop(
                     backdrop = through,
-                    shape = { markShape },
+                    shape = lensShape,
                     effects = {
                         val up = raised()
                         colorControls(brightness = 0.03f * up, saturation = 1f + 0.5f * up)

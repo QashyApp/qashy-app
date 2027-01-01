@@ -6,7 +6,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.qashyapp.qashy.DRAFT_SUBSCRIPTION
+import com.qashyapp.qashy.Drafts
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.editId
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.DaySum
@@ -34,7 +37,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
@@ -72,9 +74,14 @@ class SubsState(
 
     fun due(today: LocalDate): List<SubItem> = items.filter { it.sub.isDue(today) }.sortedBy { it.sub.due }
 
-    /** The next charges to come, soonest first. */
+    /** The next charges to come this month, soonest first. */
     fun upcoming(today: LocalDate): List<SubItem> =
-        items.filter { !it.sub.paused && !it.sub.isDue(today) }.sortedBy { it.sub.due }.take(UPCOMING)
+        items
+            .filter {
+                !it.sub.paused && !it.sub.isDue(today) && YearMonth.from(it.sub.due) == YearMonth.from(today)
+            }
+            .sortedBy { it.sub.due }
+            .take(UPCOMING)
 }
 
 private data class Stored(
@@ -92,14 +99,19 @@ class SubsViewModel(
     val passwordOn: StateFlow<Boolean>,
     /** The currency totals are in. */
     val home: String,
+    private val drafts: Drafts = Drafts(),
 ) : ViewModel() {
 
     var today by mutableStateOf(LocalDate.now())
         private set
 
     /** The subscription being added or edited, or null. */
-    var draft by mutableStateOf<SubDraft?>(null)
-        private set
+    var draft: SubDraft?
+        get() = drafts.subscription
+        private set(value) {
+            drafts.subscription = value
+            drafts.save(DRAFT_SUBSCRIPTION, null)
+        }
 
     /** Counts returns to the tab, after which missing rates are worth asking for again. */
     private val returns = MutableStateFlow(0)
@@ -114,19 +126,95 @@ class SubsViewModel(
 
     /** The one paid last, and when. */
     private var lastPaid: Pair<String, Long>? = null
+    private var restoring = false
 
     init {
-        // Locking closes the database, and nothing read from it may linger.
+        useCurrency(home)
+        restoreSub()
         viewModelScope.launch {
-            opened.drop(1).filter { !it }.collect {
-                draft = null
-                notices.clear()
+            opened.drop(1).collect { open ->
+                if (open) {
+                    restoreSub()
+                } else {
+                    drafts.park()
+                    notices.clear()
+                }
             }
+        }
+    }
+
+    /** A home-currency change drops an edit, keeping new drafts; otherwise the day follows today. */
+    fun useCurrency(value: String) {
+        drafts.subscription?.let { if (it.changeHome(value)) it.follow(today) else draft = null }
+    }
+
+    private fun restoreSub() {
+        if (draft != null || restoring) return
+        val json = drafts.take(DRAFT_SUBSCRIPTION) ?: return
+        val id = editId(json)
+        if (id == null) {
+            val restored = SubDraft.restore(json, null, home, today)
+            if (restored != null) {
+                draft = restored
+                checkLogo(restored)
+            } else {
+                drafts.save(DRAFT_SUBSCRIPTION, null)
+            }
+            return
+        }
+        restoring = true
+        viewModelScope.launch {
+            val current = try {
+                ledger.allSubscriptions().firstOrNull { it.id == id }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+            if (current == null) {
+                if (ledger.isOpen) drafts.save(DRAFT_SUBSCRIPTION, null)
+                restoring = false
+                return@launch
+            }
+            val restored = SubDraft.restore(json, current, home, LocalDate.now())
+            if (ledger.isOpen) {
+                if (restored == null) {
+                    drafts.save(DRAFT_SUBSCRIPTION, null)
+                } else if (draft == null) {
+                    restored.paid = try {
+                        ledger.paymentIds(current.id).toSet()
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        emptySet()
+                    }
+                    if (ledger.isOpen) {
+                        draft = restored
+                        checkLogo(restored)
+                    }
+                }
+            }
+            restoring = false
+        }
+    }
+
+    private fun checkLogo(draft: SubDraft) {
+        val logo = draft.logo?.takeIf { it.startsWith("image:") } ?: return
+        viewModelScope.launch {
+            val exists = try {
+                ledger.image(logo.substringAfter(':')) != null
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                true
+            }
+            if (!exists && drafts.subscription === draft && draft.logo == logo) draft.logo = null
         }
     }
 
     fun resume() {
         today = LocalDate.now()
+        draft?.follow(today)
         returns.value++
     }
 
@@ -230,6 +318,8 @@ class SubsViewModel(
         viewModelScope.launch {
             try {
                 val today = LocalDate.now()
+                this@SubsViewModel.today = today
+                draft.follow(today)
                 val sub = draft.build(today) ?: return@launch
                 val picture = draft.picture?.takeIf { it.id == sub.logo }
                 val past = draft.past(today)

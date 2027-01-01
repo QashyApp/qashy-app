@@ -9,6 +9,7 @@ import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.data.SHARED_CURRENCY
 import com.qashyapp.qashy.data.SHARED_HISTORY
 import com.qashyapp.qashy.data.SettingsStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -52,10 +53,19 @@ class SyncViewModel(
     fun openPairing() {
         if (job?.isActive == true) return
         job = viewModelScope.launch {
-            val flow = hub.pairing(fresh = false, ::shared)
+            val flow = try {
+                hub.pairing(fresh = false, ::shared)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                return@launch
+            }
             pairing = flow
             launch {
-                flow.state.first { it is PairState.Done }
+                // Unconfirmed still leaves the other phone in the group.
+                flow.state.first {
+                    it is PairState.Done || (it is PairState.Failed && it.problem == PairProblem.Unconfirmed)
+                }
                 settings.setBackgroundSync(true)
             }
             flow.run()
@@ -63,6 +73,16 @@ class SyncViewModel(
     }
 
     fun closePairing() {
+        val flow = pairing
+        // Once the handover is past cancellation, let it finish. If a lock left it on a closed
+        // database and it ends Failed, close it so Try again can't stay stuck there.
+        if (flow != null && !flow.cancel()) {
+            viewModelScope.launch {
+                val ended = flow.state.first { it is PairState.Failed || it is PairState.Done }
+                if (ended is PairState.Failed) closePairing()
+            }
+            return
+        }
         job?.cancel()
         pairing = null
     }

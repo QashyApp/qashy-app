@@ -1,8 +1,12 @@
 package com.qashyapp.qashy.subs
 
+import com.qashyapp.qashy.db.Category
+import com.qashyapp.qashy.db.UNCATEGORIZED
+import com.qashyapp.qashy.db.uncategorized
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SubDraftTest {
@@ -57,5 +61,27 @@ class SubDraftTest {
         assertEquals(0, copy.settled)
         assertFalse(copy.paused)
         assertEquals(3, copy.remindDays)
+    }
+
+    @Test
+    fun aNameALogoAndACategoryAreAllOptional() {
+        val draft = SubDraft(null, "ILS", today)
+        "50".forEach(draft::press)
+        val sub = draft.build(today)!!
+        assertEquals("", sub.name)
+        assertNull(sub.logo)
+        assertEquals(UNCATEGORIZED, sub.categoryId)
+        // A price is still needed.
+        assertNull(SubDraft(null, "ILS", today).build(today))
+    }
+
+    @Test
+    fun anUnnamedSubscriptionShowsItsCategoryOrUncategorized() {
+        val unnamed = subscription(today).copy(name = "", logo = null, categoryId = UNCATEGORIZED)
+        val food = Category("c", "Food", "icon:x", 0, 0, 0)
+        assertEquals("Food", SubItem(unnamed.copy(categoryId = "c"), 100).title(food))
+        assertEquals("Uncategorized", SubItem(unnamed, 100).title(null))
+        assertEquals("Uncategorized", SubItem(unnamed, 100).title(uncategorized))
+        assertEquals("Gym", SubItem(unnamed.copy(name = "Gym"), 100).title(uncategorized))
     }
 }

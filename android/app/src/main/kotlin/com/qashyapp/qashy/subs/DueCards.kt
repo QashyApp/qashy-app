@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.db.Category
+import com.qashyapp.qashy.db.uncategorized
 import com.qashyapp.qashy.logo.LogoTile
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.theme.pane
@@ -58,7 +59,7 @@ private val CARD: Shape
 fun SubItem.amount(home: String): String =
     this.home?.let { formatMoney(it, home) } ?: formatMoney(sub.priceMinor, sub.currency)
 
-fun SubItem.title(category: Category?): String = sub.name.ifEmpty { category?.name.orEmpty() }
+fun SubItem.title(category: Category?): String = sub.name.ifEmpty { category?.name ?: uncategorized.name }
 
 /** A charge waiting on Home, to be marked paid or skipped. A tap elsewhere on it edits. */
 @Composable

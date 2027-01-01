@@ -99,13 +99,11 @@ data class QashyColors(
     val isDark: Boolean get() = background.luminance() < 0.5f
 
     /** The accent for words and small marks. Where a pale one can't be read on a card, ink stands in. */
-    val accentInk: Color
-        get() {
-            // A see-through card is read as it looks on the background.
-            val under = card.compositeOver(background).luminance()
-            val contrast = (maxOf(accent.luminance(), under) + 0.05f) / (minOf(accent.luminance(), under) + 0.05f)
-            return if (contrast >= 3f) accent else ink
-        }
+    val accentInk: Color by lazy {
+        // A see-through card is read as it looks on the background.
+        val under = card.compositeOver(background)
+        if (contrast(accent, under) < SEEN) ink else legible(accent, textGround())
+    }
 
     /**
      * The accent as rings, bars, outlines and the cursor are drawn. In Light it goes down its own
@@ -118,6 +116,28 @@ data class QashyColors(
 
     /** The same on a well, where a well would not show. */
     val trackOnWell: Color get() = if (isDark) line else card
+}
+
+/** The real surface small accent words sit on that gives the least contrast, so they clear all of them. */
+internal fun QashyColors.textGround(): Color {
+    var worst = card.compositeOver(background)
+    fun consider(surface: Color) {
+        if (contrast(accent, surface) < contrast(accent, worst)) worst = surface
+    }
+    consider(background)
+    consider(sheet)
+    if (card.alpha < 1f) {
+        if (isDark) {
+            tones.water.forEach { consider(card.compositeOver(it)) }
+            consider(card.compositeOver(tones.night))
+            consider(card.compositeOver(tones.pale.copy(alpha = 0.11f).compositeOver(tones.night)))
+            consider(card.compositeOver(tones.dusk))
+            consider(card.compositeOver(accent.copy(alpha = 0.22f).compositeOver(tones.dusk)))
+        } else {
+            consider(card.compositeOver(accent.copy(alpha = 0.42f).compositeOver(background)))
+        }
+    }
+    return worst
 }
 
 val Accent.color: Color
@@ -133,6 +153,10 @@ val Accent.color: Color
         Accent.Rose -> Color(0xFFFF92C2)
         Accent.Sand -> Color(0xFFE4C9A0)
     }
+
+/** The built-in accent whose color [rgb] is, if any. Wallpaper's color is Blue's. */
+internal fun accentFor(rgb: Int): Accent? =
+    Accent.entries.firstOrNull { it != Accent.Wallpaper && it.color.rgb == rgb }
 
 private val Accent.onColor: Color
     get() = when (this) {
@@ -236,7 +260,7 @@ private fun QashyColors.tinted(tint: Color): QashyColors {
     )
 }
 
-private fun ownColors(dark: Boolean, accent: Accent): QashyColors = when (dark) {
+internal fun ownColors(dark: Boolean, accent: Accent): QashyColors = when (dark) {
     true -> QashyColors(
         background = Color(0xFF0B2130),
         card = Color(0xFF133144),

@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
+import com.qashyapp.qashy.Drafts
 import com.qashyapp.qashy.backup.Backup
 import com.qashyapp.qashy.backup.BackupOpener
 import com.qashyapp.qashy.backup.Backups
@@ -52,6 +53,7 @@ class SetupViewModel(
     documents: Documents,
     /** Starts adding this phone to another's sync group. */
     private val pairUp: (suspend () -> PairingFlow)? = null,
+    private val drafts: Drafts? = null,
     private val onFinishing: () -> Unit = {},
 ) : ViewModel() {
     /**
@@ -99,18 +101,24 @@ class SetupViewModel(
         val start = pairUp ?: return
         if (pairingJob?.isActive == true) return
         pairingJob = viewModelScope.launch {
-            // Already in a group: it was copied before Qashy was last closed.
-            if (locker.database().sync().members().isNotEmpty()) {
-                takeCopy()
-                return@launch
+            try {
+                // Already in a group: it was copied before Qashy was last closed.
+                if (locker.database().sync().members().isNotEmpty()) {
+                    takeCopy()
+                    return@launch
+                }
+                val flow = start()
+                pairing = flow
+                launch {
+                    flow.state.first { it is PairState.Done }
+                    takeCopy()
+                }
+                flow.run()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // A closed database leaves pairing closed until tried again.
             }
-            val flow = start()
-            pairing = flow
-            launch {
-                flow.state.first { it is PairState.Done }
-                takeCopy()
-            }
-            flow.run()
         }
     }
 
@@ -128,7 +136,49 @@ class SetupViewModel(
         }
     }
 
+    private fun restoreDraft() {
+        // While a backup is waiting to be applied, resuming setup without it would be wrong.
+        val source: () -> String? = { if (restored != null) null else stateJson() }
+        val saved = drafts?.setup(source) ?: return
+        val state = SetupState.read(saved) ?: return
+        applyState(state.afterRestore(locker.passwordOn.value))
+    }
+
+    private fun stateJson(): String = SetupState(
+        steps = steps.toList(),
+        currency = currency,
+        lock = lock,
+        biometricLock = biometricLock,
+        biometricUnlock = biometricUnlock,
+        lockedReminders = lockedReminders,
+        lockedWidgets = lockedWidgets,
+        period = period,
+        picked = picked,
+        hasBudget = hasBudget,
+        copied = copied,
+    ).toJson().toString()
+
+    private fun applyState(state: SetupState) {
+        steps.clear()
+        steps.addAll(state.steps)
+        currency = state.currency
+        lock = state.lock
+        biometricLock = state.biometricLock
+        biometricUnlock = state.biometricUnlock
+        lockedReminders = state.lockedReminders
+        lockedWidgets = state.lockedWidgets
+        period = state.period
+        picked = state.picked
+        hasBudget = state.hasBudget
+        state.copied?.let { copied = it }
+        password.clearText()
+        repeated.clearText()
+    }
+
     fun closePairing() {
+        val flow = pairing
+        // Once the handover is past cancellation, let it finish.
+        if (flow != null && !flow.cancel()) return
         pairingJob?.cancel()
         pairing = null
     }
@@ -170,6 +220,10 @@ class SetupViewModel(
         }
 
     var hasBudget by mutableStateOf(false)
+
+    init {
+        restoreDraft()
+    }
 
     fun choosePeriod(value: BudgetPeriod) {
         if (value == period) return
@@ -236,7 +290,10 @@ class SetupViewModel(
         restored = null
         opener.forget()
         // An app restored or copied already has its expenses, so it just opens.
-        if (backup != null) return
+        if (backup != null) {
+            drafts?.forgetSetup()
+            return
+        }
         if (copied == null) onFinishing()
         store.finishSetup(
             currency,
@@ -244,6 +301,7 @@ class SetupViewModel(
             lockChoices.lockedReminders,
             lockChoices.lockedWidgets,
         )
+        drafts?.forgetSetup()
     }
 
     /**

@@ -12,6 +12,8 @@ enum class AppRequest {
 
     companion object {
         fun of(action: String?): AppRequest? = entries.firstOrNull { it.action == action }
+
+        fun named(name: String?): AppRequest? = entries.firstOrNull { it.name == name }
     }
 }
 

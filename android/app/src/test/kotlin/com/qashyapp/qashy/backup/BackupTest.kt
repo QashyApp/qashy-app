@@ -25,6 +25,8 @@ import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.db.Expense
 import com.qashyapp.qashy.db.Image
 import com.qashyapp.qashy.db.Subscription
+import com.qashyapp.qashy.db.UNCATEGORIZED
+import com.qashyapp.qashy.db.uncategorized
 import com.qashyapp.qashy.lock.HashCost
 import java.security.MessageDigest
 import java.util.Base64
@@ -276,6 +278,16 @@ class BackupTest {
     }
 
     @Test
+    fun `a protected file cut off before its tag is damaged, not a wrong password`() {
+        val file = files.write(backup, "maple river 42")
+        for (size in 49..63) {
+            assertThrows("size $size", BadBackup::class.java) {
+                files.read(file.copyOf(size), "maple river 42")
+            }
+        }
+    }
+
+    @Test
     fun `other files and cut off ones are refused`() {
         for (file in listOf("", "Date,Name", "{}", "{\"format\":\"other\"}", "QASHYBK1")) {
             val bytes = file.toByteArray()
@@ -292,6 +304,39 @@ class BackupTest {
     @Test
     fun `a newer backup says so`() {
         assertThrows(NewerBackup::class.java) { backupFromJson(changed { put("version", 2) }) }
+    }
+
+    @Test
+    fun `nested deeper than any real file is refused`() {
+        val deep = "[".repeat(100) + "null" + "]".repeat(100)
+        val text = backup.toJson().replaceFirst("{", "{\"extra\":$deep,")
+        assertThrows(BadBackup::class.java) { backupFromJson(text) }
+    }
+
+    @Test
+    fun `a key must start with a quote`() {
+        val text = backup.toJson()
+        assertThrows(BadBackup::class.java) {
+            backupFromJson(text.replaceFirst("\"format\":", "format:"))
+        }
+        assertThrows(BadBackup::class.java) {
+            backupFromJson(text.replaceFirst("\"theme\":\"Light\"", "theme:\"Light\""))
+        }
+        val nestedKey = "[".repeat(100_000) + "]".repeat(100_000)
+        assertThrows(BadBackup::class.java) { backupFromJson("{\"settings\":{$nestedKey}}") }
+    }
+
+    @Test
+    fun `a repeated key in a nested object and anything after the file are refused`() {
+        val text = backup.toJson()
+        assertThrows(BadBackup::class.java) {
+            backupFromJson(text.replaceFirst("\"theme\":\"Light\"", "\"theme\":\"Dark\",\"theme\":\"Light\""))
+        }
+        assertThrows(BadBackup::class.java) {
+            backupFromJson(text.replaceFirst("\"amountMinor\":500", "\"amountMinor\":500,\"amountMinor\":501"))
+        }
+        assertThrows(BadBackup::class.java) { backupFromJson("$text {}") }
+        assertThrows(BadBackup::class.java) { backupFromJson("${text}trailing") }
     }
 
     @Test
@@ -368,6 +413,19 @@ class BackupTest {
         )
         assertEquals("", read.expenses.first { it.id == "e1" }.subscriptionId)
         assertEquals(setOf("c1"), read.budgets.first { it.budget.id == "b1" }.categories)
+    }
+
+    @Test
+    fun `a subscription may have no name logo or category`() {
+        val unnamed = Subscription(
+            "s2", UNCATEGORIZED, "", null, "ILS", 500, "month", 1, 20_820, 0, false, 3, null, 5, 6,
+        )
+        val carried = backup.copy(categories = backup.categories + uncategorized, subscriptions = listOf(unnamed) + backup.subscriptions)
+        val entry = JSONObject(carried.toJson()).first("subscriptions")
+        assertEquals("", entry.getString("name"))
+        assertFalse(entry.has("logo"))
+        assertEquals(UNCATEGORIZED, entry.getString("categoryId"))
+        assertSame(carried, backupFromJson(carried.toJson()))
     }
 
     @Test

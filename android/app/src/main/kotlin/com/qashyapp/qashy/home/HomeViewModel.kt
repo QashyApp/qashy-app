@@ -5,7 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.qashyapp.qashy.DRAFT_EXPENSE
+import com.qashyapp.qashy.Drafts
 import com.qashyapp.qashy.R
+import com.qashyapp.qashy.editId
 import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.budget.Spending
 import com.qashyapp.qashy.budget.Standing
@@ -35,7 +38,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -61,11 +63,14 @@ class MonthState(
 /** How many categories "By category" shows. */
 private const val TOP_CATEGORIES = 4
 
-/** The categories that took the most of [expenses], the largest first. */
+/** The categories that took the most of [expenses], the largest first, leaving out the built-in one. */
 internal fun topCategories(expenses: List<Expense>, categories: List<Category>): List<Pair<Category, Long>> {
     val byId = categories.associateBy { it.id }
     return expenses.groupBy { it.categoryId }
-        .mapNotNull { (id, of) -> byId[id]?.let { it to of.fold(0L) { sum, expense -> addCapped(sum, expense.amountMinor) } } }
+        .mapNotNull { (id, of) ->
+            if (id == UNCATEGORIZED) return@mapNotNull null
+            byId[id]?.let { it to of.fold(0L) { sum, expense -> addCapped(sum, expense.amountMinor) } }
+        }
         .filter { it.second > 0 }
         .sortedWith(compareByDescending<Pair<Category, Long>> { it.second }.thenBy { it.first.position })
         .take(TOP_CATEGORIES)
@@ -81,14 +86,19 @@ class HomeViewModel(
     opened: Flow<Boolean>,
     /** The currency totals are in. */
     val home: String,
+    private val drafts: Drafts = Drafts(),
 ) : ViewModel() {
 
     var today by mutableStateOf(LocalDate.now())
         private set
 
     /** The expense being added or edited, or null. */
-    var draft by mutableStateOf<ExpenseDraft?>(null)
-        private set
+    var draft: ExpenseDraft?
+        get() = drafts.expense
+        private set(value) {
+            drafts.expense = value
+            drafts.save(DRAFT_EXPENSE, null)
+        }
 
     val notices = Notices(viewModelScope) { ledger.clean() }
 
@@ -97,21 +107,65 @@ class HomeViewModel(
 
     /** The month Home should move to, after something was saved there. */
     var shown by mutableStateOf<YearMonth?>(null)
+    private var restoring = false
 
     init {
-        // Locking closes the database, and nothing read from it may linger.
+        useCurrency(home)
+        restoreExpense()
         viewModelScope.launch {
-            opened.drop(1).filter { !it }.collect {
-                draft = null
-                arranging = false
-                notices.clear()
+            opened.drop(1).collect { open ->
+                if (open) {
+                    restoreExpense()
+                } else {
+                    drafts.park()
+                    arranging = false
+                    notices.clear()
+                }
             }
+        }
+    }
+
+    /** A home-currency change drops an edit, keeping new drafts; otherwise the day follows today. */
+    fun useCurrency(currency: String) {
+        drafts.expense?.let { if (it.changeHome(currency)) it.follow(today) else draft = null }
+    }
+
+    private fun restoreExpense() {
+        if (draft != null || restoring) return
+        val json = drafts.take(DRAFT_EXPENSE) ?: return
+        val id = editId(json)
+        if (id == null) {
+            val restored = ExpenseDraft.restore(json, null, home, today)
+            if (restored != null) draft = restored else drafts.save(DRAFT_EXPENSE, null)
+            return
+        }
+        restoring = true
+        viewModelScope.launch {
+            val current = try {
+                ledger.expense(id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+            if (current == null) {
+                if (ledger.isOpen) drafts.save(DRAFT_EXPENSE, null)
+                restoring = false
+                return@launch
+            }
+            val restored = ExpenseDraft.restore(json, current, home, LocalDate.now())
+            if (ledger.isOpen) {
+                if (restored == null) drafts.save(DRAFT_EXPENSE, null)
+                else if (draft == null) draft = restored
+            }
+            restoring = false
         }
     }
 
     /** On coming back to Home: the day may have changed, and the phone may be online again. */
     fun resume() {
         today = LocalDate.now()
+        draft?.follow(today)
         if (ledger.isOpen) viewModelScope.launch { refreshRates() }
     }
 
@@ -165,11 +219,14 @@ class HomeViewModel(
     fun save(draft: ExpenseDraft, categoryName: String) {
         if (this.draft !== draft) return
         this.draft = null
+        val day = LocalDate.now()
+        today = day
+        draft.follow(day)
         viewModelScope.launch {
             val editing = draft.editing
             val expense = try {
                 // The button lets nothing else through than an amount too large at a rate found only now.
-                val built = draft.build(rates) ?: return@launch notices.show(Notice(R.string.too_much))
+                val built = draft.build(rates, day) ?: return@launch notices.show(Notice(R.string.too_much))
                 ledger.save(built, draft.picture?.takeIf { it.id == built.logo })
                 built
             } catch (error: CancellationException) {
@@ -200,11 +257,12 @@ class HomeViewModel(
 
     /** The same expense again, dated today and at today's rate, as if typed in anew. */
     fun duplicate(expense: Expense, categoryName: String) {
-        today = LocalDate.now()
-        val again = ExpenseDraft(null, home, today).apply { copy(expense) }
+        val day = LocalDate.now()
+        today = day
+        val again = ExpenseDraft(null, home, day).apply { copy(expense) }
         viewModelScope.write(ledger, notices) {
             // Only an amount too large at today's rate leaves nothing to save.
-            val new = again.build(rates) ?: return@write notices.show(Notice(R.string.too_much))
+            val new = again.build(rates, day) ?: return@write notices.show(Notice(R.string.too_much))
             ledger.save(new)
             added(new, categoryName)
             refreshRates()

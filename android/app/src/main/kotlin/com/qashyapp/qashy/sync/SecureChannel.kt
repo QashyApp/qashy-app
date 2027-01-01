@@ -1,6 +1,7 @@
 package com.qashyapp.qashy.sync
 
 import android.annotation.SuppressLint
+import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -9,18 +10,32 @@ import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
+import java.util.Collections
+import java.util.WeakHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.KeyManager
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509KeyManager
 import javax.net.ssl.X509TrustManager
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 
 private const val TIMEOUT_MILLIS = 20_000
 private const val CALLERS = 4
+
+/** How long one phone waits for the other while pairing: for its owner to act, or its copy to finish. */
+internal const val PAIRING_TIMEOUT_MILLIS = 5 * 60_000
+
+/**
+ * The plain socket under each SSLSocket, so that it can be closed from another thread: closing the
+ * SSLSocket itself can wait for a blocked write to let go of its lock.
+ */
+private val rawSockets = Collections.synchronizedMap(WeakHashMap<SSLSocket, Socket>())
+private val rawStreams = Collections.synchronizedMap(WeakHashMap<OutputStream, Socket>())
 
 /** Less than for the rest: a phone that has just left the Wi-Fi must not hold up the others. */
 private const val CONNECT_MILLIS = 5_000
@@ -91,6 +106,8 @@ class SecureChannel(private val own: KeyManager, private val encryption: Encrypt
         }
         encryption.limit(socket)
         socket.startHandshake()
+        rawSockets[socket] = plain
+        rawStreams[socket.outputStream] = plain
         return socket
     }
 
@@ -131,6 +148,51 @@ class OwnKey(private val alias: String, private val key: PrivateKey, private val
     override fun getCertificateChain(alias: String?) = arrayOf(certificate)
 
     override fun getPrivateKey(alias: String?) = key
+}
+
+/** Stops a write that has made no progress, waking whatever is blocked in it. */
+internal fun abortWrite(stream: OutputStream) {
+    val raw = rawStreams.remove(stream)
+    if (raw != null) {
+        runCatching { raw.close() }
+    } else {
+        runCatching { stream.close() }
+    }
+}
+
+/** Wakes a socket blocked in a read or write without waiting for the TLS socket's own lock. */
+internal fun Socket.abort() {
+    if (this is SSLSocket) {
+        val raw = rawSockets.remove(this)
+        if (raw != null) {
+            runCatching { raw.close() }
+            return
+        }
+    }
+    runCatching { close() }
+}
+
+/** Closes the socket and the plain socket under it, so that a blocked read or write lets go. */
+internal fun Socket.closeNow() {
+    abort()
+    runCatching { close() }
+}
+
+/** Runs [block] on [socket], closing it as soon as the coroutine is cancelled or [block] ends. */
+internal suspend fun <T> closing(socket: Socket, block: suspend () -> T): T = coroutineScope {
+    val closer = launch(start = CoroutineStart.UNDISPATCHED) {
+        try {
+            awaitCancellation()
+        } finally {
+            socket.closeNow()
+        }
+    }
+    try {
+        block()
+    } finally {
+        closer.cancel()
+        socket.closeNow()
+    }
 }
 
 /** The public key the other side proved it holds. */

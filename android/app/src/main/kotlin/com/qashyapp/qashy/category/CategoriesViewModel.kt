@@ -20,6 +20,23 @@ class CategoriesViewModel(private val ledger: Ledger) : ViewModel() {
 
     val notices = Notices(viewModelScope) {}
 
+    private var pendingFor: String? = null
+    private var pending: PickedImage? = null
+
+    /** The picture picked for [id]'s open sheet, if any, so a rebuilt screen keeps it. */
+    fun pictureFor(id: String?): PickedImage? = pending?.takeIf { pendingFor == id }
+
+    fun holdPicture(id: String?, picture: PickedImage) {
+        pendingFor = id
+        pending = picture
+    }
+
+    /** Lets go of a picked picture once its sheet is done. */
+    fun forgetPicture() {
+        pendingFor = null
+        pending = null
+    }
+
     /**
      * Saves a change to [existing], or a new category. Returns its id at once, and calls [failed]
      * should it not be saved after all, for whoever chose it already.

@@ -127,7 +127,13 @@ suspend fun SyncStore.standing(fresh: Boolean): Standing {
 
 /**
  * Brings [other] into the group, starting one of [me] and [other] if there is none, and sends it
- * everything. If that doesn't get through, [other] is taken out again.
+ * everything. [beforeLast] runs just before the last frame goes out: it lets the send finish, or
+ * throws to stop before the joiner can see the whole batch.
+ *
+ * The joiner can't use a batch without its last frame, so [other] is saved for good just before
+ * that one. Until then a failure takes it out again, unless it was already a paired member. From
+ * then on it stays: it may well have the records, even if its reply is lost or this phone locks
+ * while waiting. A missing reply is thrown as [Unconfirmed].
  */
 suspend fun SyncStore.give(
     input: InputStream,
@@ -135,28 +141,72 @@ suspend fun SyncStore.give(
     me: Member,
     other: Member,
     settings: Map<String, String>,
+    beforeLast: () -> Unit = {},
 ) {
-    admit(me, other, settings)
+    val new = admit(me, other, settings)
+    val batch: Batch
     try {
-        val batch = batch(0)
-        batch.frames().forEach(output::send)
-        val reply = input.receive(SHORT_MESSAGE)
-        check(reply.get("done") == true)
-        confirm(other.id, batch.upto)
-        synced(other.id, (reply.get("seq") as Number).toLong())
+        batch = batch(0)
+        sendFrames(
+            batch.frames(),
+            beforeLast = {
+                beforeLast()
+                if (new) withContext(NonCancellable) { keep(other.id) }
+            },
+            output::send,
+        )
     } catch (error: Throwable) {
-        withContext(NonCancellable) { remove(other.id) }
+        // The last frame did not go out whole, so the joiner has nothing.
+        if (new) withContext(NonCancellable) { remove(other.id) }
         throw error
+    }
+    withContext(NonCancellable) {
+        try {
+            val reply = input.receive(SHORT_MESSAGE)
+            check(reply.get("done") == true)
+            finishHandover(other.id, batch.upto, (reply.get("seq") as Number).toLong())
+        } catch (error: Exception) {
+            throw Unconfirmed(error)
+        }
     }
 }
 
-/** Takes the records [from] sends in place of everything here, and joins its group. */
-suspend fun SyncStore.take(input: InputStream, output: OutputStream, from: String) {
+/** Everything was sent, but the joiner was not heard to have taken it. */
+class Unconfirmed(cause: Throwable) : Exception("The other phone did not confirm", cause)
+
+/** Sends every frame, calling [beforeLast] just before the one that carries `last`. */
+internal suspend fun sendFrames(
+    frames: List<JSONObject>,
+    beforeLast: suspend () -> Unit,
+    send: (JSONObject) -> Unit,
+) {
+    frames.forEachIndexed { index, frame ->
+        if (index == frames.lastIndex) beforeLast()
+        send(frame)
+    }
+}
+
+/**
+ * Takes the records [from] sends in place of everything here, and joins its group. [beforeAdopt]
+ * can throw to stop before anything changes; once it returns, the pairing is past cancellation:
+ * replacing everything, [adopted] and the reply are done to the end.
+ */
+suspend fun SyncStore.take(
+    input: InputStream,
+    output: OutputStream,
+    from: String,
+    beforeAdopt: () -> Unit = {},
+    adopted: () -> Unit = {},
+) {
     val batch = readBatch(input::receive)
     val me = phone()
     check(batch.entries.any { it.change.kind == "member" && it.change.id == me && !it.change.deleted }) {
         "Sent without being added to the group"
     }
-    adopt(batch, from)
-    output.send(JSONObject().put("done", true).put("seq", seq()))
+    beforeAdopt()
+    withContext(NonCancellable) {
+        val seq = adopt(batch, from)
+        adopted()
+        output.send(JSONObject().put("done", true).put("seq", seq))
+    }
 }

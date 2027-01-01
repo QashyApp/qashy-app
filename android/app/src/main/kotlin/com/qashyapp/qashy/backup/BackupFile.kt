@@ -68,7 +68,8 @@ class BackupFile(private val hasher: PasswordHasher, private val random: SecureR
     fun read(file: ByteArray, password: CharSequence?): Backup? {
         if (!isProtected(file)) return backupFromJson(file.decodeToString())
         if (password == null) return null
-        if (file.size <= HEADER_BYTES) throw BadBackup()
+        // Anything shorter than the header and a whole tag cannot be a file under any password.
+        if (file.size < HEADER_BYTES + TAG_BITS / 8) throw BadBackup()
         val data = DataInputStream(ByteArrayInputStream(file, MAGIC.size, HEADER_BYTES - MAGIC.size))
         val cost = HashCost(data.readInt(), data.readInt(), data.readInt())
         // A made-up file must not ask for more memory than a phone has.

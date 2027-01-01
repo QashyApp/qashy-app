@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,12 +33,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -118,7 +122,6 @@ fun SubSheet(
             button = {
                 val need = when {
                     draft.priceMinor <= 0 -> if (draft.expression.isEmpty()) R.string.need_amount else R.string.need_positive
-                    !draft.named -> R.string.need_name_or_logo
                     else -> null
                 }
                 SaveFailed(draft.failures > 0)
@@ -194,7 +197,7 @@ fun SubSheet(
             LogoAndName(
                 draft.logo ?: category?.logo,
                 draft.name,
-                stringResource(R.string.sub_name),
+                category?.name ?: stringResource(R.string.name_optional),
                 onPickLogo = { picking = true },
             )
 
@@ -375,8 +378,21 @@ private fun Step(sign: String, label: String, enabled: Boolean, onClick: () -> U
 /** "Every 2 months", for a cycle of one's own. */
 @Composable
 private fun Every(draft: SubDraft, modifier: Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.every), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+    val every = stringResource(R.string.every)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = LocalTextStyle.current.merge(TextStyle(fontWeight = FontWeight.SemiBold))
+    val least = remember(every, style, density) {
+        with(density) { measurer.measure(every, style, maxLines = 1).size.width.toDp() }
+    }
+    // The word keeps its width; with large text or a narrow sheet the controls go under it.
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(every, Modifier.weight(1f).widthIn(min = least), fontWeight = FontWeight.SemiBold, maxLines = 1)
         Stepper(draft.every, 1..MAX_EVERY) { draft.every = it }
         Chip(
             pluralStringResource(if (draft.unit == WEEK) R.plurals.unit_weeks else R.plurals.unit_months, draft.every),

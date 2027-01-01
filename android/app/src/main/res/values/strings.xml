@@ -441,8 +441,6 @@
         <item quantity="other">Every %1$d months</item>
     </plurals>
     <string name="subs_empty">Nothing yet. Tap + to add a subscription.</string>
-    <string name="need_name_or_logo">Add a name or a logo</string>
-    <string name="sub_name">Name</string>
     <string name="next_charge">Next charge</string>
     <string name="every">Every</string>
     <plurals name="unit_weeks">
@@ -676,6 +674,9 @@
     <string name="pair_joined_note">This phone is in the group. Changes on any phone now reach the others.</string>
     <string name="pair_failed">Couldn\'t pair</string>
     <string name="pair_lost">The connection was lost. Keep both phones on the same Wi-Fi with Qashy open.</string>
+    <string name="pair_unconfirmed">Check the other phone</string>
+    <string name="pair_unconfirmed_note">Everything was sent, but %1$s didn\'t confirm. If it doesn\'t say it\'s in the group, pair again.</string>
+    <string name="pair_network">Couldn\'t search the network. Keep both phones on the same Wi-Fi and try again.</string>
     <string name="pair_together">%1$s is already in your sync group.</string>
     <string name="pair_apart">%1$s is in another sync group. Remove it from that group first.</string>
     <string name="pair_empty">Neither phone has records to copy yet. Set one of them up first.</string>

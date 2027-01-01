@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -52,6 +53,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.qashyapp.qashy.AppContainer
 import com.qashyapp.qashy.AppRequest
+import com.qashyapp.qashy.Drafts
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.backup.BackupViewModel
 import com.qashyapp.qashy.budget.BudgetScreen
@@ -140,6 +142,7 @@ fun MainShell(
     security: SecurityViewModel,
     biometrics: Biometrics,
     container: AppContainer,
+    drafts: Drafts,
 ) {
     val backStack = rememberSerializable(serializer = NavBackStackSerializer(Route.serializer())) {
         NavBackStack<Route>(Route.Of(settings.startTab.tab))
@@ -160,10 +163,11 @@ fun MainShell(
             container.settings,
             container.locker.opened.map { it != null },
             settings.currency,
+            drafts,
         )
     }
     val budgets = viewModel(key = "budget${settings.currency}") {
-        BudgetViewModel(container.ledger, container.settings, container.locker.opened.map { it != null }, settings.currency)
+        BudgetViewModel(container.ledger, container.settings, container.locker.opened.map { it != null }, settings.currency, drafts)
     }
     val categories = viewModel { CategoriesViewModel(container.ledger) }
     val looks = viewModel { LooksViewModel(container.settings) }
@@ -180,7 +184,14 @@ fun MainShell(
             container.locker.opened.map { it != null },
             container.locker.passwordOn,
             settings.currency,
+            drafts,
         )
+    }
+    // A view model kept from an earlier currency is reused when the currency comes back.
+    SideEffect {
+        home.useCurrency(settings.currency)
+        budgets.useCurrency(settings.currency)
+        subs.useCurrency(settings.currency)
     }
 
     val starters = listOf(

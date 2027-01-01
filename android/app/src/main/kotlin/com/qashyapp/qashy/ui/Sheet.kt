@@ -23,6 +23,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -62,11 +63,17 @@ fun Sheet(
     content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit,
 ) {
     val holding by rememberUpdatedState(held)
+    // Set by close(), so a sheet that is held can still be slid away by its own button.
+    val closing = remember { mutableStateOf(false) }
     val state = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
-        confirmValueChange = { it != SheetValue.Hidden || !holding },
+        confirmValueChange = { it != SheetValue.Hidden || !holding || closing.value },
     )
-    val close = rememberSheetCloser(state)
+    val hide = rememberSheetCloser(state)
+    val close: (then: () -> Unit) -> Unit = { then ->
+        closing.value = true
+        hide(then)
+    }
     BottomSheet(
         onDismiss = onDismiss,
         state = state,

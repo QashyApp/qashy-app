@@ -9,8 +9,11 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -83,6 +86,24 @@ private fun hsv(color: Color): Hsv {
 
 private const val OPAQUE = 0xFF000000.toInt()
 
+/** The least a ready color's touch target may be. */
+internal const val READY_TARGET = 44f
+
+/** How many ready colors share a row when one row cannot hold them all at a finger's width. */
+private const val READY_ROW = 6
+
+/** The columns and size of the ready colors: one row while each reaches a finger, else a grid. */
+internal data class ReadyLayout(val columns: Int, val size: Float, val single: Boolean)
+
+internal fun readyLayout(count: Int, width: Float, gap: Float = 8f): ReadyLayout {
+    if (count == 0) return ReadyLayout(0, 0f, true)
+    val one = (width - gap * (count - 1)) / count
+    if (one >= READY_TARGET) return ReadyLayout(count, one, true)
+    val columns = ((width + gap) / (READY_TARGET + gap)).toInt().coerceIn(1, minOf(READY_ROW, count))
+    val size = minOf(48f, (width - gap * (columns - 1)) / columns)
+    return ReadyLayout(columns, size, false)
+}
+
 private val HUES = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
 
 /**
@@ -105,7 +126,7 @@ fun ColorPickerSheet(
     onDismiss: () -> Unit,
     onDrag: (Int) -> Unit = {},
     note: @Composable (Color) -> String? = { null },
-) = Sheet(title, onDismiss) { close -> Picker(color, ready, onPick, onDrag, note) { close {} } }
+) = Sheet(title, onDismiss) { close -> Picker(color, ready, onPick, onDrag, note) { close(onDismiss) } }
 
 @Composable
 private fun ColumnScope.Picker(
@@ -202,26 +223,31 @@ private fun ColumnScope.Picker(
         drawRect(Brush.horizontalGradient(HUES))
     }
 
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ready.forEach { one ->
-            val name = stringResource(one.name)
-            Box(
-                Modifier
-                    .weight(1f)
-                    .aspectRatio(1f)
-                    .clip(rounded(24.dp))
-                    .pane(one.color, rounded(24.dp), filled = true)
-                    .clickable(role = Role.Button) {
-                        focus.clearFocus()
-                        set(one.color)
-                        val none = one.none
-                        if (none != null) none() else picked(one.color.rgb)
+    val choose = { one: Ready ->
+        focus.clearFocus()
+        set(one.color)
+        val none = one.none
+        if (none != null) none() else picked(one.color.rgb)
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val layout = readyLayout(ready.size, maxWidth.value)
+        if (layout.single) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ready.forEach { one ->
+                    ReadySwatch(one, Modifier.weight(1f).aspectRatio(1f), chosen) { choose(one) }
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ready.chunked(layout.columns).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        row.forEach { one ->
+                            ReadySwatch(one, Modifier.size(layout.size.dp), chosen) { choose(one) }
+                        }
+                        repeat(layout.columns - row.size) { Spacer(Modifier.size(layout.size.dp)) }
                     }
-                    .semantics {
-                        contentDescription = name
-                        selected = one.color.rgb == chosen.rgb
-                    },
-            )
+                }
+            }
         }
     }
 
@@ -234,6 +260,22 @@ private fun ColumnScope.Picker(
         SheetButton(stringResource(R.string.done), onDone, filled = true)
     }
     note(chosen)?.let { Text(it, color = Qashy.colors.muted, fontSize = 13.sp, lineHeight = 18.sp) }
+}
+
+/** One ready color, at whatever size its row gives it. */
+@Composable
+private fun ReadySwatch(one: Ready, modifier: Modifier, chosen: Color, onClick: () -> Unit) {
+    val name = stringResource(one.name)
+    Box(
+        modifier
+            .clip(rounded(24.dp))
+            .pane(one.color, rounded(24.dp), filled = true)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = name
+                selected = one.color.rgb == chosen.rgb
+            },
+    )
 }
 
 /**

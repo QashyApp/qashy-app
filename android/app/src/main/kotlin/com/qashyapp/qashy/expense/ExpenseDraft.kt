@@ -20,6 +20,8 @@ import com.qashyapp.qashy.rates.Found
 import com.qashyapp.qashy.rates.Rates
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.util.Currency
+import org.json.JSONObject
 
 /** Where a foreign expense's figure in the home currency comes from. */
 enum class Source { Home, Typed, Kept, Rate, Waiting }
@@ -52,11 +54,48 @@ private fun pointed(typed: String, decimals: Int): String {
 }
 
 /** The add sheet's answers so far. A new one, or [editing] one that is there. */
-class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
+class ExpenseDraft(val editing: Expense?, home: String, today: LocalDate) {
+    var home by mutableStateOf(home)
+        private set
     var currency by mutableStateOf(editing?.currency ?: home)
         private set
-    var day by mutableStateOf(editing?.let { LocalDate.ofEpochDay(it.day) } ?: today)
-        private set
+
+    /** The date picked by hand, or the edited expense's own. Null while a new one follows today. */
+    private var chosen by mutableStateOf(editing?.let { LocalDate.ofEpochDay(it.day) })
+
+    /** The latest today, for a new one whose date was not picked. */
+    private var current by mutableStateOf(today)
+
+    val day: LocalDate get() = chosen ?: current
+
+    /** False when this edits a record, which a home-currency change drops rather than re-values. */
+    fun changeHome(value: String): Boolean {
+        if (value == home) return true
+        if (editing != null) return false
+        home = value
+        found = null
+        corrected = null
+        byRate = false
+        return true
+    }
+
+    fun toJson(): String {
+        val dropped = picture != null && logo == picture?.id
+        return JSONObject()
+            .putOpt("edit", editing?.id)
+            .putOpt("at", editing?.updatedAt)
+            .put("home", home)
+            .put("currency", currency)
+            .putOpt("chosen", chosen?.toString())
+            .put("expression", expression)
+            .putOpt("corrected", corrected?.toPlainString())
+            .put("byRate", byRate)
+            .put("name", name.text.toString())
+            .putOpt("logo", if (dropped) null else logo)
+            .put("dropped", dropped)
+            .putOpt("category", category)
+            .toString()
+    }
     var expression by mutableStateOf(
         editing?.let { fromMinor(it.originalMinor, it.currency).plain() }.orEmpty(),
     )
@@ -100,9 +139,16 @@ class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
     }
 
     fun chooseDay(value: LocalDate) {
-        if (value == day) return
-        day = value
+        val changed = value != day
+        chosen = value
         // The rate is the day's own. What the bank took, typed in by hand, stays as typed.
+        if (changed) found = null
+    }
+
+    /** Moves an untouched new one onto [today], as the day turns while its sheet is open. */
+    fun follow(today: LocalDate) {
+        if (chosen != null || today == current) return
+        current = today
         found = null
     }
 
@@ -113,6 +159,7 @@ class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
         name.setTextAndPlaceCursorAtEnd(expense.name)
         logo = expense.logo
         category = expense.categoryId.takeIf { it != UNCATEGORIZED }
+        chosen = day
     }
 
     /** Lets go of a figure that was typed, now or before it was saved. */
@@ -157,8 +204,51 @@ class ExpenseDraft(val editing: Expense?, val home: String, today: LocalDate) {
         }
     }
 
+    companion object {
+        /**
+         * The sheet from saved state. An edit only comes back while the record is still the same
+         * version in the same home currency; deleted, changed or re-valued, it is let go.
+         */
+        internal fun restore(json: String, editing: Expense?, home: String, today: LocalDate): ExpenseDraft? = runCatching {
+            val o = JSONObject(json)
+            val currency = o.getString("currency")
+            Currency.getInstance(currency)
+            val id = o.optString("edit").takeIf { it.isNotEmpty() }
+            val base = if (id != null) {
+                val old = checkNotNull(editing)
+                check(old.id == id && old.updatedAt == o.getLong("at"))
+                old
+            } else {
+                null
+            }
+            val savedHome = o.optString("home").ifEmpty { home }
+            val draft = ExpenseDraft(base, savedHome, today)
+            draft.currency = currency
+            draft.expression = o.getString("expression")
+            draft.chosen = o.optString("chosen").takeIf { it.isNotEmpty() }?.let(LocalDate::parse)
+                ?: base?.let { LocalDate.ofEpochDay(it.day) }
+            draft.current = today
+            draft.corrected = o.optString("corrected").takeIf { it.isNotEmpty() }?.let { BigDecimal(it) }
+            draft.byRate = o.getBoolean("byRate")
+            draft.name.setTextAndPlaceCursorAtEnd(o.getString("name"))
+            val dropped = o.optBoolean("dropped", false)
+            val raw = if (dropped) base?.logo else o.optString("logo").takeIf { it.isNotEmpty() }
+            // A picture id no record or saved picture stands behind must never be shown or saved.
+            draft.logo = raw?.takeUnless { it.startsWith("image:") && it != base?.logo }
+            draft.category = o.optString("category").takeIf { it.isNotEmpty() }
+            draft.picture = null
+            draft.found = null
+            draft.failures = 0
+            // A changed home drops edits and clears a new draft's typed home figure (it was in
+            // the old home currency); check() makes restore return null instead of throwing.
+            check(draft.changeHome(home))
+            draft
+        }.getOrNull()
+    }
+
     /** The expense to save, or null while an answer is missing. */
-    suspend fun build(rates: Rates): Expense? {
+    suspend fun build(rates: Rates, today: LocalDate = current): Expense? {
+        follow(today)
         val categoryId = category ?: UNCATEGORIZED
         val original = originalMinor
         if (original <= 0) return null

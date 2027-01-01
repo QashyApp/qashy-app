@@ -37,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -71,6 +72,9 @@ class AppContainer(context: Context) {
     val sync by lazy { SyncHub(context, locker, ledger, ::lockIfDue) }
 
     init {
+        scope.launch {
+            combine(settings.settings, locker.passwordOn) { saved, _ -> saved }.collect { gate.follow(it) }
+        }
         scope.launch { locker.opened.collect { if (it == null) art.forgetOwn() } }
         // Reminders follow whatever they are made from, the first time as soon as the app starts.
         // Nothing arrives from a closed database, so the alarm booked before stays.

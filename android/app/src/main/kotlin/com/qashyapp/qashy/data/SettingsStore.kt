@@ -159,6 +159,10 @@ class SettingsStore(context: Context) {
     /** A restore on its way into the settings, which show it already. */
     private val restoring = MutableStateFlow<Restoring?>(null)
 
+    /** Bumped whenever a backup replaces the records and settings, so open drafts can be dropped. */
+    private val restoreCount = MutableStateFlow(0)
+    val restores: kotlinx.coroutines.flow.StateFlow<Int> = restoreCount
+
     private val read = store.data
         .retryWhen { cause, attempt ->
             if (cause !is IOException) return@retryWhen false
@@ -264,6 +268,7 @@ class SettingsStore(context: Context) {
         }
         if (from.lock != null) noteSetUp()
         restoring.value = null
+        restoreCount.value++
     }
 
     /** Back to a fresh install. [forgetSetUp] follows once the records are gone. */

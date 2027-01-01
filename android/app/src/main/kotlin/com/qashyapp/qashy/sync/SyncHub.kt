@@ -13,6 +13,7 @@ import java.net.Socket
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -20,6 +21,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -65,10 +68,23 @@ class SyncHub(
     private var holders = 0
     private var running: Job? = null
     private val restarts = MutableStateFlow(0)
+    private var announceFailures = 0
+    private var announceRetry: Job? = null
 
     /** Starts over whatever is running, as after being let onto the Wi-Fi. */
     fun restart() {
         restarts.value++
+    }
+
+    /** An announcement that failed is tried again after backing off, while the rest keeps looking. */
+    private fun announceFailed() {
+        announceFailures++
+        announceRetry?.cancel()
+        announceRetry = scope.launch {
+            delay(retryMillis(announceFailures))
+            announceRetry = null
+            restart()
+        }
     }
 
     /** Keeps sync going until cancelled. Several can ask: it runs once. */
@@ -94,7 +110,9 @@ class SyncHub(
 
     suspend fun rename(phone: String, name: String) {
         val clean = Pairing.clean(name)
-        if (clean.isNotEmpty()) store(locker.opened.value ?: return).rename(phone, clean)
+        if (clean.isEmpty()) return
+        val database = locker.opened.value ?: return
+        quietly { store(database).rename(phone, clean) }
     }
 
     /** Adding a device. [fresh] is a phone still in first setup. Needs the records open. */
@@ -119,17 +137,19 @@ class SyncHub(
 
     /** Takes a phone out of the group, and tells it so if it is in reach. */
     suspend fun remove(phone: String) {
-        val store = store(locker.opened.value ?: return)
-        val member = store.members().firstOrNull { it.id == phone } ?: return
-        // Read now: a group left with one phone ends, and the search with it.
-        val inReach = found.value
-        store.remove(phone)
-        calls.withLock {
-            inReach.forEach { seen ->
-                quietly {
-                    // Only the phone taken out answers to this key. The rest turn the call down.
-                    channel().connect(seen.address) { it.encoded.contentEquals(member.key) }
-                        .use { dismiss(it.inputStream, it.outputStream) }
+        quietly {
+            val store = store(locker.opened.value ?: return@quietly)
+            val member = store.members().firstOrNull { it.id == phone } ?: return@quietly
+            // Read now: a group left with one phone ends, and the search with it.
+            val inReach = found.value
+            store.remove(phone)
+            calls.withLock {
+                inReach.forEach { seen ->
+                    quietly {
+                        // Only the phone taken out answers to this key. The rest turn the call down.
+                        val socket = channel().connect(seen.address) { it.encoded.contentEquals(member.key) }
+                        closing(socket) { dismiss(socket.inputStream, socket.outputStream) }
+                    }
                 }
             }
         }
@@ -160,7 +180,7 @@ class SyncHub(
         store.guard(locker.passwordOn.value)
         val server = withContext(Dispatchers.IO) { ServerSocket(0) }
         // Closing it is what ends the wait for a caller.
-        launch {
+        launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 awaitCancellation()
             } finally {
@@ -168,12 +188,26 @@ class SyncHub(
             }
         }
         launch(Dispatchers.IO) { server.callers { answer(store, it) } }
-        val announced = nearby.announce(Purpose.Sync, server.localPort)
+        announceRetry?.cancel()
+        announceRetry = null
+        val announced = nearby.announce(
+            Purpose.Sync,
+            server.localPort,
+            failed = { announceFailed() },
+            registered = { announceFailures = 0 },
+        )
         try {
             // A new Wi-Fi gets a new name, so that this phone can't be followed from one to the next.
             launch { nearby.moves().collect { restart() } }
             launch {
-                nearby.find(Purpose.Sync, announced.name).catch { Log.w("Qashy", "Could not search the network", it) }
+                nearby.find(Purpose.Sync, announced.name)
+                    .retryWhen { cause, attempt ->
+                        if (cause !is NearbyFailure) return@retryWhen false
+                        Log.w("Qashy", "Could not search the network", cause)
+                        found.value = emptyList()
+                        delay(retryMillis(attempt.coerceAtMost(10).toInt() + 1))
+                        true
+                    }
                     .collect { found.value = it }
             }
             // Of two that find each other, one calls.
@@ -191,15 +225,18 @@ class SyncHub(
                 .collect { found.value.forEach { call(store, it) } }
         } finally {
             announced.close()
+            announceRetry?.cancel()
+            announceRetry = null
             found.value = emptyList()
         }
     }
 
-    private suspend fun answer(store: SyncStore, caller: Socket) = caller.use {
+    private suspend fun answer(store: SyncStore, caller: Socket) = closing(caller) {
         quietly {
             lockIfDue()
             val members = store.members()
-            channel().answer(caller) { key -> members.any { it.key.contentEquals(key.encoded) } }.use { socket ->
+            val socket = channel().answer(caller) { key -> members.any { it.key.contentEquals(key.encoded) } }
+            closing(socket) {
                 val peer = members.first { it.key.contentEquals(socket.peerKey.encoded) }.id
                 store.exchange(socket.inputStream, socket.outputStream, peer, calling = false)
             }
@@ -212,7 +249,8 @@ class SyncHub(
         quietly {
             lockIfDue()
             val members = store.members()
-            channel().connect(phone.address) { key -> members.any { it.key.contentEquals(key.encoded) } }.use { socket ->
+            val socket = channel().connect(phone.address) { key -> members.any { it.key.contentEquals(key.encoded) } }
+            closing(socket) {
                 val peer = members.first { it.key.contentEquals(socket.peerKey.encoded) }.id
                 store.exchange(socket.inputStream, socket.outputStream, peer, calling = true)
             }
