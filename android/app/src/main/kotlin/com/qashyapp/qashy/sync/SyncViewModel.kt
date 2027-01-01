@@ -62,7 +62,10 @@ class SyncViewModel(
             }
             pairing = flow
             launch {
-                flow.state.first { it is PairState.Done }
+                // Unconfirmed still leaves the other phone in the group.
+                flow.state.first {
+                    it is PairState.Done || (it is PairState.Failed && it.problem == PairProblem.Unconfirmed)
+                }
                 settings.setBackgroundSync(true)
             }
             flow.run()
