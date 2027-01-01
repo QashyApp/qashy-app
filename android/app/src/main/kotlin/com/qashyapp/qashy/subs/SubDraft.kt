@@ -22,6 +22,8 @@ import org.json.JSONObject
 
 const val MAX_REMIND_DAYS = 30
 const val MAX_EVERY = 24
+/** Far past any span the sheet would add, and small enough that saving stays a short write. */
+private const val MOST_PAST = 10_000
 
 /** The subscription sheet's answers so far. A new one, or [editing] one that is there. */
 class SubDraft(val editing: Subscription?, home: String, today: LocalDate) {
@@ -172,6 +174,7 @@ class SubDraft(val editing: Subscription?, home: String, today: LocalDate) {
         return generateSequence(0) { it + 1 }
             .map { chargeDay(anchor, unit, every, it) }
             .takeWhile { it.isBefore(today) }
+            .take(MOST_PAST)
             .toList()
     }
 

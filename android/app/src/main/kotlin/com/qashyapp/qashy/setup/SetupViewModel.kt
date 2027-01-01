@@ -27,8 +27,10 @@ import com.qashyapp.qashy.sync.PairingFlow
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class LockChoice { Standard, Password }
 
@@ -183,7 +185,7 @@ class SetupViewModel(
         pairing = null
     }
 
-    private suspend fun takeCopy() {
+    private suspend fun takeCopy() = withContext(NonCancellable) {
         val database = locker.database()
         database.sync().shared().firstOrNull { it.name == SHARED_CURRENCY }?.let { currency = it.value }
         store.setBackgroundSync(true)

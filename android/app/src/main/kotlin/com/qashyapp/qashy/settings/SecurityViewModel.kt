@@ -72,25 +72,15 @@ class SecurityViewModel(private val locker: Locker, private val store: SettingsS
         }
     }
 
-    fun setLockedReminders(on: Boolean) {
-        viewModelScope.launch { store.setLockedReminders(on) }
-    }
+    fun setLockedReminders(on: Boolean) = run { store.setLockedReminders(on) }
 
-    fun setLockedWidgets(on: Boolean) {
-        viewModelScope.launch { store.setLockedWidgets(on) }
-    }
+    fun setLockedWidgets(on: Boolean) = run { store.setLockedWidgets(on) }
 
-    fun setLockDelay(delay: LockDelay) {
-        viewModelScope.launch { store.setLockDelay(delay) }
-    }
+    fun setLockDelay(delay: LockDelay) = run { store.setLockDelay(delay) }
 
-    fun setHideRecents(on: Boolean) {
-        viewModelScope.launch { store.setHideRecents(on) }
-    }
+    fun setHideRecents(on: Boolean) = run { store.setHideRecents(on) }
 
-    fun setBlockScreenshots(on: Boolean) {
-        viewModelScope.launch { store.setBlockScreenshots(on) }
-    }
+    fun setBlockScreenshots(on: Boolean) = run { store.setBlockScreenshots(on) }
 
     /** One change at a time. */
     private fun run(change: suspend () -> Unit) {

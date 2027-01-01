@@ -145,19 +145,23 @@ suspend fun SyncStore.give(
 ) {
     val new = admit(me, other, settings)
     val batch: Batch
+    var kept = false
     try {
         batch = batch(0)
         sendFrames(
             batch.frames(),
             beforeLast = {
                 beforeLast()
-                if (new) withContext(NonCancellable) { keep(other.id) }
+                if (new) withContext(NonCancellable) {
+                    keep(other.id)
+                    kept = true
+                }
             },
             output::send,
         )
     } catch (error: Throwable) {
-        // The last frame did not go out whole, so the joiner has nothing.
-        if (new) withContext(NonCancellable) { remove(other.id) }
+        // Until keep(), the joiner cannot use the batch. After it, the last frame may already be there.
+        if (new && !kept) withContext(NonCancellable) { remove(other.id) }
         throw error
     }
     withContext(NonCancellable) {

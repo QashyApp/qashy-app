@@ -20,6 +20,10 @@ private const val PROVIDER = "AndroidKeyStore"
 class Identity(private val alias: String = "qashy-sync") {
     private val store by lazy { KeyStore.getInstance(PROVIDER).apply { load(null) } }
 
+    private companion object {
+        val creating = Any()
+    }
+
     /** Whether this phone has a key yet. Without one it was never in a group. */
     fun exists(): Boolean = store.containsAlias(alias)
 
@@ -31,7 +35,9 @@ class Identity(private val alias: String = "qashy-sync") {
     private fun certificate() = keys().getCertificate(alias) as X509Certificate
 
     private fun keys(): KeyStore {
-        if (!exists()) make()
+        synchronized(creating) {
+            if (!exists()) make()
+        }
         return store
     }
 

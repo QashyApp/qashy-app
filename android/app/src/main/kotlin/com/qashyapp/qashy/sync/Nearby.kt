@@ -19,6 +19,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -92,9 +93,13 @@ class Nearby(private val context: Context) {
     /** Lets an old 13 hear what other phones send to the whole Wi-Fi, until closed. */
     private fun hearing(): AutoCloseable {
         if (updated) return AutoCloseable {}
-        val lock = context.getSystemService(WifiManager::class.java).createMulticastLock("qashy")
+        val wifi = context.getSystemService(WifiManager::class.java) ?: return AutoCloseable {}
+        val lock = wifi.createMulticastLock("qashy")
         lock.acquire()
-        return AutoCloseable { lock.release() }
+        val released = AtomicBoolean()
+        return AutoCloseable {
+            if (released.compareAndSet(false, true) && lock.isHeld) runCatching { lock.release() }
+        }
     }
 
     // An announcement can linger after it is withdrawn, and is no other phone.
@@ -290,7 +295,11 @@ class Nearby(private val context: Context) {
         try {
             return withTimeoutOrNull(ANSWER_MILLIS) { resolve(service).also { answered = true } }
         } finally {
-            if (!answered) asker = context.createAttributionContext(null).getSystemService(NsdManager::class.java)
+            // A timeout leaves the old 13's question open. Cancellation is not a timeout.
+            if (!answered && kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == true) {
+                asker = context.createAttributionContext(null).getSystemService(NsdManager::class.java)
+                    ?: asker
+            }
         }
     }
 
@@ -300,8 +309,13 @@ class Nearby(private val context: Context) {
 
             override fun onServiceResolved(info: NsdServiceInfo) = answer.resume(info)
         }
-        @Suppress("DEPRECATION")
-        asker.resolveService(service, executor, listener)
+        try {
+            @Suppress("DEPRECATION")
+            asker.resolveService(service, executor, listener)
+        } catch (error: Exception) {
+            Log.w("Qashy", "Could not resolve on the network", error)
+            answer.resume(null)
+        }
     }
 
     /** A signal each time the phone moves from one Wi-Fi to another. */
@@ -310,7 +324,8 @@ class Nearby(private val context: Context) {
             private var last: Network? = null
 
             override fun onAvailable(network: Network) {
-                if (last != null && last != network) trySend(Unit)
+                // The first attach after starting with Wi-Fi off is a move onto the network too.
+                if (last != network) trySend(Unit)
                 last = network
             }
         }

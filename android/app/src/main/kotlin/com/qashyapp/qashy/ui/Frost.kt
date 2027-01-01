@@ -49,8 +49,9 @@ internal val LocalBlurOn = compositionLocalOf { true }
 internal fun rememberBlurOn(): Boolean {
     val context = LocalContext.current
     val power = remember(context) { context.getSystemService(PowerManager::class.java) }
-    var saving by remember(power) { mutableStateOf(power.isPowerSaveMode) }
+    var saving by remember(power) { mutableStateOf(power?.isPowerSaveMode == true) }
     DisposableEffect(context, power) {
+        if (power == null) return@DisposableEffect onDispose { }
         val listener = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 saving = power.isPowerSaveMode

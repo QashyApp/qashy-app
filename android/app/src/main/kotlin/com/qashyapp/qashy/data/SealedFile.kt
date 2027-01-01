@@ -24,8 +24,9 @@ private const val IV_BYTES = 12
 class SealedFile(context: Context, name: String, private val alias: String) {
     private val file = AtomicFile(File(context.noBackupFilesDir, name))
     private val keys by lazy { KeyStore.getInstance(PROVIDER).apply { load(null) } }
+    private val lock = Any()
 
-    fun write(plain: ByteArray) {
+    fun write(plain: ByteArray) = synchronized(lock) {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, newKey()) }
         val sealed = cipher.doFinal(plain)
         file.write {
@@ -35,17 +36,19 @@ class SealedFile(context: Context, name: String, private val alias: String) {
     }
 
     /** Null when there is no copy, or none that can still be read. */
-    fun read(): ByteArray? = runCatching {
-        val bytes = file.readFully()
-        val key = keys.getKey(alias, null) as SecretKey
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes, 0, IV_BYTES))
-        cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES)
-    }.getOrNull()
+    fun read(): ByteArray? = synchronized(lock) {
+        runCatching {
+            val bytes = file.readFully()
+            val key = keys.getKey(alias, null) as SecretKey
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes, 0, IV_BYTES))
+            cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES)
+        }.getOrNull()
+    }
 
-    fun erase() {
-        file.delete()
-        keys.deleteEntry(alias)
+    fun erase() = synchronized(lock) {
+        runCatching { file.delete() }
+        runCatching { keys.deleteEntry(alias) }
     }
 
     /** Usable while the phone is locked, as a reminder or a widget may need it then. */

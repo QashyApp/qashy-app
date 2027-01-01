@@ -27,7 +27,8 @@ fun Subscription.chargeDay(index: Int): LocalDate = chargeDay(LocalDate.ofEpochD
  * falls on the last day of a shorter month and returns to the 31st after it.
  */
 fun chargeDay(anchor: LocalDate, unit: String, every: Int, index: Int): LocalDate {
-    val units = index.toLong() * every
+    val step = every.coerceAtLeast(1)
+    val units = index.toLong() * step
     return if (unit == WEEK) anchor.plusWeeks(units) else anchor.plusMonths(units)
 }
 
@@ -42,7 +43,7 @@ fun Subscription.chargesThrough(last: LocalDate): Int =
 
 /** What [priceMinor] charged this often comes to in a year. */
 fun yearly(priceMinor: Long, unit: String, every: Int): Double =
-    priceMinor * (if (unit == WEEK) 52.0 else 12.0) / every
+    priceMinor * (if (unit == WEEK) 52.0 else 12.0) / every.coerceAtLeast(1)
 
 /** Where a subscription sits on the timeline. */
 enum class Group { Due, NextWeek, ThisMonth, NextMonth, Later, Paused }
@@ -67,12 +68,12 @@ fun List<Subscription>.timeline(today: LocalDate): List<Pair<Group, List<Subscri
 fun repeatsFor(days: Int): List<Int> = listOf(1, 2, 3, 7).filter { it < days }
 
 /**
- * The days a reminder of the next charge goes out: some days before it, again every so often if
+ * The days a reminder of this charge goes out: some days before it, again every so often if
  * asked to, and on the day itself.
  */
 fun Subscription.reminderDays(): List<LocalDate> {
     val before = remindDays ?: return emptyList()
-    if (paused) return emptyList()
+    if (paused || every <= 0) return emptyList()
     val due = due
     val first = due.minusDays(before.toLong())
     val early = repeatDays?.let { step ->
@@ -81,13 +82,32 @@ fun Subscription.reminderDays(): List<LocalDate> {
     return (early + due).distinct()
 }
 
+/**
+ * This subscription at each charge whose reminders can still go out on or after [from]. A charge
+ * left unpaid does not hold back the next one's reminders.
+ */
+fun Subscription.remindedCharges(from: LocalDate): List<Subscription> {
+    val lead = remindDays ?: return emptyList()
+    if (paused || every <= 0) return emptyList()
+    val charges = ArrayList<Subscription>()
+    var index = from(from).settled
+    repeat(8) {
+        val at = copy(settled = index)
+        if (at.reminderDays().any { !it.isBefore(from) }) charges += at
+        val nextFirst = at.chargeDay(index + 1).minusDays(lead.toLong())
+        if (nextFirst.isAfter(from.plusDays(lead.toLong()))) return charges
+        index++
+    }
+    return charges
+}
+
 /** The subscription at its first charge on or after [day], as if any before it had been settled. */
 fun Subscription.from(day: LocalDate): Subscription =
     copy(settled = generateSequence(settled) { it + 1 }.first { !chargeDay(it).isBefore(day) })
 
 /** The first day from [from] on which any reminder goes out. One still unpaid doesn't hold up the next. */
 fun List<Subscription>.nextReminder(from: LocalDate): LocalDate? =
-    flatMap { it.from(from).reminderDays() }.filter { !it.isBefore(from) }.minOrNull()
+    flatMap { sub -> sub.remindedCharges(from).flatMap { it.reminderDays() } }.filter { !it.isBefore(from) }.minOrNull()
 
 /** How many days from [today] until [due]; negative once it has passed. */
 fun daysUntil(today: LocalDate, due: LocalDate): Int = ChronoUnit.DAYS.between(today, due).toInt()

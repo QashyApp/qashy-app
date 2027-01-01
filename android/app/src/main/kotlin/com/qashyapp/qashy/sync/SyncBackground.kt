@@ -38,8 +38,14 @@ class SyncJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val container = (application as QashyApp).container
         scope.launch {
-            if (container.openForSync()) withTimeoutOrNull(WINDOW) { container.sync.keepRunning() }
-            jobFinished(params, false)
+            try {
+                if (container.openForSync()) withTimeoutOrNull(WINDOW) { container.sync.keepRunning() }
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                android.util.Log.w("Qashy", "A sync check did not finish", error)
+            } finally {
+                jobFinished(params, false)
+            }
         }
         return true
     }
@@ -84,20 +90,38 @@ class SyncService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(NOTIFICATION, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        try {
+            startForeground(NOTIFICATION, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        } catch (error: Exception) {
+            Log.w("Qashy", "Could not keep instant sync in the foreground", error)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (!started) {
             started = true
             scope.launch {
-                // Android may have restarted it after the switch was turned off.
-                if (!container.settings.settings.first().instantSync) {
-                    stopSelf()
-                } else {
-                    container.openForSync()
-                    launch {
-                        combine(container.locker.opened, container.locker.passwordOn) { _, _ -> locked }.distinctUntilChanged()
-                            .collect { getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification()) }
+                try {
+                    // Android may have restarted it after the switch was turned off.
+                    if (!container.settings.settings.first().instantSync) {
+                        stopSelf()
+                    } else {
+                        // A password keeps the records shut; the notification already says so.
+                        // Anything else that cannot open them has nothing to stay ready for.
+                        val opened = container.openForSync()
+                        if (!opened && !container.locker.passwordOn.value) {
+                            stopSelf()
+                            return@launch
+                        }
+                        launch {
+                            combine(container.locker.opened, container.locker.passwordOn) { _, _ -> locked }.distinctUntilChanged()
+                                .collect { getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification()) }
+                        }
+                        container.sync.keepRunning()
                     }
-                    container.sync.keepRunning()
+                } catch (error: Exception) {
+                    if (error is kotlinx.coroutines.CancellationException) throw error
+                    Log.w("Qashy", "Instant sync stopped", error)
+                    stopSelf()
                 }
             }
         }
@@ -106,6 +130,7 @@ class SyncService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
+        super.onDestroy()
     }
 
     private fun notification(): Notification {
@@ -134,7 +159,7 @@ class SyncService : Service() {
             }
             try {
                 context.startForegroundService(service)
-            } catch (error: IllegalStateException) {
+            } catch (error: Exception) {
                 Log.w("Qashy", "Could not start instant sync", error)
             }
         }

@@ -38,6 +38,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -199,7 +201,7 @@ class HomeViewModel(
                 },
                 unpriced = unpriced(expenses),
             )
-        }
+        }.flowOn(Dispatchers.Default)
     }
 
     fun add() {
@@ -226,7 +228,11 @@ class HomeViewModel(
             val editing = draft.editing
             val expense = try {
                 // The button lets nothing else through than an amount too large at a rate found only now.
-                val built = draft.build(rates, day) ?: return@launch notices.show(Notice(R.string.too_much))
+                val built = draft.build(rates, day) ?: run {
+                    if (this@HomeViewModel.draft == null) this@HomeViewModel.draft = draft
+                    notices.show(Notice(R.string.too_much))
+                    return@launch
+                }
                 ledger.save(built, draft.picture?.takeIf { it.id == built.logo })
                 built
             } catch (error: CancellationException) {
@@ -295,7 +301,8 @@ class HomeViewModel(
             val kept = picture?.let { id -> ledger.image(id)?.let { PickedImage("image:$id", it) } }
             // Gone from the database at once; only this screen keeps it, for as long as Undo shows.
             ledger.delete(expense.id)
-            notices.show(Notice(R.string.deleted, name, undo = { ledger.save(expense, kept) }))
+            dropNotice(expense.id)
+            notices.show(Notice(R.string.deleted, name, about = setOf(expense.id), undo = { ledger.save(expense, kept) }))
         }
     }
 

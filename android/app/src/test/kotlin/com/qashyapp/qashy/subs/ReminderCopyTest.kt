@@ -7,6 +7,7 @@ import java.io.DataOutputStream
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ReminderCopyTest {
@@ -80,5 +81,16 @@ class ReminderCopyTest {
         assertEquals(5_000, copied.priceMinor)
         assertNull(copied.remindDays)
         assertNull(copied.repeatDays)
+    }
+
+    @Test
+    fun aCopyThatClaimsTooManySubscriptionsIsRefused() {
+        val huge = ByteArrayOutputStream().also { bytes ->
+            DataOutputStream(bytes).apply {
+                writeInt(-1)
+                writeInt(10_001)
+            }
+        }.toByteArray()
+        assertThrows(IllegalStateException::class.java) { decode(huge) }
     }
 }

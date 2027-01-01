@@ -19,9 +19,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -125,10 +128,12 @@ private fun Search(model: HomeViewModel, swipes: Swipes, onBack: () -> Unit) {
     val all = expenses ?: return
     val field = rememberTextFieldState()
     val query = field.text.toString().trim()
-    val days = remember(all, categories, query) {
-        searchExpenses(all, categories, query)
-            .groupBy { LocalDate.ofEpochDay(it.day) }
-            .toList()
+    val days by produceState(emptyList<Pair<LocalDate, List<Expense>>>(), all, categories, query) {
+        value = withContext(Dispatchers.Default) {
+            searchExpenses(all, categories, query)
+                .groupBy { LocalDate.ofEpochDay(it.day) }
+                .toList()
+        }
     }
     val list = rememberLazyListState()
     // The keyboard is asked for once: coming back to the results must not raise it again.

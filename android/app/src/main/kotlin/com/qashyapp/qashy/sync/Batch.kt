@@ -41,7 +41,7 @@ fun Batch.frames(): List<JSONObject> {
         length = 0
     }
     fun add(to: () -> JSONArray, item: JSONObject) {
-        val size = item.toString().length
+        val size = item.toString().toByteArray().size
         if (length + size > FRAME_LENGTH && length > 0) close(last = false)
         to().put(item)
         length += size
@@ -60,7 +60,9 @@ fun readBatch(next: () -> JSONObject): Batch {
     val entries = mutableListOf<Entry>()
     val images = mutableListOf<Image>()
     var total = 0L
+    var frames = 0
     while (true) {
+        check(++frames <= MOST_FRAMES) { "More than a phone would hold" }
         val frame = next()
         frame.getJSONArray("entries").forEachObject { entries += entry(it) }
         frame.getJSONArray("images").forEachObject {
@@ -74,6 +76,7 @@ fun readBatch(next: () -> JSONObject): Batch {
 
 private const val MOST_ENTRIES = 500_000
 private const val MOST_IMAGE_BYTES = 256L * 1024 * 1024
+private const val MOST_FRAMES = 10_000
 
 private fun base64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
 

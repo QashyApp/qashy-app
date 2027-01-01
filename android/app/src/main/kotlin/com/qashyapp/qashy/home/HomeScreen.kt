@@ -130,8 +130,10 @@ internal fun pageMonth(page: Int, current: YearMonth): YearMonth =
     current.minusMonths(page.toLong())
 
 /** The page to restore from a remembered month, or this month when none was kept. */
-internal fun restoredPage(remembered: String?, current: YearMonth, back: Int): Int =
-    if (remembered == null) 0 else monthPage(YearMonth.parse(remembered), current).coerceIn(0, back)
+internal fun restoredPage(remembered: String?, current: YearMonth, back: Int): Int {
+    val month = remembered?.let { runCatching { YearMonth.parse(it) }.getOrNull() } ?: return 0
+    return monthPage(month, current).coerceIn(0, back)
+}
 
 /** The month to remember for [page]: none for this month, so it follows a new one. */
 internal fun rememberedMonth(page: Int, current: YearMonth): String? =

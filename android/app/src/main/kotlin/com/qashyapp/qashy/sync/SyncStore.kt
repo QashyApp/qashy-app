@@ -1,5 +1,6 @@
 package com.qashyapp.qashy.sync
 
+import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
 import com.qashyapp.qashy.budget.Plan
 import com.qashyapp.qashy.data.SHARED_RESTORED
@@ -57,7 +58,7 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
     suspend fun got(phone: String): Long = dao.peers().firstOrNull { it.id == phone }?.got ?: 0
 
     /** Everything this phone came to know after [since]. */
-    suspend fun batch(since: Long): Batch = database.withWriteTransaction {
+    suspend fun batch(since: Long): Batch = database.withReadTransaction {
         val images = LinkedHashMap<String, Image>()
         val entries = dao.changesSince(since).mapNotNull { change ->
             if (change.deleted) return@mapNotNull Entry(change, null)
@@ -322,7 +323,10 @@ class SyncStore(private val database: QashyDatabase, private val fallbackCategor
         }
         database.categories().all().firstOrNull()?.let { return it.id }
         val other = Category("other", fallbackCategory, "icon:more_horiz", 0, 0, 0)
+        val during = dao.state().applying
+        applying(false)
         database.categories().save(other)
+        applying(during)
         return other.id
     }
 

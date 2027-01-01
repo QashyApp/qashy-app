@@ -11,8 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -53,7 +55,7 @@ fun CategorySheet(
     others: List<Category>,
     expenses: Int,
     model: CategoriesViewModel,
-    onSave: (name: String, logo: String, picture: PickedImage?) -> Unit,
+    onSave: suspend (name: String, logo: String, picture: PickedImage?) -> Unit,
     onDelete: (moveTo: String) -> Unit,
     onDismiss: () -> Unit,
     subscriptions: Int = 0,
@@ -69,6 +71,8 @@ fun CategorySheet(
     var picking by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     val confirm = rememberConfirm()
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
 
     Sheet(
         stringResource(if (category == null) R.string.category_new else R.string.category_edit),
@@ -94,15 +98,22 @@ fun CategorySheet(
         SheetButton(
             stringResource(if (category == null) R.string.category_add else R.string.save),
             onClick = {
+                if (saving) return@SheetButton
                 confirm()
-                close {
-                    model.forgetPicture()
-                    onSave(name, kept, picture?.takeIf { it.id == kept })
+                saving = true
+                scope.launch {
+                    try {
+                        model.forgetPicture()
+                        onSave(name, kept, picture?.takeIf { it.id == kept })
+                        close {}
+                    } finally {
+                        saving = false
+                    }
                 }
             },
             Modifier.fillMaxWidth(),
             filled = true,
-            enabled = name.isNotBlank(),
+            enabled = name.isNotBlank() && !saving,
         )
         if (category != null && others.isNotEmpty()) {
             if (deleting && widens.isNotEmpty()) {

@@ -56,8 +56,13 @@ class Art(val library: LogoLibrary, private val ownImage: suspend (String) -> By
         peek(id)?.let { return it }
         val made = when (id.substringBefore(':')) {
             "logo" -> library.load(id.substringAfter(':'))?.let { (entry, mark) -> draw(entry, mark) }
-            "image" -> runCatching { ownImage(id.substringAfter(':')) }.getOrNull()
-                ?.let(::decode)?.let { Drawing.Own(it) }
+            "image" -> try {
+                ownImage(id.substringAfter(':'))?.let(::decode)?.let { Drawing.Own(it) }
+            } catch (error: kotlin.coroutines.cancellation.CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
             else -> null
         }
         return made?.also { cache.put(id, it) }

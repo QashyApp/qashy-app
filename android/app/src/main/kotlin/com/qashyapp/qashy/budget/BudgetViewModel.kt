@@ -19,10 +19,12 @@ import com.qashyapp.qashy.ui.write
 import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -120,7 +122,7 @@ class BudgetViewModel(
             val spending = Spending(totals)
             val home = plans.chosen(settings.homeBudget, today)?.budget?.id
             plans.map { BudgetRow(it, it.standing(today, today, spending, weekStart), it.budget.id == home) }
-        }
+        }.flowOn(Dispatchers.Default)
 
     fun add() {
         today = LocalDate.now()

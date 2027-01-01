@@ -34,6 +34,21 @@ class WireTest {
     }
 
     @Test
+    fun aDeeplyNestedMessageIsRefused() {
+        assertFalse(tooDeep("""{"a":1}"""))
+        assertFalse(tooDeep("{\"s\":\"{{{{\"}"))
+        val deep = "{".repeat(40) + "}".repeat(40)
+        assertTrue(tooDeep(deep))
+        val sent = ByteArrayOutputStream()
+        java.io.DataOutputStream(sent).apply {
+            val bytes = deep.toByteArray()
+            writeInt(bytes.size)
+            write(bytes)
+        }
+        assertThrows(IOException::class.java) { ByteArrayInputStream(sent.toByteArray()).receive() }
+    }
+
+    @Test
     fun aCutOffMessageFails() {
         val sent = ByteArrayOutputStream()
         sent.send(JSONObject().put("n", 1))

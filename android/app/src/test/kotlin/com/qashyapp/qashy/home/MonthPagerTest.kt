@@ -56,4 +56,9 @@ class MonthPagerTest {
         assertEquals(2, restoredPage(remembered, december, back = 2))
         assertEquals(YearMonth.of(2026, 10), pageMonth(2, december))
     }
+
+    @Test
+    fun aRememberedMonthThatCannotBeReadFallsBackToTheCurrentOne() {
+        assertEquals(0, restoredPage("not-a-month", december, back = 12))
+    }
 }

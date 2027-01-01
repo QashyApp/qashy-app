@@ -314,7 +314,9 @@ private fun Changing(to: Shown, content: @Composable (Shown) -> Unit) {
     var touched by remember { mutableStateOf(Offset.Unspecified) }
     val left = remember { Animatable(0f) }
     val circle = remember { Path() }
+    var run by remember { mutableIntStateOf(0) }
     LaunchedEffect(to) {
+        val mine = ++run
         if (to != shown) {
             // Without a picture of what was there, the change is simply at once.
             before = try {
@@ -328,8 +330,11 @@ private fun Changing(to: Shown, content: @Composable (Shown) -> Unit) {
             left.snapTo(1f)
             shown = to
         }
-        left.animateTo(0f, tween(if (spreads) 450 else 300))
-        before = null
+        try {
+            left.animateTo(0f, tween(if (spreads) 450 else 300))
+        } finally {
+            if (run == mine) before = null
+        }
     }
     Box(
         Modifier
@@ -339,9 +344,16 @@ private fun Changing(to: Shown, content: @Composable (Shown) -> Unit) {
                 }
             }
             .drawWithContent {
+                val old = before
+                // Idle frames draw straight through. The layer is recorded while a change is on, and
+                // on the first frame of a new look, so the snapshot of what was there is ready.
+                if (old == null && to == shown) {
+                    drawContent()
+                    return@drawWithContent
+                }
                 screen.record { this@drawWithContent.drawContent() }
                 drawLayer(screen)
-                val old = before ?: return@drawWithContent
+                if (old == null) return@drawWithContent
                 if (!spreads) {
                     drawImage(old, alpha = left.value)
                 } else {
@@ -419,7 +431,7 @@ fun QashyTheme(
     val context = LocalContext.current
     // Read so that a change to the phone's dark theme or wallpaper is drawn.
     LocalConfiguration.current
-    val own = colorsFor(context, theme, paints)
+    val own = remember(context, theme, paints) { colorsFor(context, theme, paints) }
     val glassNow = if (look.style != Style.Glass) {
         null
     } else {

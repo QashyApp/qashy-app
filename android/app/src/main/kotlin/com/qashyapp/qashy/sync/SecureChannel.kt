@@ -19,10 +19,16 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509KeyManager
 import javax.net.ssl.X509TrustManager
 import kotlinx.coroutines.CoroutineStart
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.withContext
 
 private const val TIMEOUT_MILLIS = 20_000
 private const val CALLERS = 4
@@ -48,10 +54,17 @@ private val deadlines = Executors.newSingleThreadScheduledExecutor { Thread(it).
  */
 suspend fun ServerSocket.callers(answer: suspend (Socket) -> Unit): Unit = coroutineScope {
     val room = Semaphore(CALLERS)
+    var failures = 0
     while (!isClosed) {
-        val caller = runCatching { accept() }.getOrNull() ?: continue
+        val caller = runCatching { accept() }.getOrNull()
+        if (caller == null) {
+            if (isClosed) break
+            delay(retryMillis((++failures).coerceAtMost(6)))
+            continue
+        }
+        failures = 0
         if (!room.tryAcquire()) {
-            caller.close()
+            runCatching { caller.close() }
             continue
         }
         launch {
@@ -79,6 +92,25 @@ class SecureChannel(private val own: KeyManager, private val encryption: Encrypt
         }
     }
 
+    /** Like [connect], but a cancelled caller closes the socket under the blocking connect. */
+    suspend fun connectCancellable(address: InetSocketAddress, trusted: (PublicKey) -> Boolean): SSLSocket {
+        val plain = Socket()
+        return withContext(Dispatchers.IO) {
+        suspendCancellableCoroutine { cont ->
+            cont.invokeOnCancellation { runCatching { plain.close() } }
+            try {
+                val socket = closingOnFailure(plain) {
+                    plain.connect(address, CONNECT_MILLIS)
+                    secure(plain, calling = true, trusted)
+                }
+                cont.resume(socket) { socket.closeNow() }
+            } catch (error: Throwable) {
+                cont.resumeWithException(error)
+            }
+        }
+        }
+    }
+
     /** Answers a call that arrived on [plain]. */
     fun answer(plain: Socket, trusted: (PublicKey) -> Boolean): SSLSocket =
         closingOnFailure(plain) { secure(plain, calling = false, trusted) }
@@ -97,8 +129,9 @@ class SecureChannel(private val own: KeyManager, private val encryption: Encrypt
         plain.soTimeout = TIMEOUT_MILLIS
         val context = encryption.context()
         context.init(arrayOf(own), arrayOf(Pinned(trusted)), null)
+        val host = plain.inetAddress?.hostAddress ?: throw java.io.IOException("No address")
         val socket = context.socketFactory
-            .createSocket(plain, plain.inetAddress.hostAddress, plain.port, true) as SSLSocket
+            .createSocket(plain, host, plain.port, true) as SSLSocket
         socket.useClientMode = calling
         socket.sslParameters = socket.sslParameters.apply {
             protocols = arrayOf("TLSv1.3")

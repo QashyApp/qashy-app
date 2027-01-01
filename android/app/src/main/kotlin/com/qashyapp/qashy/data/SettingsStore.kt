@@ -18,12 +18,17 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.shareIn
 import org.json.JSONArray
 
 /** [System] is light or dark as the phone is. */
@@ -163,19 +168,33 @@ class SettingsStore(context: Context) {
     private val restoreCount = MutableStateFlow(0)
     val restores: kotlinx.coroutines.flow.StateFlow<Int> = restoreCount
 
+    private val sharing = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     private val read = store.data
+        .map {
+            unreadable = false
+            it
+        }
         .retryWhen { cause, attempt ->
             if (cause !is IOException) return@retryWhen false
             // The file may be busy for a moment. One that stays unreadable counts as lost, and is tried again.
-            if (attempt == 3L) emit(emptyPreferences())
+            if (attempt == 3L) {
+                unreadable = true
+                emit(emptyPreferences())
+            }
             delay(100L shl attempt.coerceAtMost(6).toInt())
             true
         }
         .map { it.toSettings() }
 
     val settings: Flow<Settings> = combine(read, restoring) { read, from -> if (from == null) read else read.with(from) }
+        .shareIn(sharing, SharingStarted.Eagerly, 1)
 
     val wasSetUp: Boolean get() = marker.exists()
+
+    /** True after the settings file stayed unreadable and empty preferences were shown. */
+    @Volatile var unreadable: Boolean = false
+        private set
 
     fun noteSetUp() {
         if (marker.exists()) return

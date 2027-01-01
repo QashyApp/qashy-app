@@ -6,6 +6,7 @@ import java.math.MathContext
 import java.net.URL
 import java.time.LocalDate
 import javax.net.ssl.HttpsURLConnection
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -40,6 +41,7 @@ object Frankfurter {
             val row = rows.getJSONObject(i)
             val quote = row.getString("quote")
             val rate = row.get("rate").toString().toBigDecimal()
+            if (rate.precision() > 40 || rate.scale() !in -20..40) return null
             if (row.getString("base") != PIVOT || rate.signum() <= 0) return null
             // The older of the two days, when they differ.
             date = minOf(date ?: LocalDate.MAX, LocalDate.parse(row.getString("date")))
@@ -60,10 +62,12 @@ object Frankfurter {
             connection.setRequestProperty("User-Agent", "Qashy")
             try {
                 if (connection.responseCode != 200) return@withContext null
-                parse(connection.inputStream.bufferedReader().readText(), currency, home)
+                parse(connection.inputStream.bufferedReader().readCapped(), currency, home)
             } finally {
                 connection.disconnect()
             }
+        } catch (error: CancellationException) {
+            throw error
         } catch (_: IOException) {
             null
         } catch (_: RuntimeException) {
@@ -72,5 +76,19 @@ object Frankfurter {
         } catch (_: org.json.JSONException) {
             null
         }
+    }
+
+    private const val MOST_BODY = 64 * 1024
+
+    private fun java.io.Reader.readCapped(): String {
+        val out = StringBuilder()
+        val buf = CharArray(4096)
+        while (true) {
+            val n = read(buf)
+            if (n < 0) break
+            if (out.length + n > MOST_BODY) throw IOException("Rate answer too long")
+            out.append(buf, 0, n)
+        }
+        return out.toString()
     }
 }

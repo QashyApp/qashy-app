@@ -173,7 +173,7 @@ fun <T> Segmented(
                 .selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            options.chunked(perRow).forEach { row ->
+            options.chunked(perRow.coerceAtLeast(1)).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     row.forEach { option ->
                         val on = option == selected

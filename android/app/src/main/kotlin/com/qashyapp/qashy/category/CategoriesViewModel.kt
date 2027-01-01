@@ -5,8 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.qashyapp.qashy.data.Ledger
 import com.qashyapp.qashy.db.Category
 import com.qashyapp.qashy.logo.PickedImage
+import com.qashyapp.qashy.ui.Notice
 import com.qashyapp.qashy.ui.Notices
 import com.qashyapp.qashy.ui.write
+import com.qashyapp.qashy.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.map
 
 /** Adding, changing and deleting categories, from here or from the add sheet. */
@@ -38,10 +41,10 @@ class CategoriesViewModel(private val ledger: Ledger) : ViewModel() {
     }
 
     /**
-     * Saves a change to [existing], or a new category. Returns its id at once, and calls [failed]
-     * should it not be saved after all, for whoever chose it already.
+     * Saves a change to [existing], or a new category. Returns its id once the row is in, and calls
+     * [failed] should it not be saved after all.
      */
-    fun save(
+    suspend fun save(
         existing: Category?,
         name: String,
         logo: String,
@@ -49,18 +52,20 @@ class CategoriesViewModel(private val ledger: Ledger) : ViewModel() {
         failed: (id: String) -> Unit = {},
     ): String {
         val id = existing?.id ?: Ledger.newId()
-        viewModelScope.write(ledger, notices) {
-            var saved = false
-            try {
-                val now = System.currentTimeMillis()
-                val category = existing?.copy(name = name.trim(), logo = logo, updatedAt = now)
-                    ?: Category(id, name.trim(), logo, ledger.nextPosition(), now, now)
-                ledger.saveCategory(category, picture?.takeIf { it.id == logo })
-                saved = true
-                if (existing != null) ledger.clean()
-            } finally {
-                if (!saved) failed(id)
-            }
+        var saved = false
+        try {
+            val now = System.currentTimeMillis()
+            val category = existing?.copy(name = name.trim(), logo = logo, updatedAt = now)
+                ?: Category(id, name.trim(), logo, ledger.nextPosition(), now, now)
+            ledger.saveCategory(category, picture?.takeIf { it.id == logo })
+            saved = true
+            if (existing != null) ledger.clean()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            if (ledger.isOpen) notices.show(Notice(R.string.failed))
+        } finally {
+            if (!saved) failed(id)
         }
         return id
     }

@@ -73,6 +73,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import com.qashyapp.qashy.QashyApp
 import com.qashyapp.qashy.R
 import com.qashyapp.qashy.SystemBars
@@ -143,12 +145,12 @@ class LookActivity : ComponentActivity() {
             QashyTheme(current.theme, current.paints, current.look, solidSheets = true) {
                 CompositionLocalProvider(LocalContentColor provides Qashy.colors.ink) {
                     Dress(current, current.widgetLook(id), budget) { look ->
-                        container.inBackground {
+                        lifecycleScope.launch {
                             container.settings.setWidgetLook(id, look)
                             container.widgets.refresh()
+                            setResult(RESULT_OK, answer)
+                            finish()
                         }
-                        setResult(RESULT_OK, answer)
-                        finish()
                     }
                 }
             }

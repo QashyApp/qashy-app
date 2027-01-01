@@ -298,8 +298,8 @@ private fun Knobbed(
             .pointerInput(Unit) {
                 awaitEachGesture {
                     fun at(position: Offset) = moved(
-                        (position.x / size.width).coerceIn(0f, 1f),
-                        (position.y / size.height).coerceIn(0f, 1f),
+                        (position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f),
+                        (position.y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f),
                     )
                     val down = awaitFirstDown()
                     // Taken at once, or the sheet would be dragged along.

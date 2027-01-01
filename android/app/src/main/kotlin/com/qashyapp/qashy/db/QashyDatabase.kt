@@ -63,7 +63,7 @@ data class Category(
     val updatedAt: Long,
 )
 
-@Entity(tableName = "expense", indices = [Index("day")])
+@Entity(tableName = "expense", indices = [Index("day"), Index("categoryId"), Index("subscriptionId"), Index("ratePending")])
 data class Expense(
     @PrimaryKey val id: String,
     val categoryId: String,
@@ -160,6 +160,12 @@ interface BudgetDao {
 
     @Query("SELECT * FROM budget_limit WHERE budgetId = :id")
     suspend fun limitsOf(id: String): List<BudgetLimit>
+
+    @Query("SELECT * FROM budget_category")
+    suspend fun allCategories(): List<BudgetCategory>
+
+    @Query("SELECT * FROM budget_limit")
+    suspend fun allLimits(): List<BudgetLimit>
 
     @Upsert
     suspend fun save(budget: Budget)
@@ -624,13 +630,14 @@ interface BackupDao {
         Subscription::class,
         SyncState::class,
     ],
-    version = 6,
+    version = 7,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7),
     ],
 )
 abstract class QashyDatabase : RoomDatabase() {

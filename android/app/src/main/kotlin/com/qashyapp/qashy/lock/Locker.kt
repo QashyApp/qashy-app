@@ -173,7 +173,13 @@ class Locker(
     private suspend fun open(found: ByteArray) {
         close()
         key = found
-        ready(file.open(found))
+        try {
+            ready(file.open(found))
+        } catch (error: Throwable) {
+            key?.fill(0)
+            key = null
+            throw error
+        }
     }
 
     private suspend fun ready(fresh: QashyDatabase): QashyDatabase {

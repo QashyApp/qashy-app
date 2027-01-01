@@ -52,6 +52,7 @@ import com.qashyapp.qashy.expense.Keypad
 import com.qashyapp.qashy.expense.TypedAmount
 import com.qashyapp.qashy.logo.LogoAndName
 import com.qashyapp.qashy.logo.LogoPicker
+import com.qashyapp.qashy.money.MOST_MINOR
 import com.qashyapp.qashy.money.convert
 import com.qashyapp.qashy.money.formatMoney
 import com.qashyapp.qashy.money.formatRounded
@@ -116,12 +117,21 @@ fun SubSheet(
     var picking by rememberSaveable { mutableStateOf(false) }
     val category = categories.firstOrNull { it.id == draft.category }
     val confirm = rememberConfirm()
+    val tooMuch by produceState(false, draft.priceMinor, draft.currency, home, today) {
+        value = if (draft.currency == home || draft.priceMinor <= 0) {
+            false
+        } else {
+            val rate = rates.kept(draft.currency, home, today)?.rate ?: rates.rate(draft.currency, home, today)?.rate
+            rate != null && convert(draft.priceMinor, draft.currency, home, rate) > MOST_MINOR
+        }
+    }
 
     WindowSheet(onDismiss) { close ->
         AmountSheetBody(
             button = {
                 val need = when {
                     draft.priceMinor <= 0 -> if (draft.expression.isEmpty()) R.string.need_amount else R.string.need_positive
+                    tooMuch -> R.string.too_much
                     else -> null
                 }
                 SaveFailed(draft.failures > 0)

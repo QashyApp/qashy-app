@@ -1,5 +1,6 @@
 package com.qashyapp.qashy
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.res.Configuration
@@ -18,6 +19,7 @@ import com.qashyapp.qashy.data.SettingsStore
 import com.qashyapp.qashy.db.DatabaseFile
 import com.qashyapp.qashy.db.QashyDatabase
 import com.qashyapp.qashy.lock.Argon2Hasher
+import com.qashyapp.qashy.lock.Biometrics
 import com.qashyapp.qashy.lock.Gate
 import com.qashyapp.qashy.lock.KeyVault
 import com.qashyapp.qashy.lock.Locker
@@ -70,6 +72,18 @@ class AppContainer(context: Context) {
     val widgets = Widgets(context, ledger, settings, rates, art, { locker.passwordOn.value })
 
     val sync by lazy { SyncHub(context, locker, ledger, ::lockIfDue) }
+
+    /** One prompt helper for the process: a turned phone gets a new activity, not a new helper. */
+    private var heldBiometrics: Biometrics? = null
+
+    fun biometrics(activity: Activity): Biometrics {
+        val held = heldBiometrics
+        if (held != null) {
+            held.attach(activity)
+            return held
+        }
+        return Biometrics(activity, gate).also { heldBiometrics = it }
+    }
 
     init {
         scope.launch {
@@ -143,7 +157,12 @@ class AppContainer(context: Context) {
         // Records moved over from another phone keep its group, but not the key it was joined with.
         if (database.sync().members().isNotEmpty()) {
             // A key store that can't answer now proves nothing.
-            val key = runCatching { Identity().publicKey().encoded }.getOrNull() ?: return
+            val key = runCatching { Identity().publicKey().encoded }.getOrNull()
+            if (key == null) {
+                // The store could not answer: ask to pair again rather than skip the check.
+                settings.setPairAgain(true)
+                return
+            }
             if (SyncStore(database, "").forgetUnlessMine(key)) settings.setPairAgain(true)
         }
     }
@@ -159,7 +178,8 @@ class AppContainer(context: Context) {
         }
         // A restore cut off during setup finishes as the records open, and finishes setup with it.
         if (!locker.passwordOn.value && locker.hasRecords) runCatching { locker.database() }
-        damaged = !settings.settings.first().setupDone && (settings.wasSetUp || locker.passwordOn.value)
+        damaged = !settings.settings.first().setupDone &&
+            (settings.wasSetUp || locker.passwordOn.value || settings.unreadable)
     }
 
     /** Lost settings have been replaced. */
@@ -175,6 +195,8 @@ class AppContainer(context: Context) {
         settings.forgetSetUp()
         // The key this phone synced with goes too.
         Identity().erase()
+        reminders.eraseCopy()
+        widgets.eraseCopy()
         damaged = false
         addFirstExpense = false
         request.value = null

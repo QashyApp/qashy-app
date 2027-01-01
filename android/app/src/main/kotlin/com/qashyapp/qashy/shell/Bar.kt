@@ -566,7 +566,8 @@ private fun dragging(
                     // In tabs from the first one's middle, leaving out the room in the middle. Worked
                     // out each time: the bar may still be changing shape under the finger.
                     val room = gap()
-                    val along = x / (size.width / (Tab.entries.size + room)) - 0.5f
+                    val width = size.width.toFloat().coerceAtLeast(1f)
+                    val along = x / (width / (Tab.entries.size + room)) - 0.5f
                     val tab = when {
                         along <= 1f -> along
                         along >= 2f + room -> along - room

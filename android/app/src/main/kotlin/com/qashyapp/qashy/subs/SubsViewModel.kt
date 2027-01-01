@@ -320,7 +320,10 @@ class SubsViewModel(
                 val today = LocalDate.now()
                 this@SubsViewModel.today = today
                 draft.follow(today)
-                val sub = draft.build(today) ?: return@launch
+                val sub = draft.build(today) ?: run {
+                    if (this@SubsViewModel.draft == null) this@SubsViewModel.draft = draft
+                    return@launch
+                }
                 val picture = draft.picture?.takeIf { it.id == sub.logo }
                 val past = draft.past(today)
                 if (past.isEmpty()) {
@@ -400,7 +403,16 @@ class SubsViewModel(
         val past = draft.past(today)
         // Pausing saves too, so the charges the sheet said it would add are added.
         if (built != null && !saved.paused && past.isNotEmpty()) {
-            change(saved) { saveWithPast(built.copy(paused = true), past.size, saved, picture, title) }
+            change(saved) {
+                try {
+                    saveWithPast(built.copy(paused = true), past.size, saved, picture, title)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    if (ledger.isOpen && this.draft == null) this.draft = draft
+                    throw error
+                }
+            }
         } else {
             togglePause(saved, title, edited, picture)
         }

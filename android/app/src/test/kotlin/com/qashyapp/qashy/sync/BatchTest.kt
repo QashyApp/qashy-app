@@ -36,6 +36,20 @@ class BatchTest {
     }
 
     @Test
+    fun tooManyFramesAreRefused() {
+        var sent = 0
+        val empty = org.json.JSONObject().put("entries", org.json.JSONArray()).put("images", org.json.JSONArray())
+            .put("upto", 1).put("last", false)
+        assertThrows(IllegalStateException::class.java) {
+            readBatch {
+                sent++
+                empty
+            }
+        }
+        assertEquals(10_000, sent)
+    }
+
+    @Test
     fun aSubscriptionWithoutNameLogoOrCategoryTravels() {
         val sub = Subscription("s", UNCATEGORIZED, "", null, "ILS", 500, "month", 1, 20_820, 0, false, null, null, 5, 6)
         val batch = Batch(listOf(Entry(Change("subscription", "s", 1, 1, "a", false, 0), sub)), emptyList(), 1)

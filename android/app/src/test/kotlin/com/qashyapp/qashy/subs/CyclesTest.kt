@@ -115,7 +115,10 @@ class CyclesTest {
         // Weekly, reminded of further ahead than it comes round: only days still to come count.
         val weekly = subscription(day(12, 11), unit = WEEK, remindDays = 10)
         assertEquals(day(12, 25), listOf(weekly).nextReminder(TODAY))
-        assertEquals(day(1, 1, 2027), listOf(weekly).nextReminder(TODAY.plusDays(1)))
+        // After today's due reminder, the next charge's early day is already in the window.
+        assertEquals(day(12, 29), listOf(weekly).nextReminder(TODAY.plusDays(1)))
+        // The next charge's early reminder is not held back by the unpaid one.
+        assertEquals(day(12, 22), listOf(weekly).nextReminder(day(12, 22)))
     }
 
     @Test

@@ -143,10 +143,10 @@ internal fun decodeContent(bytes: ByteArray): WidgetContent? {
             first = LocalDate.ofEpochDay(input.readLong()),
             amount = input.readLong(),
             carried = input.readLong(),
-            spent = List(input.readInt()) { input.readLong() to input.readLong() }.toMap(),
+            spent = List(input.readCount(MOST_SPENT_DAYS)) { input.readLong() to input.readLong() }.toMap(),
         )
     }
-    val subs = List(input.readInt()) {
+    val subs = List(input.readCount(MOST_WIDGET_SUBS)) {
         val name = input.readUTF()
         val amount = input.readUTF()
         val due = LocalDate.ofEpochDay(input.readLong())
@@ -164,9 +164,21 @@ private fun DataOutputStream.writePicture(picture: Bitmap?) {
 }
 
 private fun DataInputStream.readPicture(): Bitmap? {
-    val png = ByteArray(readInt()).also(::readFully)
+    val size = readInt()
+    check(size in 0..MOST_PNG_BYTES) { "A widget picture of $size bytes" }
+    val png = ByteArray(size).also(::readFully)
     return if (png.isEmpty()) null else BitmapFactory.decodeByteArray(png, 0, png.size)
 }
+
+private fun DataInputStream.readCount(most: Int): Int {
+    val count = readInt()
+    check(count in 0..most) { "A widget copy with $count items" }
+    return count
+}
+
+private const val MOST_SPENT_DAYS = 40_000
+private const val MOST_WIDGET_SUBS = 64
+private const val MOST_PNG_BYTES = 2 * 1024 * 1024
 
 private fun DataOutputStream.writeOptional(value: Long?) {
     writeBoolean(value != null)

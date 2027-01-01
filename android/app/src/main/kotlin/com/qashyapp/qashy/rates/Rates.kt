@@ -22,15 +22,19 @@ class Rates(
 ) {
 
     /** What is already on the phone, without asking anyone. */
-    suspend fun kept(currency: String, home: String, day: LocalDate): Found? {
+    suspend fun kept(currency: String, home: String, day: LocalDate): Found? = try {
         if (currency == home) return Found(BigDecimal.ONE, settled = true)
         val rates = dao()
         rates.find(currency, home, day.toEpochDay())?.let { return it.found() }
-        return rates.latest(currency, home)?.let { Found(it.rate.toBigDecimal(), settled = false) }
+        rates.latest(currency, home)?.let { Found(it.rate.toBigDecimal(), settled = false) }
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        null
     }
 
     /** Null when there has never been a rate for this pair and none can be fetched now. */
-    suspend fun rate(currency: String, home: String, day: LocalDate): Found? {
+    suspend fun rate(currency: String, home: String, day: LocalDate): Found? = try {
         if (currency == home) return Found(BigDecimal.ONE, settled = true)
         val rates = dao()
         val kept = rates.find(currency, home, day.toEpochDay())
@@ -50,7 +54,11 @@ class Rates(
         } catch (_: Exception) {
             // No less right for not being kept: it is asked for again another time.
         }
-        return rate.found()
+        rate.found()
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        null
     }
 
     /**

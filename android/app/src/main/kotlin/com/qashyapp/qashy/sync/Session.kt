@@ -25,7 +25,8 @@ suspend fun SyncStore.exchange(input: InputStream, output: OutputStream, peer: S
     check(theirs.get("protocol") == PROTOCOL) { "A different version of Qashy" }
     // A phone of the group says this one has been taken out of it.
     if (theirs.optBoolean("removed")) return leave()
-    val since = (theirs.get("since") as Number).toLong()
+    // A peer cannot have seen more of this phone's changes than this phone has numbered.
+    val since = (theirs.get("since") as Number).toLong().coerceIn(0, seq())
     confirm(peer, since)
 
     val batch = batch(since)

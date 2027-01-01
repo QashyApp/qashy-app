@@ -52,7 +52,7 @@ class LogoLibrary(private val source: () -> InputStream) {
     }
 
     private val lock = Mutex()
-    private var index: Index? = null
+    @Volatile private var index: Index? = null
     private val blocks = LruCache<Int, ByteArray>(6)
     private val marks = LruCache<String, Mark>(300)
 
@@ -103,7 +103,7 @@ class LogoLibrary(private val source: () -> InputStream) {
             check(String(magic) == "QLG1") { "Not a logo library" }
             val length = file.readInt()
             val packed = ByteArray(length).also(file::readFully)
-            val lines = GZIPInputStream(packed.inputStream()).bufferedReader().readLines()
+            val lines = GZIPInputStream(packed.inputStream()).bufferedReader().use { it.readLines() }
             val count = lines.first().toInt()
             val start = 8L + length
             val table = (1..count).map { i ->
@@ -126,19 +126,21 @@ class LogoLibrary(private val source: () -> InputStream) {
         }
     }
 
-    private suspend fun block(index: Index, number: Int): ByteArray = blocks.get(number) ?: withContext(Dispatchers.IO) {
-        val (offset, size) = index.blocks[number]
-        source().use { file ->
-            var toSkip = offset
-            while (toSkip > 0) {
-                val skipped = file.skip(toSkip)
-                check(skipped > 0) { "The logo library is cut short" }
-                toSkip -= skipped
-            }
-            val packed = ByteArray(size.toInt())
-            DataInputStream(file).readFully(packed)
-            GZIPInputStream(packed.inputStream()).readBytes()
-        }.also { blocks.put(number, it) }
+    private suspend fun block(index: Index, number: Int): ByteArray = lock.withLock {
+        blocks.get(number) ?: withContext(Dispatchers.IO) {
+            val (offset, size) = index.blocks[number]
+            source().use { file ->
+                var toSkip = offset
+                while (toSkip > 0) {
+                    val skipped = file.skip(toSkip)
+                    check(skipped > 0) { "The logo library is cut short" }
+                    toSkip -= skipped
+                }
+                val packed = ByteArray(size.toInt())
+                DataInputStream(file).readFully(packed)
+                GZIPInputStream(packed.inputStream()).use { it.readBytes() }
+            }.also { blocks.put(number, it) }
+        }
     }
 
     private fun parse(record: ByteArray): Mark {

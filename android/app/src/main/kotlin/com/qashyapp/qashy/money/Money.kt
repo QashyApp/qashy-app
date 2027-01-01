@@ -70,8 +70,12 @@ fun formatRounded(minor: Long, code: String): String {
     return if (whole.signum() == 0) formatMoney(minor, code) else format(whole, code, 0)
 }
 
+private val formats = object : ThreadLocal<NumberFormat>() {
+    override fun initialValue(): NumberFormat = NumberFormat.getCurrencyInstance(Locale.US)
+}
+
 private fun format(amount: BigDecimal, code: String, digits: Int): String =
-    NumberFormat.getCurrencyInstance(Locale.US).run {
+    formats.get()!!.run {
         currency = Currency.getInstance(code)
         maximumFractionDigits = digits
         minimumFractionDigits = digits

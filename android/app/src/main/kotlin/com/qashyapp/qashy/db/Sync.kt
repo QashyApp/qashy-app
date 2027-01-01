@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.Flow
  */
 
 /** How one record stood after its latest change. A deleted one leaves only this. */
-@Entity(tableName = "change", primaryKeys = ["kind", "id"], indices = [Index("seq")])
+@Entity(tableName = "change", primaryKeys = ["kind", "id"], indices = [Index("seq"), Index("deleted")])
 data class Change(
     /** Its table. A budget stands for its categories and past amounts too. */
     val kind: String,
@@ -255,7 +255,7 @@ object SyncTriggers : RoomDatabase.Callback() {
             dropPending(connection)
             connection.execSQL("COMMIT")
         } catch (error: Throwable) {
-            connection.execSQL("ROLLBACK")
+            runCatching { connection.execSQL("ROLLBACK") }
             throw error
         }
     }

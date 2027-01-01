@@ -89,6 +89,9 @@ class Widgets(
     /** One redraw at a time, so an older one never lands on top of a newer. */
     private val turn = Mutex()
 
+    /** Drops the sealed copy, as when the app is erased. */
+    fun eraseCopy() = copy.erase()
+
     suspend fun refresh() = turn.withLock {
         withContext(Dispatchers.Default) {
             try {

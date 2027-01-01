@@ -138,6 +138,7 @@ fun LogoPicker(
                 }
             } else {
                 val found by produceState<List<LogoEntry>?>(null, query) {
+                    if (query.isNotBlank()) kotlinx.coroutines.delay(200)
                     val all = art.library.search(query)
                     value = if (query.isBlank()) POPULAR.mapNotNull { art.library.entry(it) } + all else all
                 }
@@ -153,7 +154,7 @@ fun LogoPicker(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        items(found.orEmpty()) { entry ->
+                        items(found.orEmpty(), key = { it.key }) { entry ->
                             Choice("logo:${entry.key}", entry.title, showName = true) {
                                 close { onPick("logo:${entry.key}") }
                             }

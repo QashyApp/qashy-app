@@ -137,7 +137,7 @@ internal class Painter(
         style(size, face, color)
         text.textAlign = align
         val wide = text.measureText(value)
-        if (wide > room) text.textSize *= room / wide
+        if (wide > room && room > 0f && wide > 0f) text.textSize *= room / wide
         canvas.drawText(value, x, baseline, text)
         return min(wide, room)
     }

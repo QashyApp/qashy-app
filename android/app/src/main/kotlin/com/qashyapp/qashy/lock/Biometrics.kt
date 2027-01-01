@@ -12,9 +12,16 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** The phone's own fingerprint, face and screen-lock prompt. */
-class Biometrics(private val activity: Activity, private val gate: Gate) {
+class Biometrics(activity: Activity, private val gate: Gate) {
+    /** The activity showing the prompt. A turn of the phone replaces it; the prompt must follow. */
+    @Volatile var activity: Activity = activity
+        private set
 
-    private val manager = activity.getSystemService(BiometricManager::class.java)
+    fun attach(activity: Activity) {
+        this.activity = activity
+    }
+
+    private val manager get() = activity.getSystemService(BiometricManager::class.java)
 
     /** A fingerprint or face strong enough to guard a key is set up. */
     val hasBiometrics: Boolean

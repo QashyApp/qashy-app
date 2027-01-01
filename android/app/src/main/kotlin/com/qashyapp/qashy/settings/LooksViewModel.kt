@@ -13,6 +13,8 @@ import com.qashyapp.qashy.ui.Notices
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.random.Random
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** The saved looks: keeping one, putting it on, and a mix by chance. */
 class LooksViewModel(private val store: SettingsStore) : ViewModel() {
@@ -23,6 +25,7 @@ class LooksViewModel(private val store: SettingsStore) : ViewModel() {
 
     /** The last mix: its notice, what was on before the run of mixes it ends, and what it put on. */
     private var mixed: Triple<Notice, SavedLook, SavedLook>? = null
+    private val turn = Mutex()
 
     fun save(name: String) = change { added = store.saveLook(name) }
 
@@ -52,12 +55,14 @@ class LooksViewModel(private val store: SettingsStore) : ViewModel() {
 
     private fun change(write: suspend () -> Unit) {
         viewModelScope.launch {
-            try {
-                write()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                notices.show(Notice(R.string.failed))
+            turn.withLock {
+                try {
+                    write()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    notices.show(Notice(R.string.failed))
+                }
             }
         }
     }

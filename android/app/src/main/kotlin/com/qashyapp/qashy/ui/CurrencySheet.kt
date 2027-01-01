@@ -20,8 +20,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -62,6 +65,9 @@ private val allCurrencies: List<String> by lazy {
 @Composable
 fun CurrencySheet(selected: String, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
     val recent by LocalRecentCurrencies.current.collectAsStateWithLifecycle(emptyList())
+    val currencies by produceState(emptyList<String>()) {
+        value = withContext(Dispatchers.Default) { allCurrencies }
+    }
     val search = rememberTextFieldState()
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -83,7 +89,7 @@ fun CurrencySheet(selected: String, onSelect: (String) -> Unit, onDismiss: () ->
                     items(top, key = { "recent $it" }) { CurrencyRow(it, it == selected) { choose(it) } }
                     item { Heading(stringResource(R.string.all_currencies)) }
                 }
-                val found = matching(allCurrencies, words)
+                val found = matching(currencies, words)
                 items(found, key = { it }) { CurrencyRow(it, it == selected) { choose(it) } }
                 if (found.isEmpty()) {
                     item { Heading(stringResource(R.string.no_currencies)) }

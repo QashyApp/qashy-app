@@ -18,7 +18,7 @@ fun rolling(amount: Long): Long {
         if (from != amount) {
             // The wait lets a closing sheet get out of the way first.
             animate(0f, 1f, animationSpec = tween(700, delayMillis = 150)) { step, _ ->
-                shown = from + Math.round((amount - from) * step.toDouble())
+                shown = from + Math.round((amount.toDouble() - from.toDouble()) * step.toDouble())
             }
         }
     }

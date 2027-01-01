@@ -95,7 +95,7 @@ class Reminders(
      * hashed, as settings are not under the password.
      */
     private fun key(subscription: Subscription, day: LocalDate) =
-        "${day.toEpochDay()}:${"${subscription.id}:${subscription.due.toEpochDay()}".hashCode()}"
+        "${day.toEpochDay()}:${subscription.id}:${subscription.due.toEpochDay()}"
 
     /** The reminders that have gone out on [day]. Older ones are of no more use. */
     private suspend fun said(subscriptions: List<Subscription>, day: LocalDate): Set<String> {
@@ -112,7 +112,9 @@ class Reminders(
      * Each at its next charge: one before it that is still unpaid has had its reminders. The copy
      * keeps the unpaid one, as days go by without the database.
      */
-    private fun List<Subscription>.upcoming(): List<Subscription> = today().let { day -> map { it.from(day) } }
+    private fun List<Subscription>.upcoming(): List<Subscription> = today().let { day ->
+        flatMap { it.remindedCharges(day) }
+    }
 
     /** One paid, moved or switched off elsewhere, as on another phone, has nothing left to say. */
     private fun takeDownSettled(subscriptions: List<Subscription>) {
@@ -137,7 +139,9 @@ class Reminders(
         if (!current.setupDone || (password && !current.lockedReminders)) {
             copy.erase()
             // Whatever is showing says what is no longer to be said.
-            notifications.cancelAll()
+            notifications.activeNotifications
+                .filter { it.notification.channelId == CHANNEL }
+                .forEach { notifications.cancel(it.tag, it.id) }
             return emptyList()
         }
         if (!password) copy.erase()
@@ -159,6 +163,14 @@ class Reminders(
 
     /** Takes down the reminder of one that has been paid, skipped, paused or deleted. */
     fun dismiss(id: String) = notifications.cancel(id, 0)
+
+    /** Drops the sealed copy and any reminder still showing, as when the app is erased. */
+    fun eraseCopy() {
+        copy.erase()
+        notifications.activeNotifications
+            .filter { it.notification.channelId == CHANNEL }
+            .forEach { notifications.cancel(it.tag, it.id) }
+    }
 
     private suspend fun book(subscriptions: List<Subscription>) {
         val operation = PendingIntent.getBroadcast(

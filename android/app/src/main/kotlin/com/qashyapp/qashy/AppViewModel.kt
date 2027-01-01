@@ -16,6 +16,7 @@ import com.qashyapp.qashy.data.ThemeMode
 import com.qashyapp.qashy.data.readTrial
 import com.qashyapp.qashy.data.trialJson
 import com.qashyapp.qashy.lock.Gate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class AppViewModel(
     private val store: SettingsStore,
@@ -127,23 +129,33 @@ class AppViewModel(
     }
 
     fun setTheme(theme: ThemeMode) {
-        viewModelScope.launch { store.setTheme(theme) }
+        viewModelScope.launch { runCatchingWrite { store.setTheme(theme) } }
     }
 
     fun setAccent(accent: Accent, custom: Int?) {
-        viewModelScope.launch { store.setAccent(accent, custom) }
+        viewModelScope.launch { runCatchingWrite { store.setAccent(accent, custom) } }
     }
 
     fun setBackground(custom: Int?) {
-        viewModelScope.launch { store.setBackground(custom) }
+        viewModelScope.launch { runCatchingWrite { store.setBackground(custom) } }
     }
 
     fun setStartTab(tab: StartTab) {
-        viewModelScope.launch { store.setStartTab(tab) }
+        viewModelScope.launch { runCatchingWrite { store.setStartTab(tab) } }
     }
 
     fun setLook(change: (Look) -> Look) {
-        viewModelScope.launch { store.setLook(change) }
+        viewModelScope.launch { runCatchingWrite { store.setLook(change) } }
+    }
+
+    private suspend fun runCatchingWrite(write: suspend () -> Unit) {
+        try {
+            write()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // A setting that could not be written stays as it was.
+        }
     }
 
     fun tryOn(change: Settings.() -> Settings) {
@@ -171,13 +183,19 @@ class AppViewModel(
         // The offer stays on its page until the app takes its place.
         if (!offer) beforeOwn = null
         viewModelScope.launch {
-            trying.value?.let { tried ->
-                store.setAppearance(tried)
-                // Shown until what is kept has caught up, so that the old look never flashes back.
-                kept.first { it?.dressedAs(tried) == it }
-                trying.compareAndSet(tried, null)
+            try {
+                trying.value?.let { tried ->
+                    store.setAppearance(tried)
+                    // Shown until what is kept has caught up, so that the old look never flashes back.
+                    withTimeoutOrNull(2_000) { kept.first { it?.dressedAs(tried) == it } }
+                    trying.compareAndSet(tried, null)
+                }
+                if (offer) store.setLookOffered()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                trying.value = null
             }
-            if (offer) store.setLookOffered()
         }
     }
 

@@ -91,8 +91,14 @@ class Ledger(private val locker: Locker) {
     /** Tells the sync group of a change to a setting it holds in common. */
     suspend fun share(name: String, value: String) {
         val database = locker.opened.value ?: return
-        database.withWriteTransaction {
-            if (database.sync().members().isNotEmpty()) database.sync().save(Shared(name, value))
+        try {
+            database.withWriteTransaction {
+                if (database.sync().members().isNotEmpty()) database.sync().save(Shared(name, value))
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (locker.opened.value === database) throw error
         }
     }
 
@@ -101,21 +107,38 @@ class Ledger(private val locker: Locker) {
     /** False once locking has closed the database. */
     val isOpen: Boolean get() = locker.opened.value != null
 
-    /** Opens the database if need be, and gives a new one the starter categories. */
-    suspend fun open(starters: List<Pair<String, String>>) {
+    /**
+     * Runs [block] on the open database. A lock that closes it under the work is not a crash: the
+     * caller sees a cancelled coroutine, as locking already stops the screens that asked.
+     */
+    private suspend fun <T> using(block: suspend (QashyDatabase) -> T): T {
         val database = locker.database()
-        database.withWriteTransaction {
-            if (database.categories().count() > 0) return@withWriteTransaction
-            val now = System.currentTimeMillis()
-            database.categories().insert(
-                starters.mapIndexed { index, (name, logo) -> Category(newId(), name, logo, index, now, now) },
-            )
+        return try {
+            block(database)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (locker.opened.value === database) throw error
+            throw CancellationException("The records closed")
         }
     }
 
-    suspend fun expense(id: String): Expense? = locker.database().expenses().find(id)
+    /** Opens the database if need be, and gives a new one the starter categories. */
+    suspend fun open(starters: List<Pair<String, String>>) {
+        using { database ->
+            database.withWriteTransaction {
+                if (database.categories().count() > 0) return@withWriteTransaction
+                val now = System.currentTimeMillis()
+                database.categories().insert(
+                    starters.mapIndexed { index, (name, logo) -> Category(newId(), name, logo, index, now, now) },
+                )
+            }
+        }
+    }
 
-    suspend fun pendingExpenses(): List<Expense> = locker.database().expenses().pending()
+    suspend fun expense(id: String): Expense? = using { it.expenses().find(id) }
+
+    suspend fun pendingExpenses(): List<Expense> = using { it.expenses().pending() }
 
     suspend fun save(expense: Expense, picture: PickedImage? = null) =
         keeping(picture) {
@@ -125,61 +148,65 @@ class Ledger(private val locker: Locker) {
 
     /** Fills in the rate of [old] if it is still just as it was. It never adds or brings back one. */
     suspend fun fillRate(old: Expense, amountMinor: Long, rate: String, pending: Boolean) {
-        locker.database().expenses().fillRate(
-            old.id,
-            amountMinor,
-            rate,
-            pending,
-            now = System.currentTimeMillis(),
-            was = old.amountMinor,
-            wasRate = old.rate,
-            currency = old.currency,
-            originalMinor = old.originalMinor,
-            day = old.day,
-        )
+        using {
+            it.expenses().fillRate(
+                old.id,
+                amountMinor,
+                rate,
+                pending,
+                now = System.currentTimeMillis(),
+                was = old.amountMinor,
+                wasRate = old.rate,
+                currency = old.currency,
+                originalMinor = old.originalMinor,
+                day = old.day,
+            )
+        }
     }
 
-    suspend fun delete(id: String) = locker.database().expenses().delete(id)
+    suspend fun delete(id: String) = using { it.expenses().delete(id) }
 
     suspend fun saveCategory(category: Category, picture: PickedImage? = null) =
         keeping(picture) { categories().save(category) }
 
-    suspend fun nextPosition(): Int = locker.database().categories().lastPosition() + 1
+    suspend fun nextPosition(): Int = using { it.categories().lastPosition() + 1 }
 
     suspend fun deleteCategory(id: String, moveTo: String) {
-        locker.database().categories().deleteAndMove(id, moveTo, System.currentTimeMillis())
+        using { it.categories().deleteAndMove(id, moveTo, System.currentTimeMillis()) }
         moved[id] = moveTo
         clean()
     }
 
     suspend fun saveBudget(plan: Plan) {
         val id = plan.budget.id
-        locker.database().budgets().put(plan.budget, plan.categories.map { BudgetCategory(id, it) }, plan.limits)
+        using { it.budgets().put(plan.budget, plan.categories.map { category -> BudgetCategory(id, category) }, plan.limits) }
     }
 
-    suspend fun deleteBudget(id: String) = locker.database().budgets().delete(id)
+    suspend fun deleteBudget(id: String) = using { it.budgets().delete(id) }
 
     /** Deletes what every budget's amount used to be. */
     suspend fun forgetLimits() {
-        locker.database().budgets().deleteAllLimits()
+        using { it.budgets().deleteAllLimits() }
         clean()
     }
 
     suspend fun categoryName(id: String): String =
-        locker.database().categories().name(id) ?: if (id == UNCATEGORIZED) uncategorized.name else ""
+        using { it.categories().name(id) } ?: if (id == UNCATEGORIZED) uncategorized.name else ""
 
-    suspend fun allPlans(): List<Plan> {
-        val dao = locker.database().budgets()
-        return dao.all().map { budget ->
-            Plan(budget, dao.categoriesOf(budget.id).map { it.categoryId }.toSet(), dao.limitsOf(budget.id))
+    suspend fun allPlans(): List<Plan> = using { database ->
+        val dao = database.budgets()
+        val categories = dao.allCategories().groupBy({ it.budgetId }, { it.categoryId })
+        val limits = dao.allLimits().groupBy { it.budgetId }
+        dao.all().map { budget ->
+            Plan(budget, categories[budget.id].orEmpty().toSet(), limits[budget.id].orEmpty())
         }
     }
 
-    suspend fun allTotals(): List<DayTotal> = locker.database().expenses().totals()
+    suspend fun allTotals(): List<DayTotal> = using { it.expenses().totals() }
 
-    suspend fun allCategories(): List<Category> = locker.database().categories().all()
+    suspend fun allCategories(): List<Category> = using { it.categories().all() }
 
-    suspend fun allSubscriptions(): List<Subscription> = locker.database().subscriptions().all()
+    suspend fun allSubscriptions(): List<Subscription> = using { it.subscriptions().all() }
 
     suspend fun saveSubscription(subscription: Subscription, picture: PickedImage? = null) =
         keeping(picture) {
@@ -188,7 +215,7 @@ class Ledger(private val locker: Locker) {
         }
 
     /** The expenses [id] has paid. */
-    suspend fun paymentIds(id: String): List<String> = locker.database().subscriptions().paymentIds(id)
+    suspend fun paymentIds(id: String): List<String> = using { it.subscriptions().paymentIds(id) }
 
     /** Saves it with [payments], the charges it made before now. Returns the ids of the new ones. */
     suspend fun saveWithPayments(
@@ -208,18 +235,18 @@ class Ledger(private val locker: Locker) {
         keeping(picture) { subscriptions().unsaveWithPayments(id, before, added) }
 
     /** True when the charge made a new expense: false when it had one already, which is left alone. */
-    suspend fun pay(expense: Expense, next: Subscription) = locker.database().subscriptions().pay(expense, next)
+    suspend fun pay(expense: Expense, next: Subscription) = using { it.subscriptions().pay(expense, next) }
 
     suspend fun unpay(expenseId: String, previous: Subscription) =
-        locker.database().subscriptions().unpay(expenseId, previous)
+        using { it.subscriptions().unpay(expenseId, previous) }
 
     /** Deletes it and says which expenses it had paid, for Undo to link again. */
-    suspend fun deleteSubscription(id: String): List<String> = locker.database().subscriptions().delete(id)
+    suspend fun deleteSubscription(id: String): List<String> = using { it.subscriptions().delete(id) }
 
     suspend fun restoreSubscription(subscription: Subscription, payments: List<String>, picture: PickedImage? = null) =
         keeping(picture) { subscriptions().restore(subscription, payments) }
 
-    suspend fun image(id: String): ByteArray? = locker.database().images().find(id)?.bytes
+    suspend fun image(id: String): ByteArray? = using { it.images().find(id)?.bytes }
 
     /** Makes the built-in category, the first time something is saved without one. */
     private suspend fun QashyDatabase.ready(categoryId: String) {
@@ -231,11 +258,12 @@ class Ledger(private val locker: Locker) {
      * clean-up can come between and find the picture unused.
      */
     private suspend fun keeping(picture: PickedImage?, save: suspend QashyDatabase.() -> Unit) {
-        val database = locker.database()
-        if (picture == null) return database.save()
-        database.withWriteTransaction {
-            database.images().insert(Image(picture.key, picture.bytes))
-            database.save()
+        using { database ->
+            if (picture == null) return@using database.save()
+            database.withWriteTransaction {
+                database.images().insert(Image(picture.key, picture.bytes))
+                database.save()
+            }
         }
     }
 

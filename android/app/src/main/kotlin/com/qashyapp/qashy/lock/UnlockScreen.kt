@@ -167,7 +167,13 @@ private fun DeviceUnlock(gate: Gate, biometrics: Biometrics, onOpen: () -> Unit)
         .animateFloat(0f, 1f, infiniteRepeatable(tween(2400), RepeatMode.Restart), label = "beat")
 
     suspend fun ask() {
-        if (biometrics.hasScreenLock && biometrics.confirm(title)) onOpen()
+        try {
+            if (biometrics.hasScreenLock && biometrics.confirm(title)) onOpen()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // A prompt the phone could not show leaves the button to try again.
+        }
     }
 
     // The prompt comes up by itself. Dismissed, it stays away, and the button or a return brings it back.
@@ -263,7 +269,7 @@ private fun PasswordUnlock(
                 if (locker.unlock(password.text)) {
                     password.clearText()
                     // Left meanwhile, with the time up: the records are shut again.
-                    if (gate.locks.value == before) onOpen()
+                    if (gate.locks.value == before) onOpen() else locker.lock()
                 } else {
                     wrong++
                     busy = false
@@ -278,17 +284,22 @@ private fun PasswordUnlock(
     }
 
     suspend fun fingerprint(): Boolean = try {
+        if (busy) return false
+        busy = true
         val cipher = locker.shortcutCipher()
         val ready = cipher?.let { biometrics.unlock(title, usePassword, it) }
         val before = gate.locks.value
         val opened = ready != null && locker.unlock(ready)
         if (opened && gate.locks.value == before) onOpen()
+        else if (opened) locker.lock()
         opened
     } catch (error: CancellationException) {
         throw error
     } catch (_: Exception) {
         // A shortcut that can't be used must not stand in the password's way.
         false
+    } finally {
+        busy = false
     }
 
     // Ready without a tap: the fingerprint prompt where there is one, else the keyboard.

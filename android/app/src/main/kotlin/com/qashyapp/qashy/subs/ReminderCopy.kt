@@ -31,6 +31,7 @@ fun Subscription.forReminding(title: String): Subscription =
 // Copies from before this marker start straight with a positive count and write 0 for no reminder.
 private const val MARKER = -1
 private const val NONE = -1
+private const val MOST_REMINDERS = 10_000
 
 internal fun encode(subscriptions: List<Subscription>): ByteArray = ByteArrayOutputStream().also { bytes ->
     DataOutputStream(bytes).apply {
@@ -57,6 +58,7 @@ internal fun decode(bytes: ByteArray): List<Subscription> {
     val head = input.readInt()
     val current = head == MARKER
     val count = if (current) input.readInt() else head
+    check(count in 0..MOST_REMINDERS) { "A reminder copy with $count subscriptions" }
     return List(count) {
         Subscription(
             id = input.readUTF(),

@@ -29,6 +29,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private lateinit var biometrics: Biometrics
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
@@ -46,7 +48,7 @@ class MainActivity : ComponentActivity() {
         })
         enableEdgeToEdge()
         holdSplashUntil { viewModel.settings.value != null && container.gate.locked != null }
-        val biometrics = Biometrics(this, container.gate)
+        biometrics = container.biometrics(this)
         setContent { QashyRoot(container, viewModel, biometrics) }
         syncWhileShown()
     }

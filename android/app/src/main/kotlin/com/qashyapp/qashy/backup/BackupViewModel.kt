@@ -130,6 +130,7 @@ class BackupViewModel(
         val bytes = ready
         ready = null
         if (uri == null) return
+        busy = true
         viewModelScope.launch {
             try {
                 documents.write(uri, checkNotNull(bytes))
@@ -144,6 +145,8 @@ class BackupViewModel(
             } catch (_: Exception) {
                 documents.delete(uri)
                 notices.show(Notice(R.string.export_failed))
+            } finally {
+                busy = false
             }
         }
     }

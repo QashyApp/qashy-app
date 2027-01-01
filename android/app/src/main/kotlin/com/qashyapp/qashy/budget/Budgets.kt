@@ -88,8 +88,10 @@ fun Plan.carriedInto(period: Days, spending: Spending, weekStart: DayOfWeek): Lo
     var earlier = budget.periodOn(LocalDate.ofEpochDay(since), weekStart)
     var carried = 0L
     while (earlier.last.isBefore(period.first)) {
-        carried = addCapped(carried, amountFor(earlier) - spending.over(earlier, categories))
-        earlier = budget.periodOn(earlier.last.plusDays(1), weekStart)
+        carried = addCapped(carried, addCapped(amountFor(earlier), -spending.over(earlier, categories).coerceAtLeast(0)))
+        val next = budget.periodOn(earlier.last.plusDays(1), weekStart)
+        if (!next.first.isAfter(earlier.first)) break
+        earlier = next
     }
     return carried
 }

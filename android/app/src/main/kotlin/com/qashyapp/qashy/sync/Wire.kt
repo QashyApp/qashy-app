@@ -93,5 +93,25 @@ fun InputStream.receive(limit: Int = MAX_BYTES): JSONObject {
     val data = DataInputStream(this)
     val size = data.readInt()
     if (size !in 1..limit) throw IOException("Message of $size bytes refused")
-    return JSONObject(String(ByteArray(size).also(data::readFully)))
+    val text = String(ByteArray(size).also(data::readFully))
+    if (tooDeep(text)) throw IOException("Message nested too deeply")
+    return JSONObject(text)
+}
+
+/** A deep object can overflow the parser. Real messages stay shallow. */
+internal fun tooDeep(text: String, most: Int = 32): Boolean {
+    var depth = 0
+    var quoted = false
+    var escape = false
+    for (c in text) {
+        when {
+            quoted && escape -> escape = false
+            quoted && c == '\\' -> escape = true
+            c == '"' -> quoted = !quoted
+            quoted -> Unit
+            c == '{' || c == '[' -> if (++depth > most) return true
+            c == '}' || c == ']' -> if (depth > 0) depth--
+        }
+    }
+    return false
 }

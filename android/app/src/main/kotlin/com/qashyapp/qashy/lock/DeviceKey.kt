@@ -38,17 +38,19 @@ class DeviceKey(private val alias: String = "qashy-biometric") {
 
     /** Null when there is no usable key any more, for example after a new fingerprint was added. */
     fun decryptCipher(iv: ByteArray): Cipher? {
-        val key = store.getKey(alias, null) as? SecretKey ?: return null
         return try {
+            val key = store.getKey(alias, null) as? SecretKey ?: return null
             Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv)) }
         } catch (_: KeyPermanentlyInvalidatedException) {
             delete()
+            null
+        } catch (_: Exception) {
             null
         }
     }
 
     fun delete() {
-        store.deleteEntry(alias)
+        runCatching { store.deleteEntry(alias) }
     }
 
     private companion object {

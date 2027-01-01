@@ -12,6 +12,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +53,11 @@ class SyncHub(
     /** Shuts records whose lock time has run out, before anything is sent or taken in. */
     private val lockIfDue: suspend () -> Unit,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, error ->
+            Log.w("Qashy", "Sync stopped: ${error.javaClass.name}")
+        },
+    )
     private val identity = Identity()
     private val nearby by lazy { Nearby(context) }
 
@@ -89,12 +94,18 @@ class SyncHub(
 
     /** Keeps sync going until cancelled. Several can ask: it runs once. */
     suspend fun keepRunning(): Nothing {
-        if (holders++ == 0) running = scope.launch { serve() }
+        holders++
+        startServing()
         try {
             awaitCancellation()
         } finally {
             if (--holders == 0) running?.cancel()
         }
+    }
+
+    /** Starts [serve] when something wants sync and it is not already running. */
+    private fun startServing() {
+        if (holders > 0 && running?.isActive != true) running = scope.launch { serve() }
     }
 
     /** Calls every phone there is to be seen, and says whether any answered. */
@@ -147,7 +158,7 @@ class SyncHub(
                 inReach.forEach { seen ->
                     quietly {
                         // Only the phone taken out answers to this key. The rest turn the call down.
-                        val socket = channel().connect(seen.address) { it.encoded.contentEquals(member.key) }
+                        val socket = channel().connectCancellable(seen.address) { it.encoded.contentEquals(member.key) }
                         closing(socket) { dismiss(socket.inputStream, socket.outputStream) }
                     }
                 }
@@ -158,19 +169,38 @@ class SyncHub(
     private fun store(database: QashyDatabase) = SyncStore(database, context.getString(R.string.category_other))
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private suspend fun serve() = combine(locker.opened, restarts) { database, _ -> database }.collectLatest { database ->
-        if (database == null) return@collectLatest
-        database.sync().watchMemberCount().map { it > 0 }.distinctUntilChanged()
-            // Locking closes the database under the query.
-            .catch { if (locker.opened.value === database) throw it }
-            .collectLatest { grouped ->
-                // Without Android's leave there is no being found; [restart] comes once it is given.
-                if (grouped && nearby.allowed()) try {
-                    run(database)
-                } catch (error: Exception) {
-                    if (error is CancellationException || locker.opened.value === database) throw error
-                }
+    private suspend fun serve() {
+        try {
+            combine(locker.opened, restarts) { database, _ -> database }.collectLatest { database ->
+                if (database == null) return@collectLatest
+                database.sync().watchMemberCount().map { it > 0 }.distinctUntilChanged()
+                    // Locking closes the database under the query.
+                    .catch { if (locker.opened.value === database) throw it }
+                    .collectLatest { grouped ->
+                        // Without Android's leave there is no being found; [restart] comes once it is given.
+                        if (grouped && nearby.allowed()) try {
+                            run(database)
+                        } catch (error: Exception) {
+                            if (error is CancellationException) throw error
+                            Log.w("Qashy", "Sync could not run", error)
+                            if (locker.opened.value === database) {
+                                delay(retryMillis(1))
+                                restart()
+                            }
+                        }
+                    }
             }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w("Qashy", "Sync stopped", error)
+        } finally {
+            // A holder is still waiting: try again rather than stay dead until every holder leaves.
+            if (holders > 0) {
+                delay(retryMillis(1))
+                startServing()
+            }
+        }
     }
 
     @OptIn(FlowPreview::class)
@@ -184,7 +214,7 @@ class SyncHub(
             try {
                 awaitCancellation()
             } finally {
-                server.close()
+                runCatching { server.close() }
             }
         }
         launch(Dispatchers.IO) { server.callers { answer(store, it) } }
@@ -215,7 +245,14 @@ class SyncHub(
                 var known = emptySet<String>()
                 found.collect { phones ->
                     phones.filter { it.id !in known && announced.name < it.id }
-                        .forEach { launch { call(store, it) } }
+                        .forEach { phone ->
+                            launch {
+                                if (!call(store, phone)) {
+                                    delay(retryMillis(1))
+                                    if (found.value.any { it.id == phone.id }) call(store, phone)
+                                }
+                            }
+                        }
                     known = phones.mapTo(HashSet()) { it.id }
                 }
             }
@@ -249,7 +286,7 @@ class SyncHub(
         quietly {
             lockIfDue()
             val members = store.members()
-            val socket = channel().connect(phone.address) { key -> members.any { it.key.contentEquals(key.encoded) } }
+            val socket = channel().connectCancellable(phone.address) { key -> members.any { it.key.contentEquals(key.encoded) } }
             closing(socket) {
                 val peer = members.first { it.key.contentEquals(socket.peerKey.encoded) }.id
                 store.exchange(socket.inputStream, socket.outputStream, peer, calling = true)

@@ -133,6 +133,13 @@ class RatesTest {
         assertNull(
             Frankfurter.parse("""[{"date":"2026-12-18","base":"EUR","quote":"ILS","rate":-1}]""", "EUR", "ILS"),
         )
+        assertNull(
+            Frankfurter.parse(
+                """[{"date":"2026-12-18","base":"EUR","quote":"ILS","rate":1.${"0".repeat(50)}1}]""",
+                "EUR",
+                "ILS",
+            ),
+        )
     }
 
     @Test

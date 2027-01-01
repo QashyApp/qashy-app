@@ -110,8 +110,9 @@ fun SetupScreen(setup: SetupViewModel, biometrics: Biometrics, settings: Setting
         NavDisplay(
             backStack = backStack,
             onBack = {
-                if (backStack.last() == Step.Custom) app.leaveOwn()
+                val custom = backStack.last() == Step.Custom
                 setup.back()
+                if (custom && setup.steps.last() != Step.Custom) app.leaveOwn()
             },
             transitionSpec = { slide(1) },
             popTransitionSpec = back,

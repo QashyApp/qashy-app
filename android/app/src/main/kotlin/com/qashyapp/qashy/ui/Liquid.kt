@@ -253,7 +253,7 @@ internal fun <T> Modifier.draggedOver(choices: Choices<T>, selected: T, enabled:
             val x = change.position.x
             choices.dragged = x.coerceIn(row)
             val under = choices.places.entries.firstOrNull { (option, at) ->
-                at.top == top && x in at.left..at.right && allowed(option)
+                abs(at.top - top) < 1f && x in at.left..at.right && allowed(option)
             }?.key
             if (under != null && under != choices.over) {
                 choices.over = under
@@ -319,6 +319,7 @@ internal fun <T> Drop(choices: Choices<T>, at: Rect, color: Color, shape: Shape,
 @Composable
 internal fun GlassSwitch(checked: Boolean, source: InteractionSource) {
     val glass = Qashy.glass ?: return
+    val blur = LocalBlurOn.current
     val pressed by source.collectIsPressedAsState()
     val way = remember { Animatable(if (checked) 1f else 0f) }
     LaunchedEffect(checked) {
@@ -353,7 +354,7 @@ internal fun GlassSwitch(checked: Boolean, source: InteractionSource) {
             layout(0, 0) { thumb.place((middle - wide / 2f).roundToInt(), (16.dp.toPx() - tall / 2f).roundToInt()) }
         }
         Box(
-            if (up) {
+            if (up && blur) {
                 placed.drawBackdrop(
                     backdrop = track,
                     shape = { CircleShape },

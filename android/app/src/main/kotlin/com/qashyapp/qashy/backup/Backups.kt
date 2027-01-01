@@ -19,6 +19,7 @@ import com.qashyapp.qashy.lock.Locker
 import com.qashyapp.qashy.sync.SyncStore
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
@@ -137,14 +138,21 @@ internal fun Backup.tables() = Tables(
  */
 suspend fun finishRestore(database: QashyDatabase, settings: SettingsStore) {
     val kept = database.backup().pending() ?: return
-    try {
-        settings.restore(restoringFromJson(kept))
-        database.backup().finished()
-    } catch (error: CancellationException) {
-        throw error
-    } catch (error: Exception) {
-        // The settings show what was restored already, and the next opening writes them.
-        Log.w("Qashy", "A restore's settings are still to be written: ${error.javaClass.name}")
+    repeat(3) { attempt ->
+        try {
+            settings.restore(restoringFromJson(kept))
+            database.backup().finished()
+            return
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (attempt == 2) {
+                // The settings show what was restored already, and the next opening writes them.
+                Log.w("Qashy", "A restore's settings are still to be written: ${error.javaClass.name}")
+            } else {
+                delay(100)
+            }
+        }
     }
 }
 

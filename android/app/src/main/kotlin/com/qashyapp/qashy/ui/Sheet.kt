@@ -173,7 +173,11 @@ internal fun LitHandle(glass: Glass) {
         Modifier.fillMaxWidth().drawWithCache {
             val line = 1.dp.toPx()
             // Taller than the handle and cut off at its foot, so that only the top edge and its corners show.
-            val outline = shape.createOutline(Size(size.width - line, size.height * 3), layoutDirection, this)
+            val outline = shape.createOutline(
+                Size((size.width - line).coerceAtLeast(0f), (size.height * 3).coerceAtLeast(0f)),
+                layoutDirection,
+                this,
+            )
             val rim = Brush.verticalGradient(listOf(glass.rim, glass.rimFaint), 0f, size.height)
             onDrawBehind {
                 clipRect { translate(line / 2, line / 2) { drawOutline(outline, rim, style = Stroke(line)) } }
